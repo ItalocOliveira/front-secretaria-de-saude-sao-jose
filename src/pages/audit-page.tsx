@@ -90,7 +90,7 @@ export function AuditPage() {
         <div className="flex flex-col gap-1">
           <h1 className="font-heading text-[1.625rem] leading-tight font-bold tracking-tight">Auditoria</h1>
           <p className="text-muted-foreground">
-            Quem fez o quê neste município: acessos, APACs, ofícios, almoxarifado e ações do suporte.
+            Quem fez o quê neste município: acessos, APACs, documentos, almoxarifado e ações do suporte.
           </p>
         </div>
 

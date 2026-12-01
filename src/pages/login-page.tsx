@@ -21,7 +21,7 @@ import { MAX_PASSWORD_LENGTH } from "@/lib/field-limits"
 const MODULES = [
   { title: "APACs", description: "Registro e acompanhamento por status" },
   { title: "Almoxarifado", description: "Entradas, saídas e saldo de materiais" },
-  { title: "Ofícios", description: "Emissão e controle de documentos" },
+  { title: "Documentos", description: "Protocolo e acompanhamento de documentos" },
 ]
 
 const PULSE_PATH = "M0 80 H250 L272 80 L286 56 L300 80 L318 80 L334 12 L352 128 L368 80 L392 80 L410 64 L428 80 H800"

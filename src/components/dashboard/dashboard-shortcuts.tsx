@@ -6,7 +6,7 @@ import { buttonVariants } from "@/components/ui/variants/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 
 const LINKS = [
-  { to: "/documents", label: "Novo ofício", icon: FileSignatureIcon },
+  { to: "/documents", label: "Novo documento", icon: FileSignatureIcon },
   { to: "/almoxarifado", label: "Entrada/saída", icon: ArrowLeftRightIcon },
   { to: "/relatorios", label: "Relatório", icon: ChartColumnIcon },
 ] as const

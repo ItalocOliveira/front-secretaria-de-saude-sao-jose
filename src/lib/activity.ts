@@ -41,7 +41,7 @@ export const ACTIVITY_AREA_LABEL: Record<ActivityArea, string> = {
   acesso: "Acesso",
   usuarios: "Usuários",
   apacs: "APACs",
-  oficios: "Ofícios",
+  oficios: "Documentos",
   almoxarifado: "Almoxarifado",
   suporte: "Suporte da plataforma",
 }
@@ -57,9 +57,9 @@ export const ACTIVITY_ACTION_META: Record<ActivityAction, { label: string; area:
   APAC_DELETED: { label: "Excluiu APAC", area: "apacs" },
   APAC_PDF_CONFIRMED: { label: "Enviou PDF de APAC", area: "apacs" },
   APAC_PDF_VIEWED: { label: "Abriu PDF de APAC", area: "apacs" },
-  DOCUMENT_CREATED: { label: "Cadastrou ofício", area: "oficios" },
-  DOCUMENT_UPDATED: { label: "Editou ofício", area: "oficios" },
-  DOCUMENT_DELETED: { label: "Excluiu ofício", area: "oficios" },
+  DOCUMENT_CREATED: { label: "Cadastrou documento", area: "oficios" },
+  DOCUMENT_UPDATED: { label: "Editou documento", area: "oficios" },
+  DOCUMENT_DELETED: { label: "Excluiu documento", area: "oficios" },
   ITEM_CREATED: { label: "Cadastrou item", area: "almoxarifado" },
   ITEM_UPDATED: { label: "Editou item", area: "almoxarifado" },
   ITEM_DELETED: { label: "Excluiu item", area: "almoxarifado" },
@@ -188,11 +188,11 @@ export function describeActivity(log: ActivityLogDto): ActivityDescription {
     case ACTIVITY_ACTION.APAC_PDF_VIEWED:
       return { ...base, text: "abriu o PDF de uma APAC", detail: null }
     case ACTIVITY_ACTION.DOCUMENT_CREATED:
-      return { ...base, text: "cadastrou um ofício", detail: null }
+      return { ...base, text: "cadastrou um documento", detail: null }
     case ACTIVITY_ACTION.DOCUMENT_UPDATED:
-      return { ...base, text: "editou um ofício", detail: null }
+      return { ...base, text: "editou um documento", detail: null }
     case ACTIVITY_ACTION.DOCUMENT_DELETED:
-      return { ...base, text: "excluiu um ofício", detail: null }
+      return { ...base, text: "excluiu um documento", detail: null }
     case ACTIVITY_ACTION.ITEM_CREATED:
       return { ...base, text: name === null ? "cadastrou um item" : `cadastrou o item ${name}`, detail: null }
     case ACTIVITY_ACTION.ITEM_UPDATED:
