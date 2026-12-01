@@ -2,16 +2,7 @@ import type { DateRange } from "react-day-picker"
 import { format } from "date-fns"
 
 import type { ApacsReportRequest, ReportInterval } from "@/api/reports"
-import {
-  APAC_ACS_LABEL,
-  APAC_PRIORITY_LABEL,
-  APAC_PROCEDURE_LABEL,
-  APAC_STATUS_LABEL,
-  type ApacAcs,
-  type ApacPriority,
-  type ApacProcedure,
-  type ApacStatus,
-} from "@/lib/apac"
+import { APAC_PRIORITY_LABEL, APAC_STATUS_LABEL, type ApacPriority, type ApacStatus } from "@/lib/apac"
 import { ITEM_STATUS_LABEL, ITEM_TYPE_LABEL, type ItemStatus, type ItemType } from "@/lib/itens"
 
 /** Maior período personalizado aceito por `POST /reports/apacs` — acima disso, `400`. */
@@ -81,8 +72,6 @@ export function toBreakdown(counts: Record<string, number>, label: (key: string)
 // no próprio valor em vez de quebrar a tela.
 export const statusLabel = (key: string) => APAC_STATUS_LABEL[key as ApacStatus] ?? key
 export const priorityLabel = (key: string) => APAC_PRIORITY_LABEL[key as ApacPriority] ?? key
-export const procedureLabel = (key: string) => APAC_PROCEDURE_LABEL[key as ApacProcedure] ?? key
-export const acsLabel = (key: string) => APAC_ACS_LABEL[key as ApacAcs] ?? key
 export const municipalityLabel = (key: string) => (key === "NAO_INFORMADO" ? "Não informado" : key)
 export const itemTypeLabel = (key: string) => ITEM_TYPE_LABEL[key as ItemType] ?? key
 export const itemStatusLabel = (key: string) => ITEM_STATUS_LABEL[key as ItemStatus] ?? key

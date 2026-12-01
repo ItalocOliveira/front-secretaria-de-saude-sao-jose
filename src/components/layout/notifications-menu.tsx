@@ -4,7 +4,8 @@ import { ptBR } from "date-fns/locale"
 import { BellIcon, BellOffIcon, PackageIcon, SignalHighIcon } from "lucide-react"
 
 import type { LowStockItemDto, UrgentApacDto } from "@/api/notifications"
-import { APAC_PROCEDURE_LABEL, APAC_STATUS_LABEL, type ApacProcedure } from "@/lib/apac"
+import { APAC_STATUS_LABEL } from "@/lib/apac"
+import { useCatalogLabels } from "@/hooks/use-catalog"
 import type { ApacsLocationState } from "@/lib/apac-filters"
 import type { ItensLocationState } from "@/lib/itens"
 import { useNotifications } from "@/hooks/use-notifications"
@@ -35,10 +36,6 @@ function waitingFor(createdAt: string) {
 }
 
 /** A API manda a chave do enum; uma chave que o front ainda não conhece aparece crua em vez de sumir. */
-function procedureLabel(procedure: string) {
-  return APAC_PROCEDURE_LABEL[procedure as ApacProcedure] ?? procedure
-}
-
 const SKELETON_ROWS = 3
 
 /**
@@ -48,6 +45,7 @@ const SKELETON_ROWS = 3
  */
 export function NotificationsMenu() {
   const navigate = useNavigate()
+  const { procedureLabel } = useCatalogLabels()
   const { data, isPending, error, enabled } = useNotifications()
 
   if (!enabled) {

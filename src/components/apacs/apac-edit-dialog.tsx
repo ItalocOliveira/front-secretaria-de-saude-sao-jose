@@ -3,17 +3,10 @@ import { CheckIcon, ExternalLinkIcon, FileTextIcon, FileUpIcon } from "lucide-re
 
 import type { Apac, UpdateApacPayload } from "@/api/apacs"
 import { MUNICIPALITIES } from "@/data/apacs-mock"
-import {
-  APAC_ACS_LABEL,
-  APAC_ACS_LIST,
-  APAC_STATUS_LABEL,
-  APAC_STATUS_LIST,
-  type ApacAcs,
-  type ApacProcedure,
-  type ApacStatus,
-} from "@/lib/apac"
+import { APAC_STATUS_LABEL, APAC_STATUS_LIST, type ApacAcs, type ApacProcedure, type ApacStatus } from "@/lib/apac"
 import { APAC_PDF_MIME } from "@/lib/apac-form"
 import { useAttachApacPdf, useOpenApacPdf, useUpdateApac } from "@/hooks/use-apacs"
+import { ApacAcsSelect } from "@/components/apacs/apac-acs-select"
 import { ApacProcedureCombobox } from "@/components/apacs/apac-procedure-combobox"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import {
@@ -179,25 +172,12 @@ export function ApacEditDialog({ apac, onOpenChange }: { apac: Apac | null; onOp
 
             <Field>
               <FieldLabel htmlFor="editar-acs">ACS responsável</FieldLabel>
-              <Select
+              <ApacAcsSelect
+                id="editar-acs"
                 value={current.acs}
-                onValueChange={(acs: string | null) => setValues({ ...current, acs: (acs ?? current.acs) as ApacAcs })}
-              >
-                <SelectTrigger id="editar-acs" className="w-full">
-                  <SelectValue placeholder="Selecione o ACS">
-                    {(acs: string | null) => (acs ? APAC_ACS_LABEL[acs as ApacAcs] : "Selecione o ACS")}
-                  </SelectValue>
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectGroup>
-                    {APAC_ACS_LIST.map((acs) => (
-                      <SelectItem key={acs} value={acs}>
-                        {APAC_ACS_LABEL[acs]}
-                      </SelectItem>
-                    ))}
-                  </SelectGroup>
-                </SelectContent>
-              </Select>
+                keep={apac?.acs}
+                onValueChange={(acs) => setValues({ ...current, acs: acs ?? current.acs })}
+              />
             </Field>
 
             <Field>
@@ -205,6 +185,7 @@ export function ApacEditDialog({ apac, onOpenChange }: { apac: Apac | null; onOp
               <ApacProcedureCombobox
                 id="editar-procedimento"
                 value={current.procedure}
+                keep={apac?.procedure}
                 onValueChange={(procedure) => setValues({ ...current, procedure: procedure ?? current.procedure })}
               />
             </Field>

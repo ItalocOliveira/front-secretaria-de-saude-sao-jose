@@ -8,9 +8,9 @@ import { useApacsReport } from "@/hooks/use-reports"
 import { useSession } from "@/hooks/use-session"
 import { canAccessItens } from "@/lib/permissions"
 import { printPage } from "@/lib/print"
+import { useCatalogLabels } from "@/hooks/use-catalog"
 import {
   REPORT_MAX_DAYS,
-  acsLabel,
   buildReportRequest,
   destinationLabel,
   formatReportDate,
@@ -18,7 +18,6 @@ import {
   itemTypeLabel,
   municipalityLabel,
   priorityLabel,
-  procedureLabel,
   statusLabel,
   toBreakdown,
   unitsOf,
@@ -54,6 +53,7 @@ const GENERATED_AT_FORMAT = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short
  * almoxarifado, inventário completo e gráficos, cada um a partir de uma página nova.
  */
 export function ReportsPage() {
+  const { procedureLabel, acsLabel } = useCatalogLabels()
   const [period, setPeriod] = useState<DateRange | undefined>(undefined)
   const [interval, setReportInterval] = useState<ReportInterval>("day")
   const { claims } = useSession()

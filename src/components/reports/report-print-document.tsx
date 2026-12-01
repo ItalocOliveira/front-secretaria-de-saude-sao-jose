@@ -2,11 +2,11 @@ import type { ReactNode } from "react"
 
 import type { InventoryItem } from "@/api/itens"
 import type { ApacsReport, ReportInventory } from "@/api/reports"
+import { useCatalogLabels } from "@/hooks/use-catalog"
 import { useTenantName } from "@/hooks/use-tenant"
 import { TenantLogo } from "@/components/tenant-logo"
 import { ITEM_STATUS, ITEM_TYPE_LIST, isLowStock } from "@/lib/itens"
 import {
-  acsLabel,
   destinationLabel,
   formatDifference,
   formatPointDate,
@@ -15,7 +15,6 @@ import {
   itemTypeLabel,
   municipalityLabel,
   priorityLabel,
-  procedureLabel,
   statusLabel,
   toBreakdown,
   unitsOf,
@@ -255,6 +254,7 @@ export function ReportPrintDocument({
   generatedAt: string
 }) {
   const tenantName = useTenantName()
+  const { procedureLabel, acsLabel } = useCatalogLabels()
   const { inventory, comparisonWithPreviousPeriod: comparison, createdOverTime: series } = report
   const period = `${formatReportDate(report.period.startDate)} a ${formatReportDate(report.period.endDate)}`
   const urgent = report.pendingQueue.byPriority.URGENTE ?? 0

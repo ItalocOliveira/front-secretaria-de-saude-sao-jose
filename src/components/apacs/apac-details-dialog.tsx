@@ -3,13 +3,8 @@ import { ptBR } from "date-fns/locale"
 import { FileTextIcon, PencilIcon, Trash2Icon } from "lucide-react"
 
 import type { Apac } from "@/api/apacs"
-import {
-  APAC_ACS_LABEL,
-  APAC_PRIORITY_LABEL,
-  APAC_PROCEDURE_LABEL,
-  APAC_STATUS_BADGE,
-  APAC_STATUS_LABEL,
-} from "@/lib/apac"
+import { APAC_PRIORITY_LABEL, APAC_STATUS_BADGE, APAC_STATUS_LABEL } from "@/lib/apac"
+import { useCatalogLabels } from "@/hooks/use-catalog"
 import { useOpenApacPdf } from "@/hooks/use-apacs"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -60,6 +55,7 @@ export function ApacDetailsDialog({
   onDelete?: (apac: Apac) => void
 }) {
   const openPdf = useOpenApacPdf()
+  const { procedureLabel, acsLabel } = useCatalogLabels()
 
   return (
     <Dialog open={apac !== null} onOpenChange={onOpenChange}>
@@ -73,9 +69,9 @@ export function ApacDetailsDialog({
           <ItemGroup className="gap-2">
             <DetailRow label="CNS">{apac.cns}</DetailRow>
             <DetailRow label="CPF">{apac.cpf ?? NOT_PROVIDED}</DetailRow>
-            <DetailRow label="Agente de Saúde">{APAC_ACS_LABEL[apac.acs]}</DetailRow>
+            <DetailRow label="Agente de Saúde">{acsLabel(apac.acs)}</DetailRow>
             <DetailRow label="Procedimento">
-              <Badge variant="secondary">{APAC_PROCEDURE_LABEL[apac.procedure]}</Badge>
+              <Badge variant="secondary">{procedureLabel(apac.procedure)}</Badge>
             </DetailRow>
             <DetailRow label="Município">{apac.municipality ?? NOT_PROVIDED}</DetailRow>
             <DetailRow label="Data de nascimento">{formatDate(apac.birthDate)}</DetailRow>

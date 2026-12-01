@@ -1,4 +1,4 @@
-import { APAC_PROCEDURE_OPTIONS, type ApacProcedure } from "@/lib/apac"
+import { useProcedureOptions, type CatalogOption } from "@/hooks/use-catalog"
 import { matchesSearch } from "@/lib/search"
 import { Button } from "@/components/ui/button"
 import {
@@ -11,6 +11,7 @@ import {
   ComboboxTrigger,
   ComboboxValue,
 } from "@/components/ui/combobox"
+import { Spinner } from "@/components/ui/spinner"
 
 const PLACEHOLDER = "Selecione o procedimento"
 
@@ -18,12 +19,13 @@ const PLACEHOLDER = "Selecione o procedimento"
  * O filtro padrão do Base UI exige o texto contínuo ("oci xyz" não acha
  * "OCI - xyz"). Este ignora acentos/pontuação e aceita as palavras em qualquer ordem.
  */
-function filterProcedure(option: (typeof APAC_PROCEDURE_OPTIONS)[number], query: string) {
+function filterProcedure(option: CatalogOption, query: string) {
   return matchesSearch(option.search, query)
 }
 
 /**
- * Campo de procedimento compartilhado entre criação e edição de APAC.
+ * Campo de procedimento compartilhado entre criação e edição de APAC. As opções vêm de
+ * `GET /procedures` (só ativos); `keep` mantém o procedimento que a APAC já tem, mesmo desativado.
  *
  * A busca fica dentro do popup (e não no próprio campo): com um valor já
  * selecionado — caso da edição — o input exibia o texto do procedimento e não
@@ -34,36 +36,46 @@ export function ApacProcedureCombobox({
   id,
   value,
   onValueChange,
+  keep,
   invalid = false,
 }: {
   id: string
-  value: ApacProcedure | ""
-  onValueChange: (procedure: ApacProcedure | null) => void
+  value: string
+  onValueChange: (procedure: string | null) => void
+  keep?: string
   invalid?: boolean
 }) {
+  const { options, isPending, isError } = useProcedureOptions(keep)
+
   return (
     <Combobox
-      items={APAC_PROCEDURE_OPTIONS}
+      items={options}
       filter={filterProcedure}
-      value={APAC_PROCEDURE_OPTIONS.find((option) => option.value === value) ?? null}
+      value={options.find((option) => option.value === value) ?? null}
       onValueChange={(option) => onValueChange(option?.value ?? null)}
     >
       <ComboboxTrigger
         id={id}
         aria-invalid={invalid}
+        disabled={isPending && options.length === 0}
         render={<Button variant="outline" className="w-full justify-between font-normal" />}
       >
         <span className="truncate">
-          <ComboboxValue>{(option: { label: string } | null) => option?.label ?? PLACEHOLDER}</ComboboxValue>
+          <ComboboxValue>
+            {(option: CatalogOption | null) => option?.label ?? (isPending ? "Carregando procedimentos…" : PLACEHOLDER)}
+          </ComboboxValue>
         </span>
+        {isPending ? <Spinner /> : null}
       </ComboboxTrigger>
       <ComboboxContent>
         <ComboboxInput showTrigger={false} placeholder="Busque o procedimento" />
-        <ComboboxEmpty>Nenhum procedimento encontrado.</ComboboxEmpty>
+        <ComboboxEmpty>
+          {isError ? "Não foi possível carregar os procedimentos." : "Nenhum procedimento encontrado."}
+        </ComboboxEmpty>
         <ComboboxList>
-          {(option: (typeof APAC_PROCEDURE_OPTIONS)[number]) => (
+          {(option: CatalogOption) => (
             <ComboboxItem key={option.value} value={option}>
-              {option.label}
+              {option.active ? option.label : `${option.label} (desativado)`}
             </ComboboxItem>
           )}
         </ComboboxList>

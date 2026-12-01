@@ -8,6 +8,9 @@ export const SUPPORT_ACTION = {
   USER_UPDATED: "PLATFORM_USER_UPDATED",
   PASSWORD_RESET: "PLATFORM_USER_PASSWORD_RESET",
   USER_DELETED: "PLATFORM_USER_DELETED",
+  HEALTH_AGENT_CREATED: "PLATFORM_HEALTH_AGENT_CREATED",
+  HEALTH_AGENT_UPDATED: "PLATFORM_HEALTH_AGENT_UPDATED",
+  HEALTH_AGENT_DELETED: "PLATFORM_HEALTH_AGENT_DELETED",
 } as const
 
 /** Cargo desconhecido aparece cru em vez de sumir. */
@@ -17,6 +20,13 @@ function roleLabel(role: string) {
 
 function isChange(value: unknown): value is SupportChange {
   return typeof value === "object" && value !== null && "from" in value && "to" in value
+}
+
+/** Nome do ACS: o atual (texto ou o `to` de uma edição), senão o código. */
+function agentName(details: SupportActionDto["details"] & object) {
+  if (typeof details.name === "string") return details.name
+  if (isChange(details.name)) return details.name.to
+  return details.code ?? ""
 }
 
 /** Texto curto da ação e, quando houver, o detalhe do que mudou. */
@@ -49,6 +59,20 @@ export function describeSupportAction(item: SupportActionDto): { title: string; 
         title: `Usuário ${userName} excluído`,
         detail: details.reason === undefined ? null : `Motivo: ${details.reason}`,
       }
+    case SUPPORT_ACTION.HEALTH_AGENT_CREATED:
+      return { title: `ACS ${agentName(details)} cadastrado`, detail: null }
+    case SUPPORT_ACTION.HEALTH_AGENT_DELETED:
+      return { title: `ACS ${agentName(details)} excluído`, detail: null }
+    case SUPPORT_ACTION.HEALTH_AGENT_UPDATED: {
+      const changes: string[] = []
+      if (isChange(details.name)) {
+        changes.push(`Nome: ${details.name.from} → ${details.name.to}`)
+      }
+      if (details.active !== undefined && typeof details.active.to === "boolean") {
+        changes.push(details.active.to ? "Reativado" : "Desativado")
+      }
+      return { title: `ACS ${agentName(details)} alterado`, detail: changes.length > 0 ? changes.join(" · ") : null }
+    }
     default:
       return { title: item.action, detail: null }
   }
