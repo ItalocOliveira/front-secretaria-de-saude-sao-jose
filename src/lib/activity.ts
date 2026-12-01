@@ -27,6 +27,9 @@ export const ACTIVITY_ACTION = {
   PLATFORM_USER_UPDATED: "PLATFORM_USER_UPDATED",
   PLATFORM_USER_PASSWORD_RESET: "PLATFORM_USER_PASSWORD_RESET",
   PLATFORM_USER_DELETED: "PLATFORM_USER_DELETED",
+  PLATFORM_HEALTH_AGENT_CREATED: "PLATFORM_HEALTH_AGENT_CREATED",
+  PLATFORM_HEALTH_AGENT_UPDATED: "PLATFORM_HEALTH_AGENT_UPDATED",
+  PLATFORM_HEALTH_AGENT_DELETED: "PLATFORM_HEALTH_AGENT_DELETED",
 } as const
 
 export type ActivityAction = (typeof ACTIVITY_ACTION)[keyof typeof ACTIVITY_ACTION]
@@ -67,6 +70,9 @@ export const ACTIVITY_ACTION_META: Record<ActivityAction, { label: string; area:
   PLATFORM_USER_UPDATED: { label: "Alterou usuário", area: "suporte" },
   PLATFORM_USER_PASSWORD_RESET: { label: "Redefiniu senha", area: "suporte" },
   PLATFORM_USER_DELETED: { label: "Excluiu usuário", area: "suporte" },
+  PLATFORM_HEALTH_AGENT_CREATED: { label: "Cadastrou ACS", area: "suporte" },
+  PLATFORM_HEALTH_AGENT_UPDATED: { label: "Alterou ACS", area: "suporte" },
+  PLATFORM_HEALTH_AGENT_DELETED: { label: "Excluiu ACS", area: "suporte" },
 }
 
 export const ACTIVITY_ACTION_LIST = Object.keys(ACTIVITY_ACTION_META) as ActivityAction[]

@@ -1,5 +1,3 @@
-import { normalizeSearchText } from "@/lib/search"
-
 /**
  * Domínio de APACs — espelha os enums do contrato em `.docs/api-backend.md`.
  *
@@ -20,11 +18,10 @@ export const APAC_STATUS = {
 export type ApacStatus = (typeof APAC_STATUS)[keyof typeof APAC_STATUS]
 
 /**
- * Catálogo fixo de procedimentos aceitos pela API — ela garante isso com um
- * enum interno do Prisma. As chaves são o valor que viaja no `POST`/`PATCH`
- * (`SCREAMING_SNAKE_CASE`, sem acento); o texto formatado é só para exibição,
- * ver `APAC_PROCEDURE_LABEL`. Lista grande demais para um `Select` comum; nos
- * formulários é um `Combobox` com busca.
+ * Procedimentos que existiam quando eram enum na API. **Não são mais a fonte da verdade**
+ * (comunicado 2026-11-30-acs-procedimentos): o catálogo vem de `GET /procedures` e o painel
+ * admin cadastra novos. Fica só como rótulo de reserva enquanto a lista carrega ou se ela
+ * falhar — use `useCatalogLabels`/`useProcedureOptions` (`src/hooks/use-catalog.ts`).
  */
 export const APAC_PROCEDURE = {
   CONSULTA_EM_ALERGIA_E_IMUNOLOGIA_PEDIATRIA: "CONSULTA_EM_ALERGIA_E_IMUNOLOGIA_PEDIATRIA",
@@ -235,7 +232,10 @@ export const APAC_PROCEDURE = {
   ULTRASSONOGRAFIA_DOPPLER: "ULTRASSONOGRAFIA_DOPPLER",
 } as const
 
-export type ApacProcedure = (typeof APAC_PROCEDURE)[keyof typeof APAC_PROCEDURE]
+type KnownApacProcedure = (typeof APAC_PROCEDURE)[keyof typeof APAC_PROCEDURE]
+
+/** Código do procedimento (`SCREAMING_SNAKE_CASE`) — qualquer um do catálogo da API. */
+export type ApacProcedure = string
 
 export const APAC_PRIORITY = {
   URGENTE: "URGENTE",
@@ -244,6 +244,10 @@ export const APAC_PRIORITY = {
 
 export type ApacPriority = (typeof APAC_PRIORITY)[keyof typeof APAC_PRIORITY]
 
+/**
+ * ACS que existiam quando eram enum na API. Hoje vêm de `GET /health-agents` (por município,
+ * cadastrados pelo painel admin); isto é só rótulo de reserva, como `APAC_PROCEDURE`.
+ */
 export const APAC_ACS = {
   MARLON: "MARLON",
   MARIA_JOSE_SILVA_RIBEIRO: "MARIA_JOSE_SILVA_RIBEIRO",
@@ -263,7 +267,10 @@ export const APAC_ACS = {
   MARIA_GIRLEIDE: "MARIA_GIRLEIDE",
 } as const
 
-export type ApacAcs = (typeof APAC_ACS)[keyof typeof APAC_ACS]
+type KnownApacAcs = (typeof APAC_ACS)[keyof typeof APAC_ACS]
+
+/** Código do ACS — qualquer um de `GET /health-agents` do município. */
+export type ApacAcs = string
 
 export const USER_ROLE = {
   DEV: "DEV",
@@ -303,7 +310,7 @@ export const APAC_PRIORITY_LABEL: Record<ApacPriority, string> = {
 }
 
 /** Texto formatado para exibição — a chave do enum é `SCREAMING_SNAKE_CASE` sem acento. */
-export const APAC_PROCEDURE_LABEL: Record<ApacProcedure, string> = {
+const APAC_PROCEDURE_LABEL: Record<KnownApacProcedure, string> = {
   CONSULTA_EM_ALERGIA_E_IMUNOLOGIA_PEDIATRIA: "CONSULTA EM ALERGIA E IMUNOLOGIA - PEDIATRIA",
   CONSULTA_EM_ODONTOLOGIA_CIRURGIA_BUCO_MAXILO_FACIAL: "CONSULTA EM ODONTOLOGIA - CIRURGIA BUCO-MAXILO FACIAL",
   CONSULTA_EM_CIRURGIA_DE_CABECA_E_PESCOCO: "CONSULTA EM CIRURGIA DE CABECA E PESCOCO",
@@ -521,7 +528,7 @@ export const APAC_PROCEDURE_LABEL: Record<ApacProcedure, string> = {
 }
 
 /** Nome de exibição de cada ACS — o enum usa nome em `SCREAMING_SNAKE_CASE`. */
-export const APAC_ACS_LABEL: Record<ApacAcs, string> = {
+const APAC_ACS_LABEL: Record<KnownApacAcs, string> = {
   MARLON: "Marlon",
   MARIA_JOSE_SILVA_RIBEIRO: "Maria José Silva Ribeiro",
   MARIA_JOSE_DE_ARAUJO: "Maria José de Araújo",
@@ -551,23 +558,17 @@ export const USER_ROLE_LABEL: Record<UserRole, string> = {
 
 export const APAC_STATUS_LIST = Object.values(APAC_STATUS)
 export const APAC_PRIORITY_LIST = Object.values(APAC_PRIORITY)
-export const APAC_PROCEDURE_LIST = Object.values(APAC_PROCEDURE)
-export const APAC_ACS_LIST = Object.values(APAC_ACS)
 export const USER_ROLE_LIST = Object.values(USER_ROLE)
 
-/**
- * Shape `{ value, label }` — o `Combobox` (Base UI) reconhece esse formato
- * automaticamente e usa `label` pra exibir/buscar e `value` pro valor
- * selecionado, sem precisar de `itemToStringLabel`/`itemToStringValue`.
- * Ordenado alfabeticamente pelo `label` (pt-BR, ignorando acentos/caixa).
- * `search` é o `label` já normalizado para a busca tolerante (`matchesSearch`),
- * calculado uma vez aqui em vez de a cada tecla.
- */
-export const APAC_PROCEDURE_OPTIONS = APAC_PROCEDURE_LIST.map((value) => ({
-  value,
-  label: APAC_PROCEDURE_LABEL[value],
-  search: normalizeSearchText(APAC_PROCEDURE_LABEL[value]),
-})).sort((a, b) => a.label.localeCompare(b.label, "pt-BR", { sensitivity: "base" }))
+/** Rótulo de reserva (lista antiga) — prefira `useCatalogLabels`, que conhece os itens novos. */
+export function fallbackProcedureLabel(code: string) {
+  return Object.hasOwn(APAC_PROCEDURE_LABEL, code) ? APAC_PROCEDURE_LABEL[code as KnownApacProcedure] : code
+}
+
+/** Rótulo de reserva (lista antiga) — prefira `useCatalogLabels`, que conhece os itens novos. */
+export function fallbackAcsLabel(code: string) {
+  return Object.hasOwn(APAC_ACS_LABEL, code) ? APAC_ACS_LABEL[code as KnownApacAcs] : code
+}
 
 /** Iniciais para `AvatarFallback` — no máximo duas letras. */
 export function getInitials(name: string) {

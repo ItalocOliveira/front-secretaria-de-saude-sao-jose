@@ -45,6 +45,10 @@ export type SupportActionDetails = {
   source?: string
   /** Quem da plataforma fez a ação. */
   platformAdmin?: string
+  /** `PLATFORM_HEALTH_AGENT_*`: código do ACS (o nome vem em `name`, texto ou `{ from, to }`). */
+  code?: string
+  /** `PLATFORM_HEALTH_AGENT_UPDATED` quando o ACS foi desativado/reativado. */
+  active?: { from: boolean; to: boolean }
   /** `PLATFORM_USER_DELETED` (só no `GET /activity-logs`). */
   reason?: string
 }

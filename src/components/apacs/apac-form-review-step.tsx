@@ -1,13 +1,7 @@
 import { CircleAlertIcon, FileTextIcon, XIcon } from "lucide-react"
 
-import {
-  APAC_ACS_LABEL,
-  APAC_PRIORITY_LABEL,
-  APAC_PROCEDURE_LABEL,
-  APAC_STATUS_LABEL,
-  type ApacAcs,
-  type ApacProcedure,
-} from "@/lib/apac"
+import { APAC_PRIORITY_LABEL, APAC_STATUS_LABEL } from "@/lib/apac"
+import { useCatalogLabels } from "@/hooks/use-catalog"
 import { APAC_PDF_MIME, type ApacFormValues } from "@/lib/apac-form"
 import { formatCpf, formatFileSize } from "@/lib/utils"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
@@ -70,6 +64,7 @@ export function ApacFormReviewStep({
   onChange: (partial: Partial<ApacFormValues>) => void
   onEditStep: (step: number) => void
 }) {
+  const { procedureLabel, acsLabel } = useCatalogLabels()
   return (
     <div className="flex flex-col gap-4">
       <Alert>
@@ -101,10 +96,10 @@ export function ApacFormReviewStep({
         rows={[
           {
             label: "Procedimento",
-            value: values.procedure === "" ? NOT_PROVIDED : APAC_PROCEDURE_LABEL[values.procedure as ApacProcedure],
+            value: values.procedure === "" ? NOT_PROVIDED : procedureLabel(values.procedure),
           },
           { label: "Prioridade", value: APAC_PRIORITY_LABEL[values.priority] },
-          { label: "ACS responsável", value: values.acs === "" ? NOT_PROVIDED : APAC_ACS_LABEL[values.acs as ApacAcs] },
+          { label: "ACS responsável", value: values.acs === "" ? NOT_PROVIDED : acsLabel(values.acs) },
         ]}
       />
 

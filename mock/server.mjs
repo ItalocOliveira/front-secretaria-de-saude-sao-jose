@@ -309,6 +309,9 @@ const ACCESS = {
   notifications: ALL_EXCEPT_RECEPCIONISTA,
   // Comunicados 2026-11-16-auditoria-municipio e 2026-11-16-dev-acesso-total.
   "activity-logs": ["DEV", "SECRETARIO", "DIRETOR"],
+  // Comunicado 2026-11-30-acs-procedimentos: catálogos só de leitura, para todos os cargos.
+  "health-agents": ALL_ROLES,
+  procedures: ALL_ROLES,
 }
 
 /** Roles da rota específica: `DELETE /apacs/:id` e tudo de `/documents` além do `POST` são restritos. */
@@ -1070,6 +1073,43 @@ function listActivityLogs(res, searchParams) {
 }
 
 // ---------------------------------------------------------------------------
+// GET /health-agents e GET /procedures — comunicado 2026-11-30-acs-procedimentos
+// ---------------------------------------------------------------------------
+
+/**
+ * O mock não tem painel admin: o catálogo é fixo (`ACS_LIST`/`PROCEDURES`), todos ativos, com o
+ * nome derivado do código. A API real devolve o nome cadastrado e pode ter itens desativados.
+ */
+const CATALOG_DATE = "2026-11-30T12:00:00.000Z"
+
+function toTitleCase(code) {
+  return code
+    .toLowerCase()
+    .split("_")
+    .map((word) => (["de", "da", "do", "dos", "das", "e"].includes(word) ? word : word[0].toUpperCase() + word.slice(1)))
+    .join(" ")
+}
+
+function listCatalog(res, collection, params) {
+  const codes = collection === "procedures" ? PROCEDURES : ACS_LIST
+  const search = (params.get("search") ?? "").trim().toLowerCase()
+  const active = params.get("active")
+  const items = codes
+    .map((code) => ({
+      id: `${collection}-${code}`,
+      code,
+      name: collection === "procedures" ? code.replaceAll("_", " ") : toTitleCase(code),
+      active: true,
+      created_at: CATALOG_DATE,
+      updated_at: CATALOG_DATE,
+    }))
+    .filter((item) => (search === "" ? true : item.name.toLowerCase().includes(search)))
+    .filter((item) => (active === null ? true : String(item.active) === active))
+    .sort((a, b) => a.name.localeCompare(b.name, "pt-BR"))
+  return send(res, 200, items)
+}
+
+// ---------------------------------------------------------------------------
 // GET /notifications — espelha `.docs/att-backend/2026-11-12-notificacoes-e-estoque-minimo.md`
 // ---------------------------------------------------------------------------
 
@@ -1561,6 +1601,8 @@ function routeIndex() {
       { method: "PATCH | DELETE", path: "/documents/:id", roles: ALL_EXCEPT_RECEPCIONISTA.join(", ") },
       { method: "POST", path: "/reports/apacs", roles: ACCESS.reports.join(", ") },
       { method: "GET", path: "/notifications", roles: ACCESS.notifications.join(", ") },
+      { method: "GET", path: "/health-agents", roles: ACCESS["health-agents"].join(", ") },
+      { method: "GET", path: "/procedures", roles: ACCESS.procedures.join(", ") },
       { method: "GET", path: "/activity-logs", roles: ACCESS["activity-logs"].join(", ") },
       {
         method: "PUT",
@@ -1769,6 +1811,13 @@ const server = createServer(async (req, res) => {
   if (collection === "activity-logs") {
     if (method === "GET" && rest.length === 0) {
       return listActivityLogs(res, new URL(req.url ?? "/", `http://${HOST}:${PORT}`).searchParams)
+    }
+    return send(res, 404, { message: "Rota não encontrada." })
+  }
+
+  if (collection === "health-agents" || collection === "procedures") {
+    if (method === "GET" && rest.length === 0) {
+      return listCatalog(res, collection, new URL(req.url ?? "/", `http://${HOST}:${PORT}`).searchParams)
     }
     return send(res, 404, { message: "Rota não encontrada." })
   }

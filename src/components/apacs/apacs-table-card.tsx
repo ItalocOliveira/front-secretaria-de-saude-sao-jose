@@ -12,13 +12,8 @@ import {
 
 import type { Apac } from "@/api/apacs"
 import type { PaginationInfo } from "@/api/pagination"
-import {
-  APAC_PRIORITY_LABEL,
-  APAC_PROCEDURE_LABEL,
-  APAC_STATUS_BADGE,
-  APAC_STATUS_LABEL,
-  type ApacPriority,
-} from "@/lib/apac"
+import { APAC_PRIORITY_LABEL, APAC_STATUS_BADGE, APAC_STATUS_LABEL, type ApacPriority } from "@/lib/apac"
+import { useCatalogLabels } from "@/hooks/use-catalog"
 import { canDeleteApacs } from "@/lib/permissions"
 import { cn } from "@/lib/utils"
 import { useOpenApacPdf } from "@/hooks/use-apacs"
@@ -118,6 +113,7 @@ export function ApacsTableCard({
   const { claims } = useSession()
   const canDelete = claims !== null && canDeleteApacs(claims.role)
   const openPdf = useOpenApacPdf()
+  const { procedureLabel } = useCatalogLabels()
 
   return (
     <Card className="gap-0 pb-0">
@@ -216,8 +212,8 @@ export function ApacsTableCard({
                       </div>
                     </TableCell>
                     <TableCell className="max-w-80">
-                      <span className="block truncate" title={APAC_PROCEDURE_LABEL[apac.procedure]}>
-                        {APAC_PROCEDURE_LABEL[apac.procedure]}
+                      <span className="block truncate" title={procedureLabel(apac.procedure)}>
+                        {procedureLabel(apac.procedure)}
                       </span>
                     </TableCell>
                     <TableCell>

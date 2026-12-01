@@ -4,7 +4,8 @@ import { ptBR } from "date-fns/locale"
 import { CircleCheckIcon, SignalHighIcon } from "lucide-react"
 
 import type { NotificationsDto, UrgentApacDto } from "@/api/notifications"
-import { APAC_PROCEDURE_LABEL, APAC_STATUS_BADGE, APAC_STATUS_LABEL, type ApacProcedure } from "@/lib/apac"
+import { APAC_STATUS_BADGE, APAC_STATUS_LABEL } from "@/lib/apac"
+import { useCatalogLabels } from "@/hooks/use-catalog"
 import type { ApacsLocationState } from "@/lib/apac-filters"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardAction, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
@@ -23,10 +24,6 @@ function waitingFor(createdAt: string) {
 }
 
 /** Chave que o front ainda não conhece aparece crua em vez de sumir. */
-function procedureLabel(procedure: string) {
-  return APAC_PROCEDURE_LABEL[procedure as ApacProcedure] ?? procedure
-}
-
 function stateFor(apac: UrgentApacDto): ApacsLocationState {
   // Nome do paciente vai no `state`, nunca na URL.
   return { search: apac.name, priority: "URGENTE", status: apac.status, apacId: apac.id }
@@ -35,6 +32,7 @@ function stateFor(apac: UrgentApacDto): ApacsLocationState {
 /** `urgentApacs` de `GET /notifications`: APACs urgentes ainda na fila, as mais antigas primeiro. */
 export function DashboardUrgentCard({ urgent }: { urgent: NotificationsDto["urgentApacs"] | undefined }) {
   const items = urgent?.items.slice(0, VISIBLE) ?? []
+  const { procedureLabel } = useCatalogLabels()
   const allState: ApacsLocationState = { priority: "URGENTE", status: urgent?.statuses[0] ?? "PENDENTE" }
 
   return (
