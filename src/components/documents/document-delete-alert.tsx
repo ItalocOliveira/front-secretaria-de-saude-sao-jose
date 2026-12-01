@@ -1,5 +1,6 @@
 import type { Document } from "@/api/documents"
 import { ApiError } from "@/api/client"
+import { documentTitle } from "@/lib/document"
 import { useDeleteDocument } from "@/hooks/use-documents"
 import {
   AlertDialog,
@@ -37,8 +38,8 @@ export function DocumentDeleteAlert({
     deleteDocument(document.id, {
       onSuccess: () => {
         toast.add({
-          title: "Ofício excluído",
-          description: `O ofício ${document.protocolNumber} e o PDF dele foram removidos.`,
+          title: "Documento excluído",
+          description: `O documento ${document.protocolNumber} e o PDF dele foram removidos.`,
         })
         close()
       },
@@ -46,8 +47,8 @@ export function DocumentDeleteAlert({
         // 404 = já não existe (excluído em outra aba, por ex.): aviso leve, a lista já foi invalidada.
         if (deleteError instanceof ApiError && deleteError.status === 404) {
           toast.add({
-            title: "Ofício já não existe",
-            description: `O ofício ${document.protocolNumber} já havia sido excluído.`,
+            title: "Documento já não existe",
+            description: `O documento ${document.protocolNumber} já havia sido excluído.`,
           })
           close()
         }
@@ -60,12 +61,12 @@ export function DocumentDeleteAlert({
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>
-            {document === null ? "Excluir ofício?" : `Excluir o ofício ${document.protocolNumber}?`}
+            {document === null ? "Excluir documento?" : `Excluir o documento ${document.protocolNumber}?`}
           </AlertDialogTitle>
           <AlertDialogDescription>
             {document === null ? null : (
               <>
-                <span className="font-medium text-foreground">{document.name}</span> será apagado.{" "}
+                <span className="font-medium text-foreground">{documentTitle(document)}</span> será apagado.{" "}
               </>
             )}
             O PDF também será apagado. Essa ação não pode ser desfeita.

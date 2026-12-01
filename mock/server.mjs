@@ -369,6 +369,16 @@ db.data.users ??= []
 db.data.apacs ??= []
 db.data.itens ??= []
 db.data.documents ??= []
+// Mesma migration da API (comunicado 2026-12-01-tipos-documentos): documento antigo com `name` vira
+// `OUTRO`, com o nome em `other_type`, sem número, e o protocolo antigo intacto.
+for (const document of db.data.documents) {
+  if (document.type !== undefined) continue
+  const legacyName = String(document.name ?? "")
+  document.type = "OUTRO"
+  document.other_type = legacyName
+  document.identification = legacyName
+  delete document.name
+}
 db.data._credentials ??= []
 
 const jsonServer = createApp(db, { logger: false })
@@ -901,23 +911,78 @@ function reportInventory(start, end) {
 // /documents
 // ---------------------------------------------------------------------------
 
-/** Formato MMAAAA + sequencial do mês, ex: "08202600001". Só para o mock — a API real define o algoritmo. */
-function nextProtocolNumber() {
-  const now = new Date()
-  const mm = String(now.getMonth() + 1).padStart(2, "0")
-  const yyyy = String(now.getFullYear())
-  const prefix = `${mm}${yyyy}`
+// Espelha `DOCUMENT_TYPE_LIST` em `src/lib/document.ts`. Como a API escreve cada tipo na `identification`.
+const DOCUMENT_TYPE_IDENTIFICATION = {
+  MEMORANDO: "MEMORANDO",
+  OFICIO: "OFÍCIO",
+  OFICIO_CIRCULAR: "OFÍCIO CIRCULAR",
+  COMUNICACAO_INTERNA: "COMUNICAÇÃO INTERNA",
+  REQUERIMENTO: "REQUERIMENTO",
+  DESPACHO: "DESPACHO",
+  PORTARIA: "PORTARIA",
+  RELATORIO: "RELATÓRIO",
+  SOLICITACAO: "SOLICITAÇÃO",
+  NOTIFICACAO: "NOTIFICAÇÃO",
+}
+const DOCUMENT_TYPES = [...Object.keys(DOCUMENT_TYPE_IDENTIFICATION), "OUTRO"]
 
-  const sequence = db.data.documents.filter((document) => document.protocol_number.startsWith(prefix)).length + 1
+/** Mês e ano no horário da Paraíba (UTC−3), como a API. */
+function paraibaMonthYear(iso) {
+  const local = new Date(new Date(iso).getTime() - BRT_OFFSET_MS)
+  return { mm: String(local.getUTCMonth() + 1).padStart(2, "0"), yyyy: local.getUTCFullYear() }
+}
 
-  return `${prefix}${String(sequence).padStart(5, "0")}`
+/** Próximo número do tipo no ano (todo "OUTRO" divide a mesma contagem). Recomeça em 1 em janeiro. */
+function nextDocumentNumber(type, year, ignoreId) {
+  const used = db.data.documents
+    .filter((entry) => entry.id !== ignoreId && entry.type === type && entry.document_year === year)
+    .map((entry) => entry.document_number ?? 0)
+  return Math.max(0, ...used) + 1
+}
+
+const documentIdentification = (document) => {
+  const label = document.type === "OUTRO" ? document.other_type : DOCUMENT_TYPE_IDENTIFICATION[document.type]
+  return document.document_number === undefined ? label : `${label} Nº ${document.document_number}`
+}
+
+/** Valida `type`/`other_type` do corpo. `required` = criação. Devolve a mensagem de erro ou `null`. */
+function documentTypeError(body, required) {
+  if (body.type === undefined) return required ? "type é obrigatório." : null
+  if (!DOCUMENT_TYPES.includes(body.type)) return `type inválido. Valores aceitos: ${DOCUMENT_TYPES.join(", ")}.`
+  if (body.type === "OUTRO" && !String(body.other_type ?? "").trim()) {
+    return "Informe o tipo do documento quando o tipo selecionado for OUTRO."
+  }
+  if (body.other_type !== undefined && String(body.other_type).length > 200) {
+    return "other_type deve ter no máximo 200 caracteres."
+  }
+  return null
+}
+
+const foldAccents = (value) =>
+  String(value ?? "")
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase()
+
+/** `?search` de documentos: tipo (código ou nome), texto do "Outro", protocolo e, se for só número, o número. */
+function documentMatchesSearch(document, term) {
+  const folded = foldAccents(term)
+  const typeName = document.type === "OUTRO" ? "" : DOCUMENT_TYPE_IDENTIFICATION[document.type]
+  return (
+    foldAccents(document.type).includes(folded) ||
+    foldAccents(typeName).includes(folded) ||
+    foldAccents(document.other_type).includes(folded) ||
+    String(document.protocol_number ?? "").includes(term) ||
+    (/^\d+$/.test(term) && document.document_number === Number(term))
+  )
 }
 
 async function createDocument(req, res) {
   const body = await readJsonBody(req)
   if (!body) return send(res, 400, { message: "Corpo da requisição deve ser um objeto JSON." })
 
-  if (!body.name) return send(res, 400, { message: "name é obrigatório." })
+  const typeError = documentTypeError(body, true)
+  if (typeError) return send(res, 400, { message: typeError })
   if (!DOCUMENT_DESTINATIONS.includes(body.destination)) {
     return send(res, 400, { message: `destination inválido. Valores aceitos: ${DOCUMENT_DESTINATIONS.join(", ")}.` })
   }
@@ -926,10 +991,16 @@ async function createDocument(req, res) {
   }
 
   const now = new Date().toISOString()
+  const { mm, yyyy } = paraibaMonthYear(now)
+  const documentNumber = nextDocumentNumber(body.type, yyyy)
+  // `name` enviado é ignorado (não dá erro), como na API.
   const document = {
     id: randomUUID(),
-    protocol_number: nextProtocolNumber(),
-    name: String(body.name).toUpperCase(),
+    protocol_number: `${mm}${yyyy}${String(documentNumber).padStart(5, "0")}`,
+    type: body.type,
+    ...(body.type === "OUTRO" ? { other_type: String(body.other_type).trim().toUpperCase() } : {}),
+    document_number: documentNumber,
+    document_year: yyyy,
     ...(body.note ? { note: String(body.note) } : {}),
     destination: body.destination,
     ...(body.destination === "OUTRO" ? { other_destination: String(body.other_destination) } : {}),
@@ -937,6 +1008,7 @@ async function createDocument(req, res) {
     createdAt: now,
     updatedAt: now,
   }
+  document.identification = documentIdentification(document)
 
   db.data.documents.push(document)
   await db.write()
@@ -959,8 +1031,21 @@ async function updateDocument(req, res, id) {
   if (body.status !== undefined && !DOCUMENT_STATUSES.includes(body.status)) {
     return send(res, 400, { message: `status inválido. Valores aceitos: ${DOCUMENT_STATUSES.join(", ")}.` })
   }
+  const typeError = documentTypeError(body, false)
+  if (typeError) return send(res, 400, { message: typeError })
 
-  if (body.name !== undefined) document.name = String(body.name).toUpperCase()
+  if (body.type !== undefined && body.type !== document.type) {
+    // Tipo novo → próximo número do tipo novo, no ano em que o documento foi criado. Protocolo não muda.
+    const year = document.document_year ?? paraibaMonthYear(document.createdAt).yyyy
+    document.type = body.type
+    document.document_number = nextDocumentNumber(body.type, year, document.id)
+    document.document_year = year
+  }
+  if (document.type === "OUTRO" && body.other_type !== undefined) {
+    document.other_type = String(body.other_type).trim().toUpperCase()
+  }
+  if (document.type !== "OUTRO") delete document.other_type
+  document.identification = documentIdentification(document)
   if (body.note !== undefined) document.note = String(body.note)
   if (body.status !== undefined) document.status = body.status
   document.updatedAt = new Date().toISOString()
@@ -1712,6 +1797,30 @@ function parseApacFilters(searchParams) {
   }
 }
 
+/**
+ * Filtros de `GET /documents` (comunicado 2026-12-01-filtros-documentos): `type`, `destination` e
+ * `startDate`/`endDate` (mesmas regras de `GET /apacs`).
+ */
+function parseDocumentFilters(searchParams) {
+  const type = searchParams.get("type")
+  if (type !== null && !DOCUMENT_TYPES.includes(type)) {
+    return { error: badRequest("querystring/type must be equal to one of the allowed values") }
+  }
+  const destination = searchParams.get("destination")
+  if (destination !== null && !DOCUMENT_DESTINATIONS.includes(destination)) {
+    return { error: badRequest("querystring/destination must be equal to one of the allowed values") }
+  }
+  const dates = parseApacFilters(searchParams)
+  if (dates.error) return dates
+
+  return {
+    matches: (document) =>
+      (type === null || document.type === type) &&
+      (destination === null || document.destination === destination) &&
+      dates.matches(document),
+  }
+}
+
 const createdAtMs = (record) => new Date(record.createdAt ?? record.created_at ?? 0).getTime()
 
 /** Mesmas regras da API real: `page>=1`, `pageSize` 1–100 (padrão 50), `search` por nome, `status` exato. */
@@ -1732,12 +1841,23 @@ function listCollection(res, collection, searchParams) {
     return sendError(res, badRequest("querystring/status must be equal to one of the allowed values"))
   }
 
-  const extra = collection === "apacs" ? parseApacFilters(searchParams) : { matches: () => true }
+  const extra =
+    collection === "apacs"
+      ? parseApacFilters(searchParams)
+      : collection === "documents"
+        ? parseDocumentFilters(searchParams)
+        : { matches: () => true }
   if (extra.error) return sendError(res, extra.error)
 
   const term = search?.trim().toLowerCase() ?? ""
   const filtered = (db.data[collection] ?? [])
-    .filter((record) => term === "" || String(record.name ?? "").toLowerCase().includes(term))
+    .filter(
+      (record) =>
+        term === "" ||
+        (collection === "documents"
+          ? documentMatchesSearch(record, term)
+          : String(record.name ?? "").toLowerCase().includes(term))
+    )
     .filter((record) => status === null || record[statusRule.field] === status)
     .filter((record) => extra.matches(record))
     .sort((a, b) =>

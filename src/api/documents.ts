@@ -1,14 +1,28 @@
-import type { DocumentDestination, DocumentStatus } from "@/lib/document"
+import type { DocumentDestination, DocumentStatus, DocumentType } from "@/lib/document"
 import { request } from "@/api/client"
 import { mapPage, toListQuery, type ListParams, type Paginated } from "@/api/pagination"
 
-/** Objeto devolvido por `GET /documents`, `POST /documents` e `PATCH /documents/:id` (`DocumentDomain` no backend). */
+/**
+ * Objeto devolvido por `GET /documents`, `POST /documents` e `PATCH /documents/:id`. Contrato do
+ * comunicado `.docs/att-backend/2026-12-01-tipos-documentos.md`: o `name` saiu; tipo, número e a
+ * identificação pronta vêm da API.
+ */
 export type DocumentDto = {
   id: string
-  /** Formato MMAAAA + 6 dígitos, ex: "08202600001". Gerado pelo servidor. */
+  /**
+   * `MM` + `AAAA` + número do documento com 5 dígitos (ex.: "12202600001"), mês e ano no horário da
+   * Paraíba. **Repete entre tipos** (Memorando nº 1 e Despacho nº 1 do mesmo mês) — nunca use como
+   * chave, use o `id`. Antigos mantêm o formato anterior.
+   */
   protocol_number: string
-  /** Salvo em UPPERCASE pela API. */
-  name: string
+  type: DocumentType
+  /** Texto do tipo "Outro", em maiúsculas. Nos antigos (migrados para `OUTRO`), o nome antigo. */
+  other_type?: string
+  /** Contagem por tipo e por ano no município (todo "Outro" divide a mesma). Ausente nos antigos. */
+  document_number?: number
+  document_year?: number
+  /** Pronta para exibir: "MEMORANDO Nº 158"; nos antigos, só o texto ("MEMO:157"). */
+  identification: string
   note?: string
   destination: DocumentDestination
   /** Só presente quando `destination === "OUTRO"`. */
@@ -18,8 +32,7 @@ export type DocumentDto = {
   updatedAt: string
   /**
    * Presigned URL de **download**, válida por 1h, gerada a cada `GET /documents`
-   * (mesmo esquema do `pdf_url` de `ApacDto`). Não vem tipada no `DocumentDomain`
-   * do backend — injetada via spread, então mantida opcional/nula aqui por segurança.
+   * (mesmo esquema do `pdf_url` de `ApacDto`). Só no `GET` — opcional/nula aqui por segurança.
    */
   pdf_url?: string | null
 }
@@ -28,7 +41,11 @@ export type DocumentDto = {
 export type Document = {
   id: string
   protocolNumber: string
-  name: string
+  type: DocumentType
+  otherType: string | null
+  documentNumber: number | null
+  documentYear: number | null
+  identification: string
   note: string | null
   destination: DocumentDestination
   otherDestination: string | null
@@ -43,7 +60,11 @@ export function toDocument(dto: DocumentDto): Document {
   return {
     id: dto.id,
     protocolNumber: dto.protocol_number,
-    name: dto.name,
+    type: dto.type,
+    otherType: dto.other_type ?? null,
+    documentNumber: dto.document_number ?? null,
+    documentYear: dto.document_year ?? null,
+    identification: dto.identification,
     note: dto.note ?? null,
     destination: dto.destination,
     otherDestination: dto.other_destination ?? null,
@@ -55,11 +76,13 @@ export function toDocument(dto: DocumentDto): Document {
 }
 
 /**
- * Campos aceitos em `POST /documents`. `protocol_number` e `status` não entram:
- * são gerados/definidos pelo servidor (`status` sempre nasce como `SOLICITADO`).
+ * Campos aceitos em `POST /documents`. Número, protocolo e `status` não entram: a API gera
+ * (`status` sempre nasce `SOLICITADO`).
  */
 export type CreateDocumentPayload = {
-  name: string
+  type: DocumentType
+  /** Obrigatório (e só deve ser enviado) com `type === "OUTRO"` — a API responde 400 sem isso. */
+  other_type?: string
   note?: string
   destination: DocumentDestination
   /** Obrigatório (e só deve ser enviado) quando `destination === "OUTRO"` — a API responde 400 sem isso. */
@@ -72,10 +95,41 @@ export type CreateDocumentResult = {
   uploadUrl: string
 }
 
+/**
+ * Filtros de `GET /documents`. Do contrato: `page`/`pageSize`/`status` e `search`, que procura no
+ * tipo, no texto do "Outro", no protocolo e, se for só número, no número do documento.
+ * Desde o comunicado `2026-12-01-filtros-documentos`: `type`, `destination` e `startDate`/`endDate`
+ * (`YYYY-MM-DD`, dia inteiro no horário da Paraíba, como em `GET /apacs`).
+ */
+export type DocumentListParams = ListParams<DocumentStatus> & {
+  type?: DocumentType
+  destination?: DocumentDestination
+  startDate?: string
+  endDate?: string
+}
+
 /** `GET /documents` paginado, mais recentes primeiro. */
-export async function listDocuments(params: ListParams<DocumentStatus>, signal?: AbortSignal) {
-  const page = await request<Paginated<DocumentDto>>(`/documents${toListQuery(params)}`, { signal })
+export async function listDocuments(params: DocumentListParams, signal?: AbortSignal) {
+  const { type, destination, startDate, endDate, ...list } = params
+  const query = toListQuery(list, { type, destination, startDate, endDate })
+  const page = await request<Paginated<DocumentDto>>(`/documents${query}`, { signal })
   return mapPage(page, toDocument)
+}
+
+export type DocumentsSummary = { total: number; requested: number; attended: number }
+
+/**
+ * Indicadores gerais (total, solicitados, atendidos) sem relatório próprio: três `GET /documents`
+ * com `pageSize=1`, lendo só `pagination.total` — já funciona com a API atual e nunca conta a
+ * página carregada.
+ */
+export async function getDocumentsSummary(signal?: AbortSignal): Promise<DocumentsSummary> {
+  const count = (status?: DocumentStatus) =>
+    request<Paginated<DocumentDto>>(`/documents${toListQuery({ page: 1, pageSize: 1, status })}`, { signal }).then(
+      (page) => page.pagination.total
+    )
+  const [total, requested, attended] = await Promise.all([count(), count("SOLICITADO"), count("ATENDIDO")])
+  return { total, requested, attended }
 }
 
 export async function createDocument(payload: CreateDocumentPayload): Promise<CreateDocumentResult> {
@@ -87,11 +141,14 @@ export async function createDocument(payload: CreateDocumentPayload): Promise<Cr
 }
 
 /**
- * Campos aceitos em `PATCH /documents/:id` — todos opcionais, envie só o que muda.
- * `destination`/`other_destination` não são editáveis por aqui (ainda não existem no DTO).
+ * Campos aceitos em `PATCH /documents/:id` — todos opcionais, envie só o que muda. Número e
+ * protocolo não são editáveis. Trocar `type` dá ao documento o próximo número do tipo novo (no ano
+ * em que foi criado; o protocolo não muda). `type: "OUTRO"` exige `other_type`; sem `type`, o
+ * `other_type` só muda documento que já é "Outro" (sem renumerar). `destination` não é editável.
  */
 export type UpdateDocumentPayload = {
-  name?: string
+  type?: DocumentType
+  other_type?: string
   note?: string
   status?: DocumentStatus
 }
@@ -131,7 +188,7 @@ export async function uploadDocumentPdf(uploadUrl: string, file: File, signal?: 
   if (!response.ok) {
     throw new Error(
       response.status === 403
-        ? "O link de envio expirou (validade de 15 minutos). O ofício já foi cadastrado; tente reenviar o PDF."
+        ? "O link de envio expirou (validade de 15 minutos). O documento já foi cadastrado; tente reenviar o PDF."
         : "Não foi possível enviar o PDF."
     )
   }

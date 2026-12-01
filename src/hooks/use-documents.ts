@@ -3,24 +3,33 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tansta
 import {
   createDocument,
   deleteDocument,
+  getDocumentsSummary,
   listDocuments,
   updateDocument,
   uploadDocumentPdf,
+  type DocumentListParams,
   type UpdateDocumentPayload,
 } from "@/api/documents"
 import { ApiError } from "@/api/client"
-import type { ListParams } from "@/api/pagination"
-import type { DocumentStatus } from "@/lib/document"
 
 export const DOCUMENTS_QUERY_KEY = ["documents"] as const
 
 /** `enabled: false` para perfis sem `GET /documents` (`RECEPCIONISTA` só cria) — a API devolveria 403. */
-export function useDocuments(params: ListParams<DocumentStatus>, { enabled = true }: { enabled?: boolean } = {}) {
+export function useDocuments(params: DocumentListParams, { enabled = true }: { enabled?: boolean } = {}) {
   return useQuery({
     queryKey: [...DOCUMENTS_QUERY_KEY, params],
     queryFn: ({ signal }) => listDocuments(params, signal),
     enabled,
     placeholderData: keepPreviousData,
+  })
+}
+
+/** Indicadores do topo. Mesma raiz de chave da listagem: as mutações já invalidam os dois. */
+export function useDocumentsSummary({ enabled = true }: { enabled?: boolean } = {}) {
+  return useQuery({
+    queryKey: [...DOCUMENTS_QUERY_KEY, "summary"],
+    queryFn: ({ signal }) => getDocumentsSummary(signal),
+    enabled,
   })
 }
 

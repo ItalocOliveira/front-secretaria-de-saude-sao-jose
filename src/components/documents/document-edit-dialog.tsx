@@ -2,7 +2,13 @@ import { useState } from "react"
 import { CheckIcon } from "lucide-react"
 
 import type { Document, UpdateDocumentPayload } from "@/api/documents"
-import { DOCUMENT_STATUS_LABEL, DOCUMENT_STATUS_LIST, type DocumentStatus } from "@/lib/document"
+import {
+  DOCUMENT_STATUS_LABEL,
+  DOCUMENT_STATUS_LIST,
+  DOCUMENT_TYPE,
+  documentTitle,
+  type DocumentStatus,
+} from "@/lib/document"
 import { useUpdateDocument } from "@/hooks/use-documents"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
@@ -16,22 +22,25 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
-import { Input } from "@/components/ui/input"
+import {
+  DocumentIdentificationFields,
+  type DocumentIdentificationValue,
+} from "@/components/documents/document-identification-fields"
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Spinner } from "@/components/ui/spinner"
 import { Textarea } from "@/components/ui/textarea"
 import { toast } from "@/components/ui/toast"
-import { MAX_NAME_LENGTH, MAX_TEXT_LENGTH } from "@/lib/field-limits"
+import { MAX_TEXT_LENGTH } from "@/lib/field-limits"
 
 type FormValues = {
-  name: string
+  identification: DocumentIdentificationValue
   note: string
   status: DocumentStatus
 }
 
 function toFormValues(document: Document): FormValues {
   return {
-    name: document.name,
+    identification: { type: document.type, otherType: document.otherType ?? "" },
     note: document.note ?? "",
     status: document.status,
   }
@@ -39,8 +48,16 @@ function toFormValues(document: Document): FormValues {
 
 function diffPayload(document: Document, values: FormValues): UpdateDocumentPayload {
   const payload: UpdateDocumentPayload = {}
+  const { type, otherType } = values.identification
+  const cleanOtherType = otherType.trim()
 
-  if (values.name !== document.name) payload.name = values.name
+  // Trocar o tipo renumera na API; "Outro" sempre leva o texto. Mesmo "Outro" com texto novo: só o texto.
+  if (type !== "" && type !== document.type) {
+    payload.type = type
+    if (type === DOCUMENT_TYPE.OUTRO) payload.other_type = cleanOtherType
+  } else if (type === DOCUMENT_TYPE.OUTRO && cleanOtherType.toLocaleUpperCase("pt-BR") !== (document.otherType ?? "")) {
+    payload.other_type = cleanOtherType
+  }
   if (values.note !== (document.note ?? "")) payload.note = values.note
   if (values.status !== document.status) payload.status = values.status
 
@@ -55,6 +72,7 @@ export function DocumentEditDialog({
   onOpenChange: (open: boolean) => void
 }) {
   const [values, setValues] = useState<FormValues | null>(null)
+  const [validating, setValidating] = useState(false)
   const { mutate: updateDocument, isPending, error, reset } = useUpdateDocument()
 
   // Deriva do `document` recebido, mas permite o usuário digitar por cima — sem `useEffect`.
@@ -63,11 +81,18 @@ export function DocumentEditDialog({
   const close = () => {
     reset()
     setValues(null)
+    setValidating(false)
     onOpenChange(false)
   }
 
   const submit = () => {
     if (document === null || current === null) {
+      return
+    }
+
+    if (current.identification.type === DOCUMENT_TYPE.OUTRO && current.identification.otherType.trim() === "") {
+      setValidating(true)
+      toast.add({ title: "Campos obrigatórios", description: "Informe o tipo do documento." })
       return
     }
 
@@ -80,8 +105,11 @@ export function DocumentEditDialog({
     updateDocument(
       { id: document.id, payload },
       {
-        onSuccess: () => {
-          toast.add({ title: "Ofício atualizado", description: `O protocolo ${document.protocolNumber} foi salvo.` })
+        onSuccess: (updated) => {
+          toast.add({
+            title: `${documentTitle(updated)} atualizado`,
+            description: `Protocolo ${updated.protocolNumber}.`,
+          })
           close()
         },
       }
@@ -92,8 +120,10 @@ export function DocumentEditDialog({
     <Dialog open={document !== null} onOpenChange={(open) => (open ? null : close())}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>Editar ofício</DialogTitle>
-          <DialogDescription>Só nome, observação e situação podem ser alterados por aqui.</DialogDescription>
+          <DialogTitle>Editar documento</DialogTitle>
+          <DialogDescription>
+            {document === null ? "" : `Protocolo ${document.protocolNumber}. Número e protocolo não são editáveis.`}
+          </DialogDescription>
         </DialogHeader>
 
         {current === null ? null : (
@@ -105,20 +135,18 @@ export function DocumentEditDialog({
               </Alert>
             )}
 
-            <Field>
-              <FieldLabel htmlFor="editar-oficio-nome">Nome</FieldLabel>
-              <Input
-                id="editar-oficio-nome"
-                maxLength={MAX_NAME_LENGTH}
-                value={current.name}
-                onChange={(event) => setValues({ ...current, name: event.target.value })}
-              />
-            </Field>
+            <DocumentIdentificationFields
+              idPrefix="editar-documento"
+              value={current.identification}
+              onValueChange={(identification) => setValues({ ...current, identification })}
+              current={document ?? undefined}
+              validating={validating}
+            />
 
             <Field>
-              <FieldLabel htmlFor="editar-oficio-observacao">Observação</FieldLabel>
+              <FieldLabel htmlFor="editar-documento-observacao">Observação</FieldLabel>
               <Textarea
-                id="editar-oficio-observacao"
+                id="editar-documento-observacao"
                 maxLength={MAX_TEXT_LENGTH}
                 value={current.note}
                 onChange={(event) => setValues({ ...current, note: event.target.value })}
@@ -126,14 +154,14 @@ export function DocumentEditDialog({
             </Field>
 
             <Field>
-              <FieldLabel htmlFor="editar-oficio-status">Situação</FieldLabel>
+              <FieldLabel htmlFor="editar-documento-status">Situação</FieldLabel>
               <Select
                 value={current.status}
                 onValueChange={(status: string | null) =>
                   setValues({ ...current, status: (status ?? current.status) as DocumentStatus })
                 }
               >
-                <SelectTrigger id="editar-oficio-status" className="w-full">
+                <SelectTrigger id="editar-documento-status" className="w-full">
                   <SelectValue placeholder="Selecione a situação">
                     {(status: string | null) =>
                       status ? DOCUMENT_STATUS_LABEL[status as DocumentStatus] : "Selecione a situação"

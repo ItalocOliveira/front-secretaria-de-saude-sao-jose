@@ -57,7 +57,7 @@ const NAV_ITEMS: NavItem[] = [
   { title: "Pendências", icon: TriangleAlertIcon, url: "/pendencias", roles: APAC_ROLES },
   { title: "Usuários", icon: UserCogIcon, url: "/usuarios", roles: USER_MANAGEMENT_ROLES },
   { title: "Almoxarifado", icon: PackageIcon, url: "/almoxarifado", roles: ITEM_ROLES },
-  { title: "Ofícios", icon: FileSignatureIcon, url: "/documents", roles: DOCUMENT_ROLES },
+  { title: "Documentos", icon: FileSignatureIcon, url: "/documents", roles: DOCUMENT_ROLES },
   { title: "Relatórios", icon: ChartColumnIcon, url: "/relatorios", roles: REPORT_ROLES },
   { title: "Auditoria", icon: HistoryIcon, url: "/auditoria", roles: AUDIT_ROLES },
 ]
