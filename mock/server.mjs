@@ -38,7 +38,17 @@ const DOWNLOAD_TTL_MS = 60 * 60 * 1000 // validade da presigned URL de download 
 // O `pdf_url` das APACs vale só 5 min (comunicado 2026-11-16-lgpd-users-e-pdf-apacs).
 const APAC_PDF_DOWNLOAD_TTL_MS = 5 * 60 * 1000
 
-const ROLES = ["DEV", "SECRETARIO", "DIRETOR", "RECEPCIONISTA", "REGULADOR", "COORDENADOR"]
+const ROLES = [
+  "DEV",
+  "SECRETARIO",
+  "DIRETOR",
+  "RECEPCIONISTA",
+  "REGULADOR",
+  "COORDENADOR",
+  "SETOR_ADMINISTRATIVO",
+  "MEDICO",
+  "ENFERMEIRO",
+]
 // Espelha `APAC_PROCEDURE` em `src/lib/apac.ts` — chave do enum Prisma
 // (SCREAMING_SNAKE_CASE, sem acento), não o texto formatado. Mantenha as duas
 // listas em sincronia.
@@ -290,10 +300,12 @@ const ACS_LIST = [
 ]
 
 /** Roles com acesso a cada coleção, conforme `.docs/temp/PERMISSOES.md`. */
-const ALL_ROLES = ["DEV", "DIRETOR", "SECRETARIO", "REGULADOR", "COORDENADOR", "RECEPCIONISTA"]
-// RECEPCIONISTA é o único cargo com acesso parcial: só POST /documents, POST/GET /apacs,
-// PATCH /apacs/:id e POST /reports/apacs. Os demais acessam todos os endpoints.
-const ALL_EXCEPT_RECEPCIONISTA = ALL_ROLES.filter((role) => role !== "RECEPCIONISTA")
+const ALL_ROLES = ROLES
+// Cargos com acesso a todos os endpoints (comunicado 2026-12-01-novos-cargos: SETOR_ADMINISTRATIVO entra aqui).
+const ALL_EXCEPT_RECEPCIONISTA = ["DEV", "DIRETOR", "SECRETARIO", "REGULADOR", "COORDENADOR", "SETOR_ADMINISTRATIVO"]
+// MEDICO/ENFERMEIRO: APACs (inclusive excluir), ofícios e almoxarifado — sem dashboard, notificações,
+// relatório, usuários e auditoria. RECEPCIONISTA: só POST /documents, POST/GET/PATCH /apacs e relatório.
+const OPERATIONAL_ROLES = [...ALL_EXCEPT_RECEPCIONISTA, "MEDICO", "ENFERMEIRO"]
 
 const USER_DELETE_ROLES = ["DEV", "SECRETARIO"]
 /** Cargos que contam como gestor do município — excluir o último dá `409`. */
@@ -303,9 +315,9 @@ const MANAGER_ROLES = ["SECRETARIO", "DIRETOR"]
 const ACCESS = {
   users: ALL_EXCEPT_RECEPCIONISTA,
   apacs: ALL_ROLES,
-  itens: ALL_EXCEPT_RECEPCIONISTA,
+  itens: OPERATIONAL_ROLES,
   documents: ALL_ROLES,
-  reports: ALL_ROLES,
+  reports: [...ALL_EXCEPT_RECEPCIONISTA, "RECEPCIONISTA"],
   notifications: ALL_EXCEPT_RECEPCIONISTA,
   // Comunicados 2026-11-16-auditoria-municipio e 2026-11-16-dev-acesso-total.
   "activity-logs": ["DEV", "SECRETARIO", "DIRETOR"],
@@ -316,10 +328,10 @@ const ACCESS = {
 
 /** Roles da rota específica: `DELETE /apacs/:id` e tudo de `/documents` além do `POST` são restritos. */
 function rolesFor(collection, method, rest) {
-  if (collection === "apacs" && method === "DELETE") return ALL_EXCEPT_RECEPCIONISTA
+  if (collection === "apacs" && method === "DELETE") return OPERATIONAL_ROLES
   // Comunicados 2026-11-16-lgpd-users-e-pdf-apacs (seção 5) e 2026-11-16-dev-acesso-total.
   if (collection === "users" && method === "DELETE") return USER_DELETE_ROLES
-  if (collection === "documents" && !(method === "POST" && rest.length === 0)) return ALL_EXCEPT_RECEPCIONISTA
+  if (collection === "documents" && !(method === "POST" && rest.length === 0)) return OPERATIONAL_ROLES
   return ACCESS[collection]
 }
 
@@ -1589,7 +1601,7 @@ function routeIndex() {
       { method: "POST", path: "/apacs/:id/pdf/confirm", roles: ACCESS.apacs.join(", ") },
       { method: "POST", path: "/apacs/:id/pdf/download-url", roles: ACCESS.apacs.join(", ") },
       { method: "PUT", path: "/apacs/:id", roles: `${ACCESS.apacs.join(", ")} (extra do mock)` },
-      { method: "DELETE", path: "/apacs/:id", roles: ALL_EXCEPT_RECEPCIONISTA.join(", ") },
+      { method: "DELETE", path: "/apacs/:id", roles: OPERATIONAL_ROLES.join(", ") },
       { method: "POST", path: "/itens", roles: ACCESS.itens.join(", ") },
       { method: "GET", path: "/itens", roles: ACCESS.itens.join(", ") },
       { method: "PATCH | DELETE", path: "/itens/:id", roles: ACCESS.itens.join(", ") },
@@ -1597,8 +1609,8 @@ function routeIndex() {
       { method: "POST", path: "/itens/:id/image/upload-url", roles: ACCESS.itens.join(", ") },
       { method: "POST", path: "/itens/:id/image/confirm", roles: ACCESS.itens.join(", ") },
       { method: "POST", path: "/documents", roles: ACCESS.documents.join(", ") },
-      { method: "GET", path: "/documents", roles: ALL_EXCEPT_RECEPCIONISTA.join(", ") },
-      { method: "PATCH | DELETE", path: "/documents/:id", roles: ALL_EXCEPT_RECEPCIONISTA.join(", ") },
+      { method: "GET", path: "/documents", roles: OPERATIONAL_ROLES.join(", ") },
+      { method: "PATCH | DELETE", path: "/documents/:id", roles: OPERATIONAL_ROLES.join(", ") },
       { method: "POST", path: "/reports/apacs", roles: ACCESS.reports.join(", ") },
       { method: "GET", path: "/notifications", roles: ACCESS.notifications.join(", ") },
       { method: "GET", path: "/health-agents", roles: ACCESS["health-agents"].join(", ") },

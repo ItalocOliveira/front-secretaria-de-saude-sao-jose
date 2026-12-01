@@ -12,16 +12,39 @@
 import type { UserRole } from "@/lib/apac"
 
 /** Todos os cargos. */
-const ALL_ROLES: readonly UserRole[] = ["DEV", "DIRETOR", "SECRETARIO", "REGULADOR", "COORDENADOR", "RECEPCIONISTA"]
+const ALL_ROLES: readonly UserRole[] = [
+  "DEV",
+  "DIRETOR",
+  "SECRETARIO",
+  "REGULADOR",
+  "COORDENADOR",
+  "SETOR_ADMINISTRATIVO",
+  "MEDICO",
+  "ENFERMEIRO",
+  "RECEPCIONISTA",
+]
 
-/** Cargos com acesso a todos os endpoints. `RECEPCIONISTA` é o único fora daqui. */
-const FULL_ACCESS_ROLES: readonly UserRole[] = ["DEV", "DIRETOR", "SECRETARIO", "REGULADOR", "COORDENADOR"]
+/** Cargos com acesso a todos os endpoints (comunicado 2026-12-01-novos-cargos: inclui `SETOR_ADMINISTRATIVO`). */
+const FULL_ACCESS_ROLES: readonly UserRole[] = [
+  "DEV",
+  "DIRETOR",
+  "SECRETARIO",
+  "REGULADOR",
+  "COORDENADOR",
+  "SETOR_ADMINISTRATIVO",
+]
+
+/**
+ * `FULL_ACCESS_ROLES` + `MEDICO`/`ENFERMEIRO`: APACs (inclusive excluir), ofícios e almoxarifado. Os dois
+ * não têm dashboard, notificações, relatório, usuários nem auditoria (comunicado 2026-12-01-novos-cargos).
+ */
+const OPERATIONAL_ROLES: readonly UserRole[] = [...FULL_ACCESS_ROLES, "MEDICO", "ENFERMEIRO"]
 
 /** Roles com acesso à tela de APACs: `POST /apacs`, `GET /apacs` e `PATCH /apacs/:id`. */
 export const APAC_ROLES = ALL_ROLES
 
 /** Roles que podem chamar `DELETE /apacs/:id` (`RECEPCIONISTA` cria, lista e edita, mas não exclui). */
-export const APAC_DELETE_ROLES = FULL_ACCESS_ROLES
+export const APAC_DELETE_ROLES = OPERATIONAL_ROLES
 
 /** Roles com acesso a `/users` (listar e criar). */
 export const USER_MANAGEMENT_ROLES = FULL_ACCESS_ROLES
@@ -33,7 +56,7 @@ export const USER_MANAGEMENT_ROLES = FULL_ACCESS_ROLES
 export const USER_DELETE_ROLES: readonly UserRole[] = ["DEV", "SECRETARIO"]
 
 /** Roles com acesso a `/itens` (almoxarifado). */
-export const ITEM_ROLES = FULL_ACCESS_ROLES
+export const ITEM_ROLES = OPERATIONAL_ROLES
 
 /** Roles com acesso à tela de ofícios — basta `POST /documents` (criar). */
 export const DOCUMENT_ROLES = ALL_ROLES
@@ -42,16 +65,16 @@ export const DOCUMENT_ROLES = ALL_ROLES
  * Roles que podem listar e editar ofícios (`GET /documents`, `PATCH /documents/:id`).
  * `RECEPCIONISTA` só cria: a tela mostra apenas o formulário.
  */
-export const DOCUMENT_MANAGE_ROLES = FULL_ACCESS_ROLES
+export const DOCUMENT_MANAGE_ROLES = OPERATIONAL_ROLES
 
 /** Roles que podem chamar `DELETE /documents/:id` (apaga o registro **e** o PDF no bucket). */
-export const DOCUMENT_DELETE_ROLES = FULL_ACCESS_ROLES
+export const DOCUMENT_DELETE_ROLES = OPERATIONAL_ROLES
 
 /** Roles com acesso a `POST /reports/apacs` (relatórios). */
-export const REPORT_ROLES = ALL_ROLES
+export const REPORT_ROLES: readonly UserRole[] = [...FULL_ACCESS_ROLES, "RECEPCIONISTA"]
 
 /**
- * Roles com acesso ao dashboard geral (decisão de produto): todos menos `RECEPCIONISTA`. O dashboard
+ * Roles com acesso ao dashboard geral (decisão de produto): todos menos `RECEPCIONISTA`, `MEDICO` e `ENFERMEIRO`. O dashboard
  * se apoia no `GET /notifications`, que já dá `403` para ela.
  */
 export const DASHBOARD_ROLES = FULL_ACCESS_ROLES
@@ -63,7 +86,7 @@ export const DASHBOARD_ROLES = FULL_ACCESS_ROLES
  */
 export const AUDIT_ROLES: readonly UserRole[] = ["DEV", "SECRETARIO", "DIRETOR"]
 
-/** Roles com acesso a `GET /notifications` (sino do header). `RECEPCIONISTA` recebe `403`. */
+/** Roles com acesso a `GET /notifications` (sino do header). `RECEPCIONISTA`, `MEDICO` e `ENFERMEIRO` recebem `403`. */
 export const NOTIFICATION_ROLES = FULL_ACCESS_ROLES
 
 export function canAccessApacs(role: UserRole) {
@@ -121,7 +144,7 @@ export function canSeeAudit(role: UserRole) {
 /**
  * Primeira rota que o perfil consegue abrir.
  *
- * Quem acessa o dashboard cai nele; `RECEPCIONISTA` cai em `/apacs`. Os demais ramos ficam
+ * Quem acessa o dashboard cai nele; `RECEPCIONISTA`, `MEDICO` e `ENFERMEIRO` caem em `/apacs`. Os demais ramos ficam
  * como rede de segurança caso a matriz volte a ter cargos sem APACs.
  */
 export function homeRouteFor(role: UserRole) {
