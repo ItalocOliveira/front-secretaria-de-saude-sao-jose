@@ -28,6 +28,9 @@
   --color-border: var(--border);
   --color-destructive: var(--destructive);
   --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-destructive-soft: var(--destructive-soft);
+  --color-warning-soft: var(--warning-soft);
   --color-warning: var(--warning);
   --color-info: var(--info);
   --color-accent-foreground: var(--accent-foreground);
@@ -78,6 +81,10 @@
   --success: oklch(0.527 0.154 150.069);
   --warning: oklch(0.555 0.13 70);
   --info: oklch(0.55 0.17 265);
+  /* Tons pastel de `--success`/`--warning`/`--destructive` (números e badges do almoxarifado). */
+  --success-soft: oklch(0.6 0.17 150);
+  --destructive-soft: oklch(0.62 0.2 25);
+  --warning-soft: oklch(0.66 0.16 70);
   --border: oklch(0.92 0.004 286.32);
   --input: oklch(0.92 0.004 286.32);
   --ring: oklch(0.705 0.015 286.067);
@@ -127,6 +134,9 @@
   --success: oklch(0.765 0.177 145);
   --warning: oklch(0.82 0.15 85);
   --info: oklch(0.72 0.14 265);
+  --success-soft: oklch(0.85 0.18 150);
+  --destructive-soft: oklch(0.78 0.17 22);
+  --warning-soft: oklch(0.86 0.16 85);
   --border: oklch(1 0 0 / 10%);
   --input: oklch(1 0 0 / 15%);
   --ring: oklch(0.552 0.016 285.938);

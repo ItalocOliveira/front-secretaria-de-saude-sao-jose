@@ -1,27 +1,45 @@
 import { useState, type ReactNode } from "react"
-import { EyeIcon, PackageSearchIcon } from "lucide-react"
+import { EyeIcon, PackageSearchIcon, PencilIcon } from "lucide-react"
 
 import type { ItemDto } from "@/api/itens"
 import type { PaginationInfo } from "@/api/pagination"
-import { ITEM_STATUS_BADGE, ITEM_STATUS_LABEL, ITEM_TYPE_LABEL, isLowStock } from "@/lib/itens"
+import { cn } from "@/lib/utils"
+import {
+  ITEM_STATUS_BADGE,
+  ITEM_STATUS_LABEL,
+  ITEM_TYPE_LABEL,
+  STOCK_SITUATION_BADGE,
+  STOCK_SITUATION_LABEL,
+  stockSituation,
+  summarizeItemPeriod,
+} from "@/lib/itens"
 import { ItemDeleteAlert } from "@/components/itens/item-delete-alert"
 import { ItemDetailsDialog } from "@/components/itens/item-details-dialog"
 import { ItemEditDialog } from "@/components/itens/item-edit-dialog"
+import { ItemTypeIcon } from "@/components/itens/item-type-icon"
 import { ListPagination } from "@/components/list-pagination"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
-import { ImageLightbox } from "@/components/ui/image-lightbox"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 
-const SKELETON_ROWS = 5
+const SKELETON_ROWS = 8
 
-/** Parte A: visão geral do estoque — produtos únicos com saldo consolidado. Detalhe/extrato ficam em `ItemDetailsDialog`. */
+const MOVEMENT_DATE_FORMAT = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short" })
+
+function formatMovementDate(iso: string) {
+  return MOVEMENT_DATE_FORMAT.format(new Date(iso))
+}
+
+/**
+ * Visão geral do estoque em linhas compactas (a foto fica só no detalhe). Saldo anterior,
+ * entradas e saídas saem do histórico de cada item no período escolhido. Detalhe/extrato ficam
+ * em `ItemDetailsDialog`.
+ */
 export function ItensTableCard({
   itens,
   pagination,
@@ -33,6 +51,7 @@ export function ItensTableCard({
   isSearching = false,
   toolbar,
   defaultSelectedId = null,
+  period,
 }: {
   /** Uma página de `GET /itens`. */
   itens: ItemDto[]
@@ -47,11 +66,12 @@ export function ItensTableCard({
   toolbar?: ReactNode
   /** Item cujo detalhe abre assim que aparecer na página (vindo do sino). Lido só na montagem. */
   defaultSelectedId?: string | null
+  /** Período das colunas de saldo anterior, entradas e saídas (`resolveItemPeriod`). */
+  period: { start: Date; end: Date; endsNow: boolean }
 }) {
   const [selectedId, setSelectedId] = useState<string | null>(defaultSelectedId)
   const [editingId, setEditingId] = useState<string | null>(null)
   const [deletingId, setDeletingId] = useState<string | null>(null)
-  const [zoomedImageUrl, setZoomedImageUrl] = useState<string | null>(null)
 
   // Deriva dos `itens` atuais em vez de guardar o objeto no state: assim o
   // dialog aberto reflete o histórico mais recente depois de qualquer
@@ -83,7 +103,7 @@ export function ItensTableCard({
         {isPending ? (
           <div className="flex flex-col gap-2 px-4">
             {Array.from({ length: SKELETON_ROWS }, (_, index) => (
-              <Skeleton key={index} className="h-10 w-full" />
+              <Skeleton key={index} className="h-8 w-full" />
             ))}
           </div>
         ) : null}
@@ -97,7 +117,7 @@ export function ItensTableCard({
                 </EmptyMedia>
                 <EmptyTitle>{isSearching ? "Nenhum produto encontrado" : "Nenhum produto cadastrado"}</EmptyTitle>
                 <EmptyDescription>
-                  {isSearching ? "Nenhum produto com esse nome." : 'Cadastre o primeiro produto em "Novo produto".'}
+                  {isSearching ? "Nenhum produto com esses filtros." : 'Cadastre o primeiro produto em "Novo produto".'}
                 </EmptyDescription>
               </EmptyHeader>
             </Empty>
@@ -109,72 +129,106 @@ export function ItensTableCard({
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead className="pl-4">Nome</TableHead>
+                  <TableHead className="pl-4">Produto</TableHead>
                   <TableHead>Tipo</TableHead>
+                  <TableHead className="text-right">Saldo anterior</TableHead>
+                  <TableHead className="text-right">Entradas</TableHead>
+                  <TableHead className="text-right">Saídas</TableHead>
+                  <TableHead className="text-right">{period.endsNow ? "Saldo atual" : "Saldo no fim"}</TableHead>
+                  <TableHead className="text-right">Mínimo</TableHead>
+                  <TableHead>Estoque</TableHead>
                   <TableHead>Situação</TableHead>
-                  <TableHead>Saldo</TableHead>
+                  <TableHead>Última movimentação</TableHead>
                   <TableHead className="pr-4 text-right">Ações</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {itens.map((item) => (
-                  <TableRow key={item.id}>
-                    <TableCell className="pl-4 font-medium">
-                      <div className="flex items-center gap-3">
-                        {!item.has_image || item.image_url === undefined ? (
-                          <Avatar className="size-[120px] overflow-hidden rounded-md after:hidden">
-                            <AvatarFallback className="rounded-none">
-                              <PackageSearchIcon className="size-10" />
-                            </AvatarFallback>
-                          </Avatar>
-                        ) : (
-                          <button
-                            type="button"
-                            onClick={() => setZoomedImageUrl(item.image_url ?? null)}
-                            className="cursor-zoom-in"
-                            aria-label={`Ampliar foto de ${item.name}`}
-                          >
-                            <Avatar className="size-[120px] overflow-hidden rounded-md after:hidden">
-                              <AvatarImage src={item.image_url} alt="" className="rounded-none" />
-                            </Avatar>
-                          </button>
+                {itens.map((item) => {
+                  const summary = summarizeItemPeriod(item, period)
+                  // Situação do estoque é sempre a de hoje (é o que o sino alerta).
+                  const situation = stockSituation(item)
+                  return (
+                    <TableRow key={item.id}>
+                      <TableCell className="max-w-64 pl-4 font-medium">
+                        <span className="block truncate" title={item.name}>
+                          {item.name}
+                        </span>
+                      </TableCell>
+                      <TableCell className="text-muted-foreground">
+                        <span className="flex items-center gap-2">
+                          <ItemTypeIcon type={item.type} className="size-4 shrink-0" />
+                          {ITEM_TYPE_LABEL[item.type]}
+                        </span>
+                      </TableCell>
+                      <TableCell className="text-right text-muted-foreground tabular-nums">
+                        {summary.previous}
+                      </TableCell>
+                      <TableCell
+                        className={cn(
+                          "text-right tabular-nums",
+                          summary.entries > 0 ? "text-success-soft" : "text-muted-foreground"
                         )}
-                        {item.name}
-                      </div>
-                    </TableCell>
-                    <TableCell className="text-muted-foreground">{ITEM_TYPE_LABEL[item.type]}</TableCell>
-                    <TableCell>
-                      <Badge variant={ITEM_STATUS_BADGE[item.status]}>{ITEM_STATUS_LABEL[item.status]}</Badge>
-                    </TableCell>
-                    <TableCell className="tabular-nums">
-                      <div className="flex flex-col items-start gap-1">
-                        {item.amount}
-                        {isLowStock(item) ? (
-                          <Badge variant="destructive">Abaixo do mínimo ({item.min_amount})</Badge>
-                        ) : null}
-                      </div>
-                    </TableCell>
-                    <TableCell className="pr-4">
-                      <div className="flex justify-end">
-                        <Tooltip>
-                          <TooltipTrigger
-                            render={
-                              <Button
-                                variant="ghost"
-                                size="icon-sm"
-                                aria-label={`Ver detalhes de ${item.name}`}
-                                onClick={() => setSelectedId(item.id)}
-                              >
-                                <EyeIcon />
-                              </Button>
-                            }
-                          />
-                          <TooltipContent>Ver detalhes</TooltipContent>
-                        </Tooltip>
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                ))}
+                      >
+                        {summary.entries > 0 ? `+${summary.entries}` : 0}
+                      </TableCell>
+                      <TableCell
+                        className={cn(
+                          "text-right tabular-nums",
+                          summary.outputs > 0 ? "text-destructive-soft" : "text-muted-foreground"
+                        )}
+                      >
+                        {summary.outputs > 0 ? `−${summary.outputs}` : 0}
+                      </TableCell>
+                      <TableCell className="text-right font-semibold tabular-nums">{summary.current}</TableCell>
+                      <TableCell className="text-right text-muted-foreground tabular-nums">
+                        {item.min_amount > 0 ? item.min_amount : "—"}
+                      </TableCell>
+                      <TableCell>
+                        <Badge variant={STOCK_SITUATION_BADGE[situation]}>{STOCK_SITUATION_LABEL[situation]}</Badge>
+                      </TableCell>
+                      <TableCell>
+                        <Badge variant={ITEM_STATUS_BADGE[item.status]}>{ITEM_STATUS_LABEL[item.status]}</Badge>
+                      </TableCell>
+                      <TableCell className="text-muted-foreground tabular-nums">
+                        {summary.lastMovementAt === null ? "—" : formatMovementDate(summary.lastMovementAt)}
+                      </TableCell>
+                      <TableCell className="pr-4">
+                        <div className="flex justify-end">
+                          <Tooltip>
+                            <TooltipTrigger
+                              render={
+                                <Button
+                                  variant="ghost"
+                                  size="icon-sm"
+                                  aria-label={`Ver detalhes de ${item.name}`}
+                                  onClick={() => setSelectedId(item.id)}
+                                >
+                                  <EyeIcon />
+                                </Button>
+                              }
+                            />
+                            <TooltipContent>Ver detalhes</TooltipContent>
+                          </Tooltip>
+                          <Tooltip>
+                            <TooltipTrigger
+                              render={
+                                <Button
+                                  variant="ghost"
+                                  size="icon-sm"
+                                  aria-label={`Editar ${item.name}`}
+                                  onClick={() => setEditingId(item.id)}
+                                >
+                                  <PencilIcon />
+                                </Button>
+                              }
+                            />
+                            <TooltipContent>Editar</TooltipContent>
+                          </Tooltip>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  )
+                })}
               </TableBody>
             </Table>
           </div>
@@ -205,7 +259,6 @@ export function ItensTableCard({
         onMoveStock={(item) => setSelectedId(item.id)}
       />
       <ItemDeleteAlert item={deleting} onOpenChange={(open) => (open ? null : setDeletingId(null))} />
-      <ImageLightbox src={zoomedImageUrl} onOpenChange={(open) => (open ? null : setZoomedImageUrl(null))} />
     </Card>
   )
 }

@@ -1,3 +1,7 @@
+import type { DateRange } from "react-day-picker"
+
+import { ALL } from "@/lib/apac-filters"
+
 /**
  * Domínio de itens do almoxarifado — espelha o contrato de `/itens`.
  *
@@ -103,3 +107,114 @@ export function readItensLocationState(state: unknown): { search: string; itemId
   const { search, itemId } = state as Record<string, unknown>
   return { search: typeof search === "string" ? search : "", itemId: typeof itemId === "string" ? itemId : null }
 }
+
+/** Situação do estoque na listagem — derivada do saldo e do `min_amount`, não é campo da API. */
+export type StockSituation = "SEM_ESTOQUE" | "BAIXO" | "NORMAL"
+
+export function stockSituation(item: { amount: number; min_amount?: number | null }): StockSituation {
+  if (item.amount <= 0) {
+    return "SEM_ESTOQUE"
+  }
+  return isLowStock(item) ? "BAIXO" : "NORMAL"
+}
+
+export const STOCK_SITUATION_LABEL: Record<StockSituation, string> = {
+  SEM_ESTOQUE: "Sem estoque",
+  BAIXO: "Estoque baixo",
+  NORMAL: "Normal",
+}
+
+export const STOCK_SITUATION_BADGE: Record<StockSituation, "destructive-soft" | "warning-soft" | "success-soft"> = {
+  SEM_ESTOQUE: "destructive-soft",
+  BAIXO: "warning-soft",
+  NORMAL: "success-soft",
+}
+
+/** Dias do período padrão do almoxarifado (hoje incluso). */
+export const DEFAULT_ITEM_PERIOD_DAYS = 7
+
+/** Período padrão: os últimos 7 dias, de hoje para trás. */
+export function defaultItemPeriodRange(now = new Date()): DateRange {
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate())
+  const from = new Date(today)
+  from.setDate(today.getDate() - (DEFAULT_ITEM_PERIOD_DAYS - 1))
+  return { from, to: today }
+}
+
+/** Intervalo fechado em horário local; sem período escolhido valem os últimos 7 dias. */
+export function resolveItemPeriod(range: DateRange | undefined, now = new Date()) {
+  const { from, to = from } = range?.from === undefined ? defaultItemPeriodRange(now) : range
+  const start = from ?? now
+  const last = to ?? start
+  const end = new Date(last.getFullYear(), last.getMonth(), last.getDate(), 23, 59, 59, 999)
+  return {
+    start: new Date(start.getFullYear(), start.getMonth(), start.getDate()),
+    end,
+    /** Período que chega até hoje: o saldo final é o estoque atual. */
+    endsNow: end.getTime() >= now.getTime(),
+  }
+}
+
+export type ItemPeriodSummary = {
+  /** Saldo no início do período. */
+  previous: number
+  entries: number
+  outputs: number
+  /** Saldo no fim do período (igual a `amount` quando o período termina hoje). */
+  current: number
+  /** `dateTime` da movimentação mais recente do item, em qualquer data. */
+  lastMovementAt: string | null
+}
+
+/**
+ * Colunas do período calculadas a partir do histórico **do próprio item** (`movements` vem
+ * completo em cada item de `GET /itens`). Nada é somado entre itens: os totais gerais vêm do
+ * `inventory` de `POST /reports/apacs`, porque a listagem é paginada.
+ */
+export function summarizeItemPeriod(
+  item: { amount: number; movements: { movementType: MovementType; amount: number; dateTime: string }[] },
+  period: { start: Date; end: Date }
+): ItemPeriodSummary {
+  const start = period.start.getTime()
+  const end = period.end.getTime()
+  let entries = 0
+  let outputs = 0
+  // Movimentações depois do fim do período: desfeitas para chegar ao saldo daquela data.
+  let after = 0
+  let lastMovementAt: string | null = null
+  let lastTime = -Infinity
+
+  for (const movement of item.movements) {
+    const time = new Date(movement.dateTime).getTime()
+    const signed = movement.movementType === MOVEMENT_TYPE.ENTRADA ? movement.amount : -movement.amount
+    if (time > lastTime) {
+      lastTime = time
+      lastMovementAt = movement.dateTime
+    }
+    if (time > end) {
+      after += signed
+    } else if (time >= start) {
+      if (signed > 0) {
+        entries += signed
+      } else {
+        outputs -= signed
+      }
+    }
+  }
+
+  const current = item.amount - after
+  return { previous: current - entries + outputs, entries, outputs, current, lastMovementAt }
+}
+
+/** Filtros da tela do almoxarifado. Busca e situação vão para `GET /itens`. */
+export type ItensFiltersValue = {
+  search: string
+  status: ItemStatus | typeof ALL
+  /**
+   * Não filtra a lista: define o período das colunas de entradas/saídas e dos indicadores.
+   * `undefined` = últimos 7 dias (`defaultItemPeriodRange`).
+   */
+  period: DateRange | undefined
+}
+
+export const EMPTY_ITENS_FILTERS: ItensFiltersValue = { search: "", status: ALL, period: undefined }
