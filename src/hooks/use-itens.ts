@@ -1,9 +1,11 @@
+import { useCallback, useRef } from "react"
 import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query"
 
 import {
   attachItemImage,
   createItem,
   createItemMovement,
+  requestMovementUploadUrl,
   deleteItem,
   listAllItens,
   listItens,
@@ -78,24 +80,66 @@ export function useDeleteItem() {
   })
 }
 
-export function useCreateItemMovement() {
-  const queryClient = useQueryClient()
+type MovementDraft = Omit<CreateItemMovementPayload, "movementId">
 
-  return useMutation({
-    mutationFn: ({ id, payload }: { id: string; payload: CreateItemMovementPayload }) =>
-      createItemMovement(id, payload),
-    onSuccess: () => invalidateItens(queryClient),
-  })
-}
+/** Reserva em andamento: reaproveitada em novas tentativas enquanto for do mesmo item e arquivo. */
+type MovementReservation = { itemId: string; file: File; movementId: string; uploadUrl: string; uploaded: boolean }
+
+const ALREADY_REGISTERED = "Esta movimentação já foi registrada."
 
 /**
- * Só o PUT direto pro bucket — usado na foto comprovante das movimentações, que não tem
- * `confirm` nem `has_image`. Para a foto do item, use `useAttachItemImage`.
+ * Movimentação com comprovante obrigatório (comunicado 2026-12-01-comprovante-movimentacao):
+ * `upload-url` → `PUT` no R2 → `POST /movements` com o `movementId`. Se algo falha, a próxima
+ * tentativa retoma de onde parou (mesmo `movementId`/URL), sem duplicar a movimentação.
  */
-export function useUploadItemImage() {
-  return useMutation({
-    mutationFn: ({ uploadUrl, file }: { uploadUrl: string; file: File }) => uploadItemImage(uploadUrl, file),
+export function useCreateItemMovement() {
+  const queryClient = useQueryClient()
+  const reservationRef = useRef<MovementReservation | null>(null)
+
+  const mutation = useMutation({
+    mutationFn: async ({ id, payload, file }: { id: string; payload: MovementDraft; file: File }) => {
+      let reservation = reservationRef.current
+      if (reservation === null || reservation.itemId !== id || reservation.file !== file) {
+        const { movementId, uploadUrl } = await requestMovementUploadUrl(id)
+        reservation = { itemId: id, file, movementId, uploadUrl, uploaded: false }
+        reservationRef.current = reservation
+      }
+
+      if (!reservation.uploaded) {
+        try {
+          await uploadItemImage(reservation.uploadUrl, file)
+        } catch (error) {
+          reservationRef.current = null // URL expirada ou rede: a próxima tentativa pede outra.
+          throw error
+        }
+        reservation.uploaded = true
+      }
+
+      try {
+        await createItemMovement(id, { ...payload, movementId: reservation.movementId })
+      } catch (error) {
+        if (error instanceof ApiError && error.status === 409 && error.message === ALREADY_REGISTERED) {
+          reservationRef.current = null
+          return
+        }
+        if (error instanceof ApiError && error.status === 409) reservation.uploaded = false
+        // `400` do arquivo: a API apagou a imagem — recomeça do passo 1. Estoque insuficiente mantém tudo.
+        else if (error instanceof ApiError && error.status === 400 && error.message.includes("arquivo"))
+          reservationRef.current = null
+        throw error
+      }
+      reservationRef.current = null
+    },
+    onSuccess: () => invalidateItens(queryClient),
   })
+
+  const { reset } = mutation
+  const resetAll = useCallback(() => {
+    reservationRef.current = null
+    reset()
+  }, [reset])
+
+  return { ...mutation, reset: resetAll }
 }
 
 /**

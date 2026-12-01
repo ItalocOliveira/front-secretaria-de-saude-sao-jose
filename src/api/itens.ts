@@ -17,10 +17,12 @@ export type ItemMovementDto = {
   description: string
   dateTime: string
   /**
-   * Presigned URL de download, válida por 1h, gerada a cada `GET /itens` —
-   * presente mesmo que nenhuma foto de comprovação tenha sido enviada (mesmo
-   * comportamento do `image_url` do item e do `pdf_url` das APACs).
+   * `true` = comprovante conferido no R2. `false` = sem comprovante (movimentações antigas, "Estoque
+   * inicial", ajustes do `SISTEMA`) e o `image_url` aponta para o placeholder "Item sem foto.".
+   * Ausente na API anterior ao comunicado 2026-12-01-comprovante-movimentacao.
    */
+  has_image?: boolean
+  /** Presigned URL de download (1h), gerada a cada `GET /itens`: a foto ou o placeholder. */
   image_url?: string
 }
 
@@ -96,6 +98,8 @@ export type UpdateItemPayload = {
  * saída), sem enum/whitelist no backend.
  */
 export type CreateItemMovementPayload = {
+  /** UUID reservado por `requestMovementUploadUrl` — o comprovante precisa estar no R2 antes. */
+  movementId: string
   movementType: MovementType
   amount: number
   destination: string
@@ -205,13 +209,23 @@ export async function attachItemImage(id: string, file: File, uploadUrl?: string
   return confirmItemImage(id)
 }
 
-export type CreateItemMovementResult = {
-  item: ItemDto
-  /** Presigned PUT do Cloudflare R2, válida por 15 min, sempre devolvida. Usar com `uploadItemImage`. */
-  uploadUrl: string
+export type MovementUploadReservation = { movementId: string; uploadUrl: string }
+
+/**
+ * `POST /itens/:id/movements/upload-url` — passo 1 do comprovante obrigatório (comunicado
+ * 2026-12-01-comprovante-movimentacao): reserva um `movementId` e a URL do `PUT` (15 min). Não grava nada.
+ */
+export function requestMovementUploadUrl(id: string) {
+  return request<MovementUploadReservation>(`/itens/${id}/movements/upload-url`, { method: "POST" })
 }
 
-/** `404` `"Item não encontrado."` · `400` `"Estoque insuficiente para esta saída."`. */
+export type CreateItemMovementResult = { item: ItemDto }
+
+/**
+ * Passo 3, depois do `PUT` do comprovante. `409` "Anexe a imagem..." = o arquivo não chegou;
+ * `409` "já foi registrada" = `movementId` repetido (trate como sucesso); `400` de arquivo = a API
+ * apagou a imagem (peça URL nova); `400` "Estoque insuficiente" mantém a imagem e o `movementId`.
+ */
 export function createItemMovement(id: string, payload: CreateItemMovementPayload) {
   return request<CreateItemMovementResult>(`/itens/${id}/movements`, { method: "POST", body: payload })
 }
