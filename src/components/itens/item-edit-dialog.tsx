@@ -12,6 +12,7 @@ import {
 } from "@/lib/itens"
 import { useUpdateItem } from "@/hooks/use-itens"
 import { ItemImageUploadButton } from "@/components/itens/item-image-upload-button"
+import { ItemTypeIcon } from "@/components/itens/item-type-icon"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
 import {
@@ -164,13 +165,23 @@ export function ItemEditDialog({
               >
                 <SelectTrigger id="editar-item-tipo" className="w-full">
                   <SelectValue placeholder="Selecione o tipo">
-                    {(type: string | null) => (type ? ITEM_TYPE_LABEL[type as ItemType] : "Selecione o tipo")}
+                    {(type: string | null) =>
+                      type ? (
+                        <span className="flex items-center gap-2">
+                          <ItemTypeIcon type={type as ItemType} className="size-4 text-muted-foreground" />
+                          {ITEM_TYPE_LABEL[type as ItemType]}
+                        </span>
+                      ) : (
+                        "Selecione o tipo"
+                      )
+                    }
                   </SelectValue>
                 </SelectTrigger>
                 <SelectContent>
                   <SelectGroup>
                     {ITEM_TYPE_LIST.map((type) => (
                       <SelectItem key={type} value={type}>
+                        <ItemTypeIcon type={type} className="text-muted-foreground" />
                         {ITEM_TYPE_LABEL[type]}
                       </SelectItem>
                     ))}

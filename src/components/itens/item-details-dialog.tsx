@@ -26,6 +26,7 @@ import {
 } from "@/lib/itens"
 import { useCreateItemMovement, useUploadItemImage } from "@/hooks/use-itens"
 import { ItemImageUploadButton } from "@/components/itens/item-image-upload-button"
+import { ItemTypeIcon } from "@/components/itens/item-type-icon"
 import { formatFileSize } from "@/lib/utils"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import {
@@ -211,7 +212,14 @@ export function ItemDetailsDialog({
               <Badge variant={ITEM_STATUS_BADGE[item.status]}>{ITEM_STATUS_LABEL[item.status]}</Badge>
             )}
           </DialogTitle>
-          <DialogDescription>{item === null ? "" : ITEM_TYPE_LABEL[item.type]}</DialogDescription>
+          <DialogDescription className="flex items-center gap-1.5">
+            {item === null ? null : (
+              <>
+                <ItemTypeIcon type={item.type} className="size-4 shrink-0" />
+                {ITEM_TYPE_LABEL[item.type]}
+              </>
+            )}
+          </DialogDescription>
         </DialogHeader>
 
         {item !== null && pendingMovementUpload !== null ? (

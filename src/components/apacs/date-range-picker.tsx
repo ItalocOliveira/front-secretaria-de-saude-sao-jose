@@ -11,9 +11,9 @@ import { Skeleton } from "@/components/ui/skeleton"
 // `react-day-picker` é pesado e só é necessário quando o popover abre.
 const Calendar = lazy(() => import("@/components/ui/calendar").then((module) => ({ default: module.Calendar })))
 
-function formatRange(range: DateRange | undefined) {
+function formatRange(range: DateRange | undefined, placeholder: string) {
   if (!range?.from) {
-    return "Selecione o período"
+    return placeholder
   }
 
   const from = format(range.from, "dd/MM/yyyy", { locale: ptBR })
@@ -30,19 +30,22 @@ export function DateRangePicker({
   value,
   onValueChange,
   maxDays,
+  placeholder = "Selecione o período",
 }: {
   id?: string
   value: DateRange | undefined
   onValueChange: (range: DateRange | undefined) => void
   /** Maior período aceito, contando o primeiro e o último dia. Escolher além disso recomeça a seleção. */
   maxDays?: number
+  /** Texto sem período escolhido. */
+  placeholder?: string
 }) {
   return (
     <Popover>
       <PopoverTrigger
         render={
           <Button id={id} variant="outline" className="w-full justify-between font-normal">
-            <span className="truncate">{formatRange(value)}</span>
+            <span className="truncate">{formatRange(value, placeholder)}</span>
             <CalendarIcon data-icon="inline-end" />
           </Button>
         }
