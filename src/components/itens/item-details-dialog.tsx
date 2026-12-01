@@ -3,7 +3,9 @@ import { format } from "date-fns"
 import { ptBR } from "date-fns/locale"
 import {
   ArrowDownIcon,
+  ArrowLeftIcon,
   ArrowUpIcon,
+  ChevronRightIcon,
   HistoryIcon,
   ImageIcon,
   PencilIcon,
@@ -12,7 +14,7 @@ import {
   XIcon,
 } from "lucide-react"
 
-import type { ItemDto } from "@/api/itens"
+import type { ItemDto, ItemMovementDto } from "@/api/itens"
 import {
   ITEM_IMAGE_MIME_ACCEPT,
   ITEM_STATUS_BADGE,
@@ -24,7 +26,7 @@ import {
   MOVEMENT_TYPE_LABEL,
   type MovementType,
 } from "@/lib/itens"
-import { useCreateItemMovement, useUploadItemImage } from "@/hooks/use-itens"
+import { useCreateItemMovement } from "@/hooks/use-itens"
 import { ItemImageUploadButton } from "@/components/itens/item-image-upload-button"
 import { ItemTypeIcon } from "@/components/itens/item-type-icon"
 import { formatFileSize } from "@/lib/utils"
@@ -67,8 +69,13 @@ function formatDateTime(value: string) {
   return Number.isNaN(date.getTime()) ? "—" : format(date, "dd/MM/yyyy 'às' HH:mm", { locale: ptBR })
 }
 
-/** Produto do bucket. Foto comprovante já criada, mas o `PUT` pro R2 falhou — guarda o necessário pra reenviar sem recriar o movimento. */
-type PendingMovementUpload = { uploadUrl: string; file: File; movementLabel: string }
+/** Sem `has_image` (API antiga), tenta a URL e esconde no erro; com ele, só mostra o comprovante de verdade. */
+function hasMovementPhoto(movement: ItemMovementDto, failedIds: ReadonlySet<string>) {
+  return movement.image_url !== undefined && movement.has_image !== false && !failedIds.has(movement.id)
+}
+
+/** Limite do comprovante na API (comunicado 2026-12-01-comprovante-movimentacao). */
+const MAX_MOVEMENT_IMAGE_BYTES = 10 * 1024 * 1024
 
 /**
  * Parte C: saldo + extrato. Ao clicar em Entrada/Saída, o extrato dá lugar
@@ -95,22 +102,16 @@ export function ItemDetailsDialog({
   const [amount, setAmount] = useState("")
   const [destination, setDestination] = useState("")
   const [movementImageFile, setMovementImageFile] = useState<File | null>(null)
-  const [pendingMovementUpload, setPendingMovementUpload] = useState<PendingMovementUpload | null>(null)
+  const [selectedMovementId, setSelectedMovementId] = useState<string | null>(null)
   const [zoomedImageUrl, setZoomedImageUrl] = useState<string | null>(null)
   // Mesmo com `has_image`, a presigned URL pode falhar (expirada, CORS) — guarda a URL que falhou
   // pra cair no placeholder. Depois de trocar a foto, a listagem traz outra URL e ela é tentada de novo.
   // Movimentos não têm `has_image`: `image_url` vem sempre e dá 404 sem foto, daí guardar os ids.
   const [failedImageUrl, setFailedImageUrl] = useState<string | null>(null)
   const [failedMovementImageIds, setFailedMovementImageIds] = useState<ReadonlySet<string>>(new Set())
-  const { mutate: createMovement, isPending: creatingMovement, error, reset } = useCreateItemMovement()
-  const {
-    mutate: uploadMovementImage,
-    isPending: uploadingMovementImage,
-    error: movementUploadError,
-    reset: resetMovementUpload,
-  } = useUploadItemImage()
-
-  const isPending = creatingMovement || uploadingMovementImage
+  const { mutate: createMovement, isPending, error, reset } = useCreateItemMovement()
+  // Derivado no render: se o extrato recarregar sem o movimento, volta sozinho para a lista.
+  const selectedMovement = item?.movements.find((movement) => movement.id === selectedMovementId) ?? null
 
   const movementImagePreviewUrl = useMemo(
     () => (movementImageFile === null ? null : URL.createObjectURL(movementImageFile)),
@@ -124,16 +125,17 @@ export function ItemDetailsDialog({
 
   const cancelMovement = () => {
     reset()
-    resetMovementUpload()
     setAmount("")
     setDestination("")
     setMovementType(null)
     setMovementImageFile(null)
-    setPendingMovementUpload(null)
   }
 
   const close = (open: boolean) => {
-    if (!open) cancelMovement()
+    if (!open) {
+      cancelMovement()
+      setSelectedMovementId(null)
+    }
     onOpenChange(open)
   }
 
@@ -141,72 +143,35 @@ export function ItemDetailsDialog({
     event.preventDefault()
 
     const parsedAmount = parseItemAmount(amount, 1)
-    if (item === null || movementType === null || parsedAmount === null) {
+    if (item === null || movementType === null || parsedAmount === null || movementImageFile === null) {
       return
     }
 
-    const movementLabel = movementType === "ENTRADA" ? "Entrada" : "Saída"
-
     createMovement(
-      { id: item.id, payload: { movementType, amount: parsedAmount, destination: destination.trim() } },
       {
-        onSuccess: ({ uploadUrl }) => {
-          if (movementImageFile === null) {
-            toast.add({
-              title: movementType === "ENTRADA" ? "Entrada registrada" : "Saída registrada",
-              description: `Estoque de ${item.name} atualizado.`,
-            })
-            cancelMovement()
-            return
-          }
-
-          uploadMovementImage(
-            { uploadUrl, file: movementImageFile },
-            {
-              onSuccess: () => {
-                toast.add({
-                  title: movementType === "ENTRADA" ? "Entrada registrada" : "Saída registrada",
-                  description: `Estoque de ${item.name} atualizado. Foto enviada.`,
-                })
-                cancelMovement()
-              },
-              // O movimento já existe — não recriar. Guarda o arquivo pra permitir só o reenvio do PUT.
-              onError: () => setPendingMovementUpload({ uploadUrl, file: movementImageFile, movementLabel }),
-            }
-          )
-        },
-      }
-    )
-  }
-
-  const retryMovementImageUpload = () => {
-    if (pendingMovementUpload === null) return
-
-    uploadMovementImage(
-      { uploadUrl: pendingMovementUpload.uploadUrl, file: pendingMovementUpload.file },
+        id: item.id,
+        payload: { movementType, amount: parsedAmount, destination: destination.trim() },
+        file: movementImageFile,
+      },
       {
         onSuccess: () => {
-          toast.add({ title: "Foto enviada", description: "Foto do movimento enviada com sucesso." })
+          toast.add({
+            title: movementType === "ENTRADA" ? "Entrada registrada" : "Saída registrada",
+            description: `Estoque de ${item.name} atualizado.`,
+          })
           cancelMovement()
         },
       }
     )
   }
 
-  const dismissPendingMovementUpload = () => {
-    toast.add({
-      title: "Movimento registrado sem foto",
-      description: "A foto comprovante não foi salva, mas o movimento já foi registrado.",
-    })
-    cancelMovement()
-  }
-
   return (
     <Dialog open={item !== null} onOpenChange={close}>
       {/* Header e footer fixos; só o corpo rola — em notebooks com ~700px úteis o conteúdo passa da tela. */}
       <DialogContent className="flex flex-col overflow-hidden sm:max-w-lg">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
+        {/* `pr-8`: o botão "x" do DialogContent é absoluto no canto — sem folga, cobre o badge de status. */}
+        <DialogHeader className="pr-8">
+          <DialogTitle className="flex flex-wrap items-center gap-x-2 gap-y-1">
             {item?.name ?? "Produto"}
             {item === null ? null : (
               <Badge variant={ITEM_STATUS_BADGE[item.status]}>{ITEM_STATUS_LABEL[item.status]}</Badge>
@@ -222,17 +187,63 @@ export function ItemDetailsDialog({
           </DialogDescription>
         </DialogHeader>
 
-        {item !== null && pendingMovementUpload !== null ? (
-          <Alert variant="destructive">
-            <AlertTitle>O envio da foto falhou</AlertTitle>
-            <AlertDescription>
-              {pendingMovementUpload.movementLabel} de {item.name} já foi registrada — só a foto comprovante não foi
-              salva. {movementUploadError?.message ?? "Tente reenviar o arquivo."}
-            </AlertDescription>
-          </Alert>
-        ) : null}
+        {item === null || selectedMovement === null ? null : (
+          <div className="-mx-4 flex min-h-0 flex-col gap-4 overflow-y-auto px-4">
+            <div className="flex items-center justify-between gap-2">
+              <Badge variant={MOVEMENT_TYPE_BADGE[selectedMovement.movementType]}>
+                {MOVEMENT_TYPE_LABEL[selectedMovement.movementType]}
+              </Badge>
+              <span className="font-heading text-2xl font-medium tabular-nums">{selectedMovement.amount}</span>
+            </div>
 
-        {item === null || pendingMovementUpload !== null ? null : (
+            <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2">
+              <dt className="text-muted-foreground">Data</dt>
+              <dd>{formatDateTime(selectedMovement.dateTime)}</dd>
+              <dt className="text-muted-foreground">
+                {selectedMovement.movementType === "ENTRADA" ? "Origem" : "Destino"}
+              </dt>
+              <dd className="break-words">{selectedMovement.destination || "—"}</dd>
+            </dl>
+
+            <div className="flex flex-col gap-1">
+              <span className="font-medium">Descrição</span>
+              <p className="break-words whitespace-pre-wrap text-muted-foreground">
+                {selectedMovement.description || "—"}
+              </p>
+            </div>
+
+            <div className="flex flex-col gap-2">
+              <span className="font-medium">Foto comprovante</span>
+              {hasMovementPhoto(selectedMovement, failedMovementImageIds) ? (
+                <button
+                  type="button"
+                  onClick={() => setZoomedImageUrl(selectedMovement.image_url ?? null)}
+                  className="cursor-zoom-in rounded-lg"
+                  aria-label="Ampliar foto comprovante"
+                >
+                  <img
+                    src={selectedMovement.image_url}
+                    alt="Foto comprovante da movimentação"
+                    className="max-h-72 w-full rounded-lg border bg-muted/50 object-contain"
+                    onError={() => setFailedMovementImageIds((current) => new Set(current).add(selectedMovement.id))}
+                  />
+                </button>
+              ) : (
+                <Empty className="border">
+                  <EmptyHeader>
+                    <EmptyMedia variant="icon">
+                      <ImageIcon />
+                    </EmptyMedia>
+                    <EmptyTitle>Sem foto comprovante</EmptyTitle>
+                    <EmptyDescription>Esta movimentação foi registrada sem imagem.</EmptyDescription>
+                  </EmptyHeader>
+                </Empty>
+              )}
+            </div>
+          </div>
+        )}
+
+        {item === null || selectedMovement !== null ? null : (
           <div className="-mx-4 flex min-h-0 flex-col gap-4 overflow-y-auto px-4">
             <div className="flex flex-col items-center gap-2">
               {item.has_image && item.image_url !== undefined && failedImageUrl !== item.image_url ? (
@@ -325,26 +336,29 @@ export function ItemDetailsDialog({
                 ) : (
                   <ItemGroup className="gap-2">
                     {item.movements.map((movement) => (
-                      <Item key={movement.id} variant="muted" size="sm">
-                        {movement.image_url === undefined || failedMovementImageIds.has(movement.id) ? null : (
+                      <Item
+                        key={movement.id}
+                        variant="muted"
+                        size="sm"
+                        className="cursor-pointer text-left hover:bg-muted"
+                        render={
+                          <button
+                            type="button"
+                            aria-label={`Ver movimentação de ${formatDateTime(movement.dateTime)}`}
+                            onClick={() => setSelectedMovementId(movement.id)}
+                          />
+                        }
+                      >
+                        {hasMovementPhoto(movement, failedMovementImageIds) ? (
                           <ItemMedia>
-                            <button
-                              type="button"
-                              onClick={() => setZoomedImageUrl(movement.image_url ?? null)}
-                              className="cursor-zoom-in"
-                              aria-label="Ampliar foto comprovante"
-                            >
-                              <img
-                                src={movement.image_url}
-                                alt=""
-                                className="size-10 rounded-md border object-cover"
-                                onError={() =>
-                                  setFailedMovementImageIds((current) => new Set(current).add(movement.id))
-                                }
-                              />
-                            </button>
+                            <img
+                              src={movement.image_url}
+                              alt=""
+                              className="size-10 rounded-md border object-cover"
+                              onError={() => setFailedMovementImageIds((current) => new Set(current).add(movement.id))}
+                            />
                           </ItemMedia>
-                        )}
+                        ) : null}
                         <ItemContent>
                           <ItemTitle className="justify-between">
                             <Badge variant={MOVEMENT_TYPE_BADGE[movement.movementType]}>
@@ -355,6 +369,7 @@ export function ItemDetailsDialog({
                           <ItemDescription>{movement.description}</ItemDescription>
                           <ItemDescription className="text-xs">{formatDateTime(movement.dateTime)}</ItemDescription>
                         </ItemContent>
+                        <ChevronRightIcon className="size-4 shrink-0 text-muted-foreground" />
                       </Item>
                     ))}
                   </ItemGroup>
@@ -420,12 +435,13 @@ export function ItemDetailsDialog({
                     <Input
                       id="movimento-foto"
                       type="file"
+                      required
                       accept={ITEM_IMAGE_MIME_ACCEPT}
                       disabled={isPending}
                       onChange={(event) => {
                         const file = event.target.files?.[0] ?? null
-                        if (file !== null && !isImageFile(file)) {
-                          toast.add({ title: "Arquivo inválido", description: "Selecione uma imagem." })
+                        if (file !== null && (!isImageFile(file) || file.size > MAX_MOVEMENT_IMAGE_BYTES)) {
+                          toast.add({ title: "Arquivo inválido", description: "Selecione uma imagem de até 10 MB." })
                           event.target.value = ""
                           return
                         }
@@ -452,7 +468,9 @@ export function ItemDetailsDialog({
                       </AttachmentActions>
                     </Attachment>
                   )}
-                  <FieldDescription>Opcional. Enviada direto para o armazenamento após o registro.</FieldDescription>
+                  <FieldDescription>
+                    Obrigatória (nota fiscal, foto do material, protocolo assinado…). Imagem de até 10 MB.
+                  </FieldDescription>
                 </Field>
               </form>
             )}
@@ -460,17 +478,11 @@ export function ItemDetailsDialog({
         )}
 
         <DialogFooter>
-          {pendingMovementUpload !== null ? (
-            <>
-              <Button variant="ghost" onClick={dismissPendingMovementUpload} disabled={uploadingMovementImage}>
-                <XIcon data-icon="inline-start" />
-                Continuar sem foto
-              </Button>
-              <Button onClick={retryMovementImageUpload} disabled={uploadingMovementImage}>
-                {uploadingMovementImage ? <Spinner data-icon="inline-start" /> : null}
-                Tentar reenviar
-              </Button>
-            </>
+          {selectedMovement !== null ? (
+            <Button variant="outline" onClick={() => setSelectedMovementId(null)}>
+              <ArrowLeftIcon data-icon="inline-start" />
+              Voltar ao extrato
+            </Button>
           ) : movementType === null ? (
             <>
               <DialogClose render={<Button variant="outline">Fechar</Button>} />
@@ -492,7 +504,7 @@ export function ItemDetailsDialog({
               <Button type="button" variant="outline" onClick={cancelMovement} disabled={isPending}>
                 Cancelar
               </Button>
-              <Button type="submit" form={MOVEMENT_FORM_ID} disabled={isPending}>
+              <Button type="submit" form={MOVEMENT_FORM_ID} disabled={isPending || movementImageFile === null}>
                 {isPending ? <Spinner data-icon="inline-start" /> : null}
                 Confirmar
               </Button>

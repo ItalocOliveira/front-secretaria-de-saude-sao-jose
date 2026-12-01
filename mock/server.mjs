@@ -1442,8 +1442,19 @@ async function createItemMovement(req, res, itemId, user) {
     return send(res, 400, { message: "destination é obrigatório." })
   }
 
+  if (typeof body.movementId !== "string" || !/^[0-9a-f-]{36}$/i.test(body.movementId)) {
+    return send(res, 400, { error: "body must have required property 'movementId'" })
+  }
+
   const item = db.data.itens.find((entry) => entry.id === itemId)
   if (!item) return send(res, 404, { error: "Item não encontrado." })
+
+  if ((item.movements ?? []).some((entry) => entry.id === body.movementId)) {
+    return send(res, 409, { error: "Esta movimentação já foi registrada." })
+  }
+  if (!existsSync(join(UPLOADS_DIR, movementImageFilename(body.movementId)))) {
+    return send(res, 409, { error: "Anexe a imagem de comprovação antes de registrar a movimentação." })
+  }
 
   const author = db.data.users.find((entry) => entry.id === user.id)
   if (!author) return send(res, 404, { error: "Usuário não encontrado." })
@@ -1461,7 +1472,8 @@ async function createItemMovement(req, res, itemId, user) {
       : `${author.name} registrou a saída de ${amount} unidades de ${item.name} vindas de ${destination} ao estoque.`
 
   const movement = {
-    id: randomUUID(),
+    id: body.movementId,
+    has_image: true,
     itemId: item.id,
     userId: user.id,
     movementType: body.movementType,
@@ -1476,12 +1488,14 @@ async function createItemMovement(req, res, itemId, user) {
 
   await db.write()
 
-  // Espelha a API real: o backend não recebe a foto comprovante, só devolve
-  // uma presigned URL pro cliente fazer o PUT direto no bucket — sempre,
-  // mesmo esquema da foto do item e do PDF das APACs.
-  const uploadUrl = mockMovementImageUrl(movement.id, UPLOAD_TTL_MS)
+  return send(res, 201, { item: withImageUrl(item) })
+}
 
-  return send(res, 201, { item, uploadUrl })
+/** `POST /itens/:id/movements/upload-url` — reserva um `movementId` e devolve a URL do comprovante. Não grava nada. */
+function requestMovementUploadUrl(res, itemId) {
+  if (!db.data.itens.some((entry) => entry.id === itemId)) return send(res, 404, { error: "Item não encontrado." })
+  const movementId = randomUUID()
+  return send(res, 200, { movementId, uploadUrl: mockMovementImageUrl(movementId, UPLOAD_TTL_MS) })
 }
 
 // ---------------------------------------------------------------------------
@@ -1598,6 +1612,7 @@ function withImageUrl(item) {
     image_url: mockItemImageUrl(item.id, DOWNLOAD_TTL_MS),
     movements: (item.movements ?? []).map((movement) => ({
       ...movement,
+      has_image: movement.has_image ?? false,
       image_url: mockMovementImageUrl(movement.id, DOWNLOAD_TTL_MS),
     })),
   }
@@ -1903,13 +1918,15 @@ const server = createServer(async (req, res) => {
     rest.length === 3 &&
     rest[1] === "pdf" &&
     ["upload-url", "confirm", "download-url"].includes(rest[2])
+  const isMovementUploadRoute =
+    collection === "itens" && rest.length === 3 && rest[1] === "movements" && rest[2] === "upload-url"
   const isItemImageRoute =
     collection === "itens" && rest.length === 3 && rest[1] === "image" && ["upload-url", "confirm"].includes(rest[2])
 
   // Whitelist: o json-server exporia qualquer chave do db.json como endpoint,
   // inclusive `_credentials`.
   const roles = ACCESS[collection]
-  if (!roles || (rest.length > 1 && !isItemMovementsRoute && !isApacPdfRoute && !isItemImageRoute))
+  if (!roles || (rest.length > 1 && !isItemMovementsRoute && !isMovementUploadRoute && !isApacPdfRoute && !isItemImageRoute))
     return send(res, 404, { message: "Rota não encontrada." })
 
   const { user, error } = authenticate(req)
@@ -1928,6 +1945,7 @@ const server = createServer(async (req, res) => {
     return handleItemImage(res, rest[0], rest[2])
   }
 
+  if (method === "POST" && isMovementUploadRoute) return requestMovementUploadUrl(res, rest[0])
   if (method === "POST" && isItemMovementsRoute) {
     return createItemMovement(req, res, rest[0], user)
   }
