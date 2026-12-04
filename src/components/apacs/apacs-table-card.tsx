@@ -3,6 +3,7 @@ import {
   EyeIcon,
   FileTextIcon,
   InboxIcon,
+  MessageSquareTextIcon,
   PencilIcon,
   PlusIcon,
   RefreshCwIcon,
@@ -34,6 +35,14 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 
 const SKELETON_ROWS = 5
 const DATE_FORMATTER = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short" })
+
+/** Prévia da observação na tabela; o texto completo fica no detalhe (e no `title`). */
+const NOTE_PREVIEW_LENGTH = 60
+
+function notePreview(note: string) {
+  const oneLine = note.replace(/\s+/g, " ")
+  return oneLine.length > NOTE_PREVIEW_LENGTH ? `${oneLine.slice(0, NOTE_PREVIEW_LENGTH).trimEnd()}…` : oneLine
+}
 
 function formatDate(value: string | null) {
   if (value === null) {
@@ -209,6 +218,15 @@ export function ApacsTableCard({
                       <div className="flex flex-col">
                         <span className="font-semibold">{apac.name}</span>
                         <span className="text-[0.8125rem] text-muted-foreground">{apac.municipality ?? "—"}</span>
+                        {apac.note === null ? null : (
+                          <span
+                            className="flex max-w-72 items-center gap-1 text-[0.8125rem] text-muted-foreground"
+                            title={apac.note}
+                          >
+                            <MessageSquareTextIcon className="size-3.5 shrink-0" aria-label="Observação" />
+                            <span className="truncate">{notePreview(apac.note)}</span>
+                          </span>
+                        )}
                       </div>
                     </TableCell>
                     <TableCell className="max-w-80">

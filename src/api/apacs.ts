@@ -20,6 +20,8 @@ export type ApacDto = {
   acs: ApacAcs
   birth_date?: string | null
   municipality?: string | null
+  /** Observação livre (até 2000). Sem observação o campo não vem. */
+  note?: string | null
   createdAt: string
   updatedAt: string
   // `pdf_url` ainda vem na resposta, mas foi omitido de propósito: abrir por ele não fica no registro
@@ -46,6 +48,8 @@ export type Apac = {
   /** ACS responsável — editável via `PATCH`. */
   acs: ApacAcs
   municipality: string | null
+  /** Observação livre; `null` = sem observação. */
+  note: string | null
   birthDate: string | null
   createdAt: string
   updatedAt: string
@@ -67,6 +71,7 @@ export function toApac(dto: ApacDto): Apac {
     status: dto.status,
     acs: dto.acs,
     municipality: dto.municipality ?? null,
+    note: dto.note?.trim() ? dto.note : null,
     birthDate: dto.birth_date ?? null,
     createdAt: dto.createdAt,
     updatedAt: dto.updatedAt,
@@ -85,6 +90,8 @@ export type CreateApacPayload = {
   birth_date?: string
   cpf?: string
   municipality?: string
+  /** Opcional; vazio = sem observação. */
+  note?: string
 }
 
 export type CreateApacResult = {
@@ -137,6 +144,8 @@ export type UpdateApacPayload = {
   acs?: ApacAcs
   procedure?: ApacProcedure
   municipality?: string
+  /** Texto grava/substitui; `""` (ou `null`) apaga; ausente não mexe. */
+  note?: string | null
   status?: ApacStatus
 }
 

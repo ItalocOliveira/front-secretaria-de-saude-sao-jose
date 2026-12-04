@@ -7,7 +7,7 @@
 /** `name` de usuário, APAC, ofício e item; `municipality`; `other_destination`; `destination` de movimento. */
 export const MAX_NAME_LENGTH = 200
 
-/** `note` de ofício e `description` de item. */
+/** `note` de ofício e de APAC e `description` de item. */
 export const MAX_TEXT_LENGTH = 2000
 
 /** `password` no login e no cadastro de usuário. */
