@@ -59,3 +59,20 @@ POST /apacs/:id/pdf/download-url   (sem body; mesmos cargos de GET /apacs)
   o link vencido da seção 2.
 - **O `pdf_url` da listagem vai sair.** Ele continua vindo por enquanto, para não quebrar o front
   publicado, mas abrir por ele não fica registrado. Depois que o front migrar, a API remove o campo.
+
+## 5. Excluir usuário: `DELETE /users/:id` (só Secretário)
+
+```
+DELETE /users/:id   (sem body)
+204 sem corpo
+400 "Você não pode excluir o seu próprio usuário."
+403 cargo sem permissão, ou "Seu cargo não pode excluir usuários com o cargo DEV."
+404 "Usuário não encontrado."
+409 "O município ficaria sem nenhum gestor."
+```
+
+- Só o cargo **`SECRETARIO`** pode chamar. Mostre o botão de excluir na tela de usuários só para ele.
+- Ação irreversível: peça confirmação.
+- A sessão já aberta do usuário excluído continua válida até expirar (até 1 h).
+- A exclusão aparece no registro de atividade como `USER_DELETED`. Se quem excluiu foi a plataforma,
+  aparece em `support` das notificações como `PLATFORM_USER_DELETED`, com `details.reason`.
