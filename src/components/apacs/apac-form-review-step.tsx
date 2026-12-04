@@ -100,6 +100,7 @@ export function ApacFormReviewStep({
           },
           { label: "Prioridade", value: APAC_PRIORITY_LABEL[values.priority] },
           { label: "ACS responsável", value: values.acs === "" ? NOT_PROVIDED : acsLabel(values.acs) },
+          { label: "Observação", value: values.note.trim() || NOT_PROVIDED },
         ]}
       />
 

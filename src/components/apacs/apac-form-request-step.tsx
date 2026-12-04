@@ -2,9 +2,11 @@ import { SignalHighIcon, SignalLowIcon } from "lucide-react"
 
 import { APAC_PRIORITY_LABEL, APAC_PRIORITY_LIST, type ApacPriority } from "@/lib/apac"
 import type { ApacFormValues } from "@/lib/apac-form"
+import { MAX_TEXT_LENGTH } from "@/lib/field-limits"
 import { ApacAcsSelect } from "@/components/apacs/apac-acs-select"
 import { ApacProcedureCombobox } from "@/components/apacs/apac-procedure-combobox"
 import { Field, FieldDescription, FieldGroup, FieldLabel, FieldLegend, FieldSet } from "@/components/ui/field"
+import { Textarea } from "@/components/ui/textarea"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 
 export function ApacFormRequestStep({
@@ -75,6 +77,18 @@ export function ApacFormRequestStep({
           })}
         </ToggleGroup>
       </FieldSet>
+
+      <Field>
+        <FieldLabel htmlFor="solicitacao-observacao">Observação</FieldLabel>
+        <Textarea
+          id="solicitacao-observacao"
+          maxLength={MAX_TEXT_LENGTH}
+          rows={3}
+          value={values.note}
+          onChange={(event) => onChange({ note: event.target.value })}
+        />
+        <FieldDescription>Opcional. Até {MAX_TEXT_LENGTH} caracteres.</FieldDescription>
+      </Field>
     </FieldGroup>
   )
 }

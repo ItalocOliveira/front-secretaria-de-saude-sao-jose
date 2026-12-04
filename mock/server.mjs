@@ -718,6 +718,7 @@ async function createApac(req, res) {
     cpf: body.cpf ? fakeEncrypt(body.cpf) : null,
     status: "PENDENTE", // `status` nunca vem do cliente
     municipality: body.municipality ? String(body.municipality) : null,
+    ...(typeof body.note === "string" && body.note.trim() !== "" ? { note: body.note.trim() } : {}),
     procedure: body.procedure,
     priority: body.priority,
     acs: body.acs,

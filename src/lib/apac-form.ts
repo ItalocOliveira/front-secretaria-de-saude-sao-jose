@@ -23,6 +23,8 @@ export type ApacFormValues = {
   priority: ApacPriority
   /** ACS (Agente Comunitário de Saúde) responsável — obrigatório pela API. */
   acs: ApacAcs | ""
+  /** Observação livre, opcional (até `MAX_TEXT_LENGTH`). */
+  note: string
   /**
    * Nunca viaja no `POST /apacs` — a API devolve um `uploadUrl` separado e o
    * PDF é enviado depois, direto pro R2. Fica só em memória até o submit.
@@ -39,6 +41,7 @@ export const INITIAL_APAC_FORM: ApacFormValues = {
   procedure: "",
   priority: APAC_PRIORITY.ELETIVO,
   acs: "",
+  note: "",
   pdfFile: null,
 }
 
@@ -99,6 +102,7 @@ function toIsoDate(value: string) {
 export function toCreateApacPayload(values: ApacFormValues): CreateApacPayload {
   const cpf = onlyDigits(values.cpf)
   const municipality = values.municipality.trim()
+  const note = values.note.trim()
 
   return {
     name: values.name.trim(),
@@ -111,5 +115,6 @@ export function toCreateApacPayload(values: ApacFormValues): CreateApacPayload {
     ...(values.birthDate === "" ? {} : { birth_date: toIsoDate(values.birthDate) }),
     ...(cpf === "" ? {} : { cpf }),
     ...(municipality === "" ? {} : { municipality }),
+    ...(note === "" ? {} : { note }),
   }
 }

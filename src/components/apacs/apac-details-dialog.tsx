@@ -1,3 +1,4 @@
+import type { ReactNode } from "react"
 import { format } from "date-fns"
 import { ptBR } from "date-fns/locale"
 import { FileTextIcon, PencilIcon, Trash2Icon } from "lucide-react"
@@ -9,37 +10,37 @@ import { useOpenApacPdf } from "@/hooks/use-apacs"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Spinner } from "@/components/ui/spinner"
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
-import { Item, ItemContent, ItemDescription, ItemGroup, ItemTitle } from "@/components/ui/item"
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { ApacSection } from "@/components/apacs/apac-section"
+import { Separator } from "@/components/ui/separator"
+import { cn } from "@/lib/utils"
 
 const NOT_PROVIDED = "Não informado"
 
-function DetailRow({ label, children }: { label: string; children: React.ReactNode }) {
+/** Par rótulo/valor da grade. Valor ausente fica apagado, para não competir com o que foi preenchido. */
+function Detail({ label, value, className }: { label: string; value: ReactNode | null; className?: string }) {
   return (
-    <Item variant="muted" size="sm">
-      <ItemContent>
-        <ItemDescription>{label}</ItemDescription>
-        <ItemTitle>{children}</ItemTitle>
-      </ItemContent>
-    </Item>
+    <div className={cn("flex min-w-0 flex-col gap-0.5 rounded-lg border px-3 py-2", className)}>
+      <dt className="text-xs text-muted-foreground">{label}</dt>
+      <dd className={cn("text-sm font-medium break-words", value === null && "font-normal text-muted-foreground")}>
+        {value ?? NOT_PROVIDED}
+      </dd>
+    </div>
   )
 }
 
-function formatDate(value: string | null) {
+function formatDate(value: string | null, pattern = "dd/MM/yyyy") {
   if (value === null) {
-    return NOT_PROVIDED
+    return null
   }
 
   const date = new Date(value)
-  return Number.isNaN(date.getTime()) ? NOT_PROVIDED : format(date, "dd 'de' MMMM 'de' yyyy", { locale: ptBR })
+  return Number.isNaN(date.getTime()) ? null : format(date, pattern, { locale: ptBR })
+}
+
+/** Nascimento vem como meia-noite UTC: formatar no fuso local jogaria para o dia anterior. */
+function formatBirthDate(value: string | null) {
+  return value === null ? null : formatDate(value.slice(0, 10) + "T12:00:00")
 }
 
 export function ApacDetailsDialog({
@@ -59,35 +60,69 @@ export function ApacDetailsDialog({
 
   return (
     <Dialog open={apac !== null} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent className="sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>{apac?.name ?? "APAC"}</DialogTitle>
-          <DialogDescription>Dados retornados por GET /apacs.</DialogDescription>
         </DialogHeader>
 
         {apac === null ? null : (
-          <ItemGroup className="gap-2">
-            <DetailRow label="CNS">{apac.cns}</DetailRow>
-            <DetailRow label="CPF">{apac.cpf ?? NOT_PROVIDED}</DetailRow>
-            <DetailRow label="Agente de Saúde">{acsLabel(apac.acs)}</DetailRow>
-            <DetailRow label="Procedimento">
-              <Badge variant="secondary">{procedureLabel(apac.procedure)}</Badge>
-            </DetailRow>
-            <DetailRow label="Município">{apac.municipality ?? NOT_PROVIDED}</DetailRow>
-            <DetailRow label="Data de nascimento">{formatDate(apac.birthDate)}</DetailRow>
-            <DetailRow label="Cadastrada em">{formatDate(apac.createdAt)}</DetailRow>
-            <DetailRow label="Atualizada em">{formatDate(apac.updatedAt)}</DetailRow>
-            <DetailRow label="Situação">
+          <div className="flex flex-col gap-5">
+            <div className="flex flex-wrap items-center gap-2">
               <Badge variant={APAC_STATUS_BADGE[apac.status]}>{APAC_STATUS_LABEL[apac.status]}</Badge>
               <Badge variant={apac.priority === "URGENTE" ? "destructive" : "outline"}>
                 {APAC_PRIORITY_LABEL[apac.priority]}
               </Badge>
-            </DetailRow>
-          </ItemGroup>
+              {apac.hasPdf ? (
+                <Badge variant="secondary">
+                  <FileTextIcon data-icon="inline-start" />
+                  PDF anexado
+                </Badge>
+              ) : null}
+            </div>
+
+            <ApacSection title="Solicitação">
+              <dl className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                <Detail label="Procedimento" value={procedureLabel(apac.procedure)} className="sm:col-span-2" />
+                <Detail label="Agente de Saúde (ACS)" value={acsLabel(apac.acs)} />
+                <Detail label="Município" value={apac.municipality} />
+              </dl>
+            </ApacSection>
+
+            <Separator />
+
+            <ApacSection title="Paciente">
+              <dl className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                <Detail label="CNS" value={<span className="tabular-nums">{apac.cns}</span>} />
+                <Detail
+                  label="CPF"
+                  value={apac.cpf === null ? null : <span className="tabular-nums">{apac.cpf}</span>}
+                />
+                <Detail label="Nascimento" value={formatBirthDate(apac.birthDate)} />
+              </dl>
+            </ApacSection>
+
+            <Separator />
+
+            <ApacSection title="Observação">
+              {apac.note === null ? (
+                <p className="rounded-lg border border-dashed px-3 py-2.5 text-sm text-muted-foreground">
+                  Sem observação.
+                </p>
+              ) : (
+                <p className="rounded-lg border bg-muted/50 px-3 py-2.5 text-sm break-words whitespace-pre-wrap">
+                  {apac.note}
+                </p>
+              )}
+            </ApacSection>
+
+            <p className="text-xs text-muted-foreground">
+              Cadastrada em {formatDate(apac.createdAt, "dd/MM/yyyy 'às' HH:mm") ?? "—"} · atualizada em{" "}
+              {formatDate(apac.updatedAt, "dd/MM/yyyy 'às' HH:mm") ?? "—"}
+            </p>
+          </div>
         )}
 
         <DialogFooter>
-          <DialogClose render={<Button variant="outline">Fechar</Button>} />
           {apac === null || onDelete === undefined ? null : (
             <Button variant="destructive" onClick={() => onDelete(apac)}>
               <Trash2Icon data-icon="inline-start" />
