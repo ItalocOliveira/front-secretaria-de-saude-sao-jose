@@ -1143,6 +1143,7 @@ const ACTIVITY_ACTIONS = new Set([
   "LOGIN", "LOGIN_FAILED", "USER_CREATED", "USER_DELETED", "APAC_CREATED", "APAC_UPDATED", "APAC_DELETED",
   "APAC_PDF_CONFIRMED", "APAC_PDF_VIEWED", "DOCUMENT_CREATED", "DOCUMENT_UPDATED", "DOCUMENT_DELETED",
   "ITEM_CREATED", "ITEM_UPDATED", "ITEM_DELETED", "ITEM_IMAGE_CONFIRMED", "ITEM_MOVEMENT",
+  "ITEM_MOVEMENT_IMAGE_CONFIRMED",
   "PLATFORM_TENANT_CREATED", "PLATFORM_USER_CREATED", "PLATFORM_USER_UPDATED", "PLATFORM_USER_PASSWORD_RESET",
   "PLATFORM_USER_DELETED",
 ])
@@ -1443,17 +1444,19 @@ async function createItemMovement(req, res, itemId, user) {
     return send(res, 400, { message: "destination é obrigatório." })
   }
 
-  if (typeof body.movementId !== "string" || !/^[0-9a-f-]{36}$/i.test(body.movementId)) {
-    return send(res, 400, { error: "body must have required property 'movementId'" })
+  // `movementId` opcional desde 2026-12-04 (comprovante-movimentacao-opcional): sem ele, registra sem foto.
+  const hasMovementId = body.movementId !== undefined && body.movementId !== null
+  if (hasMovementId && (typeof body.movementId !== "string" || !/^[0-9a-f-]{36}$/i.test(body.movementId))) {
+    return send(res, 400, { error: "body/movementId must match pattern" })
   }
 
   const item = db.data.itens.find((entry) => entry.id === itemId)
   if (!item) return send(res, 404, { error: "Item não encontrado." })
 
-  if ((item.movements ?? []).some((entry) => entry.id === body.movementId)) {
+  if (hasMovementId && (item.movements ?? []).some((entry) => entry.id === body.movementId)) {
     return send(res, 409, { error: "Esta movimentação já foi registrada." })
   }
-  if (!existsSync(join(UPLOADS_DIR, movementImageFilename(body.movementId)))) {
+  if (hasMovementId && !existsSync(join(UPLOADS_DIR, movementImageFilename(body.movementId)))) {
     return send(res, 409, { error: "Anexe a imagem de comprovação antes de registrar a movimentação." })
   }
 
@@ -1473,8 +1476,8 @@ async function createItemMovement(req, res, itemId, user) {
       : `${author.name} registrou a saída de ${amount} unidades de ${item.name} vindas de ${destination} ao estoque.`
 
   const movement = {
-    id: body.movementId,
-    has_image: true,
+    id: hasMovementId ? body.movementId : randomUUID(),
+    has_image: hasMovementId,
     itemId: item.id,
     userId: user.id,
     movementType: body.movementType,
@@ -1490,6 +1493,34 @@ async function createItemMovement(req, res, itemId, user) {
   await db.write()
 
   return send(res, 201, { item: withImageUrl(item) })
+}
+
+/**
+ * `POST /itens/:id/movements/:movementId/image/(upload-url|confirm)` — anexa o comprovante a uma
+ * movimentação registrada sem foto. Comprovante não se troca: `upload-url` dá `409` se já houver.
+ */
+async function handleMovementImage(res, itemId, movementId, action, user) {
+  const item = db.data.itens.find((entry) => entry.id === itemId)
+  const movement = item?.movements?.find((entry) => entry.id === movementId)
+  if (!movement) return send(res, 404, { error: "Movimentação não encontrada." })
+
+  if (action === "upload-url") {
+    if (movement.has_image) return send(res, 409, { error: "Esta movimentação já tem comprovante." })
+    return send(res, 200, { uploadUrl: mockMovementImageUrl(movementId, UPLOAD_TTL_MS) })
+  }
+
+  if (!existsSync(join(UPLOADS_DIR, movementImageFilename(movementId)))) {
+    return send(res, 409, { error: "A imagem de comprovação não foi enviada. Envie o arquivo e tente de novo." })
+  }
+  if (!movement.has_image) {
+    movement.has_image = true
+    recordActivity("ITEM_MOVEMENT_IMAGE_CONFIRMED", db.data.users.find((entry) => entry.id === user?.id), {
+      targetId: item.id,
+      details: { name: item.name, movementId },
+    })
+    await db.write()
+  }
+  return send(res, 200, { item: withImageUrl(item) })
 }
 
 /** `POST /itens/:id/movements/upload-url` — reserva um `movementId` e devolve a URL do comprovante. Não grava nada. */
@@ -1707,6 +1738,8 @@ function routeIndex() {
       { method: "GET", path: "/itens", roles: ACCESS.itens.join(", ") },
       { method: "PATCH | DELETE", path: "/itens/:id", roles: ACCESS.itens.join(", ") },
       { method: "POST", path: "/itens/:id/movements", roles: ACCESS.itens.join(", ") },
+      { method: "POST", path: "/itens/:id/movements/:movementId/image/upload-url", roles: ACCESS.itens.join(", ") },
+      { method: "POST", path: "/itens/:id/movements/:movementId/image/confirm", roles: ACCESS.itens.join(", ") },
       { method: "POST", path: "/itens/:id/image/upload-url", roles: ACCESS.itens.join(", ") },
       { method: "POST", path: "/itens/:id/image/confirm", roles: ACCESS.itens.join(", ") },
       { method: "POST", path: "/documents", roles: ACCESS.documents.join(", ") },
@@ -1921,13 +1954,19 @@ const server = createServer(async (req, res) => {
     ["upload-url", "confirm", "download-url"].includes(rest[2])
   const isMovementUploadRoute =
     collection === "itens" && rest.length === 3 && rest[1] === "movements" && rest[2] === "upload-url"
+  const isMovementImageRoute =
+    collection === "itens" &&
+    rest.length === 5 &&
+    rest[1] === "movements" &&
+    rest[3] === "image" &&
+    ["upload-url", "confirm"].includes(rest[4])
   const isItemImageRoute =
     collection === "itens" && rest.length === 3 && rest[1] === "image" && ["upload-url", "confirm"].includes(rest[2])
 
   // Whitelist: o json-server exporia qualquer chave do db.json como endpoint,
   // inclusive `_credentials`.
   const roles = ACCESS[collection]
-  if (!roles || (rest.length > 1 && !isItemMovementsRoute && !isMovementUploadRoute && !isApacPdfRoute && !isItemImageRoute))
+  if (!roles || (rest.length > 1 && !isItemMovementsRoute && !isMovementUploadRoute && !isMovementImageRoute && !isApacPdfRoute && !isItemImageRoute))
     return send(res, 404, { message: "Rota não encontrada." })
 
   const { user, error } = authenticate(req)
@@ -1944,6 +1983,11 @@ const server = createServer(async (req, res) => {
   if (isItemImageRoute) {
     if (method !== "POST") return send(res, 404, { message: "Rota não encontrada." })
     return handleItemImage(res, rest[0], rest[2])
+  }
+
+  if (isMovementImageRoute) {
+    if (method !== "POST") return send(res, 404, { message: "Rota não encontrada." })
+    return handleMovementImage(res, rest[0], rest[2], rest[4], user)
   }
 
   if (method === "POST" && isMovementUploadRoute) return requestMovementUploadUrl(res, rest[0])

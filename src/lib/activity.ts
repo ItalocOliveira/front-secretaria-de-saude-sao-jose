@@ -22,6 +22,7 @@ export const ACTIVITY_ACTION = {
   ITEM_DELETED: "ITEM_DELETED",
   ITEM_IMAGE_CONFIRMED: "ITEM_IMAGE_CONFIRMED",
   ITEM_MOVEMENT: "ITEM_MOVEMENT",
+  ITEM_MOVEMENT_IMAGE_CONFIRMED: "ITEM_MOVEMENT_IMAGE_CONFIRMED",
   PLATFORM_TENANT_CREATED: "PLATFORM_TENANT_CREATED",
   PLATFORM_USER_CREATED: "PLATFORM_USER_CREATED",
   PLATFORM_USER_UPDATED: "PLATFORM_USER_UPDATED",
@@ -65,6 +66,7 @@ export const ACTIVITY_ACTION_META: Record<ActivityAction, { label: string; area:
   ITEM_DELETED: { label: "Excluiu item", area: "almoxarifado" },
   ITEM_IMAGE_CONFIRMED: { label: "Enviou foto de item", area: "almoxarifado" },
   ITEM_MOVEMENT: { label: "Registrou entrada/saída", area: "almoxarifado" },
+  ITEM_MOVEMENT_IMAGE_CONFIRMED: { label: "Anexou comprovante de movimentação", area: "almoxarifado" },
   PLATFORM_TENANT_CREATED: { label: "Cadastrou o município", area: "suporte" },
   PLATFORM_USER_CREATED: { label: "Criou usuário", area: "suporte" },
   PLATFORM_USER_UPDATED: { label: "Alterou usuário", area: "suporte" },
@@ -203,6 +205,15 @@ export function describeActivity(log: ActivityLogDto): ActivityDescription {
       return { ...base, text: "enviou a foto de um item", detail: null }
     case ACTIVITY_ACTION.ITEM_MOVEMENT:
       return { ...base, text: "registrou uma entrada/saída no almoxarifado", detail: null }
+    case ACTIVITY_ACTION.ITEM_MOVEMENT_IMAGE_CONFIRMED:
+      return {
+        ...base,
+        text:
+          name === null
+            ? "anexou o comprovante de uma movimentação"
+            : `anexou o comprovante de uma movimentação de ${name}`,
+        detail: null,
+      }
     default:
       return { ...base, text: log.action, detail: null }
   }

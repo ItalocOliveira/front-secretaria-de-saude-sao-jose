@@ -3,6 +3,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClie
 
 import {
   attachItemImage,
+  attachMovementImage,
   createItem,
   createItemMovement,
   requestMovementUploadUrl,
@@ -88,16 +89,22 @@ type MovementReservation = { itemId: string; file: File; movementId: string; upl
 const ALREADY_REGISTERED = "Esta movimentação já foi registrada."
 
 /**
- * Movimentação com comprovante obrigatório (comunicado 2026-12-01-comprovante-movimentacao):
- * `upload-url` → `PUT` no R2 → `POST /movements` com o `movementId`. Se algo falha, a próxima
- * tentativa retoma de onde parou (mesmo `movementId`/URL), sem duplicar a movimentação.
+ * Movimentação com comprovante opcional (comunicado 2026-12-04-comprovante-movimentacao-opcional).
+ * Com arquivo: `upload-url` → `PUT` no R2 → `POST /movements` com o `movementId`; se algo falha, a
+ * próxima tentativa retoma de onde parou (mesmo `movementId`/URL), sem duplicar a movimentação.
+ * Sem arquivo: só o `POST /movements`, sem `movementId`.
  */
 export function useCreateItemMovement() {
   const queryClient = useQueryClient()
   const reservationRef = useRef<MovementReservation | null>(null)
 
   const mutation = useMutation({
-    mutationFn: async ({ id, payload, file }: { id: string; payload: MovementDraft; file: File }) => {
+    mutationFn: async ({ id, payload, file }: { id: string; payload: MovementDraft; file: File | null }) => {
+      if (file === null) {
+        reservationRef.current = null
+        await createItemMovement(id, payload)
+        return
+      }
       let reservation = reservationRef.current
       if (reservation === null || reservation.itemId !== id || reservation.file !== file) {
         const { movementId, uploadUrl } = await requestMovementUploadUrl(id)
@@ -140,6 +147,16 @@ export function useCreateItemMovement() {
   }, [reset])
 
   return { ...mutation, reset: resetAll }
+}
+
+/** Anexa o comprovante a uma movimentação sem foto. Invalida a listagem: só o `GET /itens` traz o `image_url`. */
+export function useAttachMovementImage() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ itemId, movementId, file }: { itemId: string; movementId: string; file: File }) =>
+      attachMovementImage(itemId, movementId, file),
+    onSettled: () => invalidateItens(queryClient),
+  })
 }
 
 /**
