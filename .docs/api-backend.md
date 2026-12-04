@@ -67,7 +67,7 @@ Campos do modelo `Apac` (schema Prisma): `id`, `name`, `birth_date`, `cns_hash`,
 
 **Status da APAC** (`Status`, definido no schema — padrão `PENDENTE` na criação):
 
-`PENDENTE` → `AGUARDO` → `APROVADO` | `CANCELADO` | `NEGADO` → `ENTREGUE`
+`PENDENTE` → `INSERIDO` → `APROVADO` | `CANCELADO` | `NEGADO` → `ENTREGUE`
 
 > O campo `status` não é informado no cadastro; novas APACs entram sempre como `PENDENTE`.
 
@@ -84,7 +84,7 @@ Campos do modelo `Apac` (schema Prisma): `id`, `name`, `birth_date`, `cns_hash`,
 
 - Toda APAC deve possuir `name`, `cns`, `procedure` e `priority`
 - `cns` e `cpf` (quando informado) são persistidos com hash e criptografia, mas trafegam em **texto puro** nas respostas da API
-- `status` inicia como `PENDENTE`; a transição (`AGUARDO`/`APROVADO`/`CANCELADO`/`NEGADO`/`ENTREGUE`) é feita via `PATCH /apacs/:id`
+- `status` inicia como `PENDENTE`; a transição (`INSERIDO`/`APROVADO`/`CANCELADO`/`NEGADO`/`ENTREGUE`) é feita via `PATCH /apacs/:id`
 - `procedure` é um enum Prisma (`Procedures`) — a chave é `SCREAMING_SNAKE_CASE` sem acento (ex.: `CONSULTA_EM_DERMATOLOGIA_PEDIATRIA`), não o texto formatado exibido na tela. `EXAME`/`CIRURGIA` eram os valores originais; hoje é um catálogo de ~199 procedimentos, ver `APAC_PROCEDURE`/`APAC_PROCEDURE_LABEL` em `src/lib/apac.ts`
 - `priority` aceita apenas `URGENTE` ou `ELETIVO` (`ELETIVO` era `NORMAL` antes desta mudança de regra de negócio)
 
@@ -381,7 +381,7 @@ Cadastra uma nova APAC (Autorização de Procedimento Ambulatorial de Alta Compl
 | `procedure`                 | enum `Procedures` — ~199 valores, ver `src/lib/apac.ts`              |
 | `priority`                  | `URGENTE`, `ELETIVO`                                                 |
 | `acs`                       | ver enum `Acs` no início da seção de APACs                           |
-| `status` (somente resposta) | `PENDENTE`, `AGUARDO`, `APROVADO`, `CANCELADO`, `NEGADO`, `ENTREGUE` |
+| `status` (somente resposta) | `PENDENTE`, `INSERIDO`, `APROVADO`, `CANCELADO`, `NEGADO`, `ENTREGUE` |
 
 **Resposta de sucesso (201):**
 
@@ -479,7 +479,7 @@ Edita campos de uma APAC já cadastrada.
 | `acs`          | `string` | Agente Comunitário de Saúde responsável — ver enum `Acs`                       |
 | `procedure`    | `string` | Tipo de procedimento — ver enum `Procedures`                                   |
 | `municipality` | `string` | Município                                                                      |
-| `status`       | `string` | `PENDENTE` \| `AGUARDO` \| `APROVADO` \| `CANCELADO` \| `NEGADO` \| `ENTREGUE` |
+| `status`       | `string` | `PENDENTE` \| `INSERIDO` \| `APROVADO` \| `CANCELADO` \| `NEGADO` \| `ENTREGUE` |
 
 > Não editável por este endpoint: `cns`, `priority`, `birth_date`, `cpf`.
 

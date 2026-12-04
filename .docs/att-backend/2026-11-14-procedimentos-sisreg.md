@@ -1,6 +1,6 @@
 # Procedimentos do SISREG III nas APACs
 
-- **Branch da API:** `feat/registro-atividade-municipios`
+- **Branch da API:** `feat/procedimentos-grupos-sisreg` (PR #60 da API; migrations já aplicadas em produção)
 - **Migration:** `20261114120000_procedimentos_sisreg`
 - **Compatibilidade:** **aditiva**. Nenhum valor existente foi renomeado ou removido; APACs já gravadas não mudam.
 

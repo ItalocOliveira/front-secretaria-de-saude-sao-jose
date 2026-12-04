@@ -1,6 +1,6 @@
 # Grupos do SISREG III como procedimentos genéricos
 
-- **Branch da API:** `feat/registro-atividade-municipios`
+- **Branch da API:** `feat/procedimentos-grupos-sisreg` (PR #60 da API; migrations já aplicadas em produção)
 - **Migration:** `20261114130000_grupos_sisreg` (aplicar depois de `20261114120000_procedimentos_sisreg`)
 - **Compatibilidade:** **quebra** num ponto: `ULTRASSOM` foi renomeado para `ULTRASSONOGRAFIA_GERAL`. O resto é aditivo.
 
