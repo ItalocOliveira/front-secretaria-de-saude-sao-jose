@@ -218,3 +218,6 @@ export type ItensFiltersValue = {
 }
 
 export const EMPTY_ITENS_FILTERS: ItensFiltersValue = { search: "", status: ALL, period: undefined }
+
+/** Limite do comprovante de movimentação na API (imagem de até 10 MB). */
+export const MAX_MOVEMENT_IMAGE_BYTES = 10 * 1024 * 1024

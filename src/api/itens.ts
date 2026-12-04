@@ -98,8 +98,12 @@ export type UpdateItemPayload = {
  * saída), sem enum/whitelist no backend.
  */
 export type CreateItemMovementPayload = {
-  /** UUID reservado por `requestMovementUploadUrl` — o comprovante precisa estar no R2 antes. */
-  movementId: string
+  /**
+   * UUID reservado por `requestMovementUploadUrl` — o comprovante precisa estar no R2 antes.
+   * Omita para registrar sem comprovante (comunicado 2026-12-04-comprovante-movimentacao-opcional);
+   * nunca mande `""` (`400`).
+   */
+  movementId?: string
   movementType: MovementType
   amount: number
   destination: string
@@ -212,8 +216,8 @@ export async function attachItemImage(id: string, file: File, uploadUrl?: string
 export type MovementUploadReservation = { movementId: string; uploadUrl: string }
 
 /**
- * `POST /itens/:id/movements/upload-url` — passo 1 do comprovante obrigatório (comunicado
- * 2026-12-01-comprovante-movimentacao): reserva um `movementId` e a URL do `PUT` (15 min). Não grava nada.
+ * `POST /itens/:id/movements/upload-url` — passo 1 do comprovante (opcional desde o
+ * comunicado 2026-12-04-comprovante-movimentacao-opcional): reserva um `movementId` e a URL do `PUT` (15 min). Não grava nada.
  */
 export function requestMovementUploadUrl(id: string) {
   return request<MovementUploadReservation>(`/itens/${id}/movements/upload-url`, { method: "POST" })
@@ -228,4 +232,16 @@ export type CreateItemMovementResult = { item: ItemDto }
  */
 export function createItemMovement(id: string, payload: CreateItemMovementPayload) {
   return request<CreateItemMovementResult>(`/itens/${id}/movements`, { method: "POST", body: payload })
+}
+
+/**
+ * Anexa o comprovante a uma movimentação registrada sem foto (`has_image: false`):
+ * `POST .../movements/:movementId/image/upload-url` → `PUT` no R2 → `POST .../image/confirm`.
+ * `409` no `upload-url` = já tem comprovante (não se troca); `409` no `confirm` = o arquivo não chegou.
+ */
+export async function attachMovementImage(itemId: string, movementId: string, file: File) {
+  const base = `/itens/${itemId}/movements/${movementId}/image`
+  const { uploadUrl } = await request<{ uploadUrl: string }>(`${base}/upload-url`, { method: "POST" })
+  await uploadItemImage(uploadUrl, file)
+  return request<CreateItemMovementResult>(`${base}/confirm`, { method: "POST" })
 }

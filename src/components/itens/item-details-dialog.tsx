@@ -22,12 +22,14 @@ import {
   ITEM_TYPE_LABEL,
   isImageFile,
   isLowStock,
+  MAX_MOVEMENT_IMAGE_BYTES,
   MOVEMENT_TYPE_BADGE,
   MOVEMENT_TYPE_LABEL,
   type MovementType,
 } from "@/lib/itens"
 import { useCreateItemMovement } from "@/hooks/use-itens"
 import { ItemImageUploadButton } from "@/components/itens/item-image-upload-button"
+import { MovementImageUploadButton } from "@/components/itens/movement-image-upload-button"
 import { ItemTypeIcon } from "@/components/itens/item-type-icon"
 import { formatFileSize } from "@/lib/utils"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
@@ -73,9 +75,6 @@ function formatDateTime(value: string) {
 function hasMovementPhoto(movement: ItemMovementDto, failedIds: ReadonlySet<string>) {
   return movement.image_url !== undefined && movement.has_image !== false && !failedIds.has(movement.id)
 }
-
-/** Limite do comprovante na API (comunicado 2026-12-01-comprovante-movimentacao). */
-const MAX_MOVEMENT_IMAGE_BYTES = 10 * 1024 * 1024
 
 /**
  * Parte C: saldo + extrato. Ao clicar em Entrada/Saída, o extrato dá lugar
@@ -143,7 +142,7 @@ export function ItemDetailsDialog({
     event.preventDefault()
 
     const parsedAmount = parseItemAmount(amount, 1)
-    if (item === null || movementType === null || parsedAmount === null || movementImageFile === null) {
+    if (item === null || movementType === null || parsedAmount === null) {
       return
     }
 
@@ -237,6 +236,9 @@ export function ItemDetailsDialog({
                     <EmptyTitle>Sem foto comprovante</EmptyTitle>
                     <EmptyDescription>Esta movimentação foi registrada sem imagem.</EmptyDescription>
                   </EmptyHeader>
+                  {selectedMovement.has_image === false ? (
+                    <MovementImageUploadButton itemId={item.id} movementId={selectedMovement.id} />
+                  ) : null}
                 </Empty>
               )}
             </div>
@@ -430,12 +432,13 @@ export function ItemDetailsDialog({
                 </Field>
 
                 <Field>
-                  <FieldLabel htmlFor="movimento-foto">Foto comprovante</FieldLabel>
+                  <FieldLabel htmlFor="movimento-foto">
+                    Foto comprovante <span className="font-normal text-muted-foreground">(opcional)</span>
+                  </FieldLabel>
                   {movementImageFile === null ? (
                     <Input
                       id="movimento-foto"
                       type="file"
-                      required
                       accept={ITEM_IMAGE_MIME_ACCEPT}
                       disabled={isPending}
                       onChange={(event) => {
@@ -469,7 +472,7 @@ export function ItemDetailsDialog({
                     </Attachment>
                   )}
                   <FieldDescription>
-                    Obrigatória (nota fiscal, foto do material, protocolo assinado…). Imagem de até 10 MB.
+                    Opcional (nota fiscal, foto do material, protocolo assinado…). Imagem de até 10 MB.
                   </FieldDescription>
                 </Field>
               </form>
@@ -504,7 +507,7 @@ export function ItemDetailsDialog({
               <Button type="button" variant="outline" onClick={cancelMovement} disabled={isPending}>
                 Cancelar
               </Button>
-              <Button type="submit" form={MOVEMENT_FORM_ID} disabled={isPending || movementImageFile === null}>
+              <Button type="submit" form={MOVEMENT_FORM_ID} disabled={isPending}>
                 {isPending ? <Spinner data-icon="inline-start" /> : null}
                 Confirmar
               </Button>
