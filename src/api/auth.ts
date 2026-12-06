@@ -13,14 +13,15 @@ export type LoginResponse = {
 /**
  * Resposta de `GET /auth/me`.
  *
- * O `cpf` vem **hasheado** e não deve ser exibido. Note também que a API não
- * devolve o `name` do usuário — ver a lista de lacunas em
- * `.docs/integracao-api.md`.
+ * O `cpf` vem **hasheado** e não deve ser exibido. `name` passou a vir (atualização
+ * de 05/12/2026, ainda sem comunicado em `.docs/att-backend/`); opcional para não
+ * quebrar contra um deploy anterior. Na tela, use só o primeiro nome (`firstName`).
  */
 export type AuthenticatedUser = {
   id: string
   cpf: string
   role: UserRole
+  name?: string
 }
 
 /**

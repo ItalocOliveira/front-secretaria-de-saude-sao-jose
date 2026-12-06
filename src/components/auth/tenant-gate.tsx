@@ -5,7 +5,7 @@ import { ApiError } from "@/api/client"
 import { TENANT_SLUG } from "@/lib/tenant"
 import { useTenant } from "@/hooks/use-tenant"
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
-import { Spinner } from "@/components/ui/spinner"
+import { BrandLoader } from "@/components/brand-loader"
 import { LandingPage } from "@/pages/landing-page"
 
 function TenantNotFound() {
@@ -54,9 +54,8 @@ function TenantGateWithTenant({ children }: { children: ReactNode }) {
 
   if (isPending) {
     return (
-      <main className="flex min-h-svh items-center justify-center bg-background" aria-busy="true">
-        <Spinner className="size-6 text-muted-foreground" />
-        <span className="sr-only">Carregando…</span>
+      <main aria-busy="true">
+        <BrandLoader variant="screen" />
       </main>
     )
   }

@@ -130,7 +130,10 @@ export function AppSidebar() {
             <SidebarMenuButton size="lg" tooltip="ICOS" render={<Link to={homeRoute} />}>
               <img src="/logo_icos.png" alt="" className="size-8 shrink-0 object-contain" />
               <div className="flex min-w-0 flex-col gap-0.5 leading-none">
-                <span className="truncate text-xl font-bold tracking-wide">ICOS</span>
+                {/* `data-icos-brand`: destino do deslizamento da `WelcomeSplash`. */}
+                <span data-icos-brand className="truncate text-xl font-bold tracking-wide">
+                  ICOS
+                </span>
                 {tenantName === undefined ? null : (
                   <span className="truncate text-xs text-muted-foreground">{tenantName}</span>
                 )}
