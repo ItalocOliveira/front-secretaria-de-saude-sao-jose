@@ -31,7 +31,7 @@ export function useSignOut() {
   }, [queryClient])
 }
 
-/** Perfil do usuário autenticado. Lembre: a API não devolve o `name`. */
+/** Perfil do usuário autenticado (`name` pode faltar em deploy antigo da API). */
 export function useAuthenticatedUser() {
   const { isAuthenticated } = useSession()
 

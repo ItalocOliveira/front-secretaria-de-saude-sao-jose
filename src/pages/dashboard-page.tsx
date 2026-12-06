@@ -19,6 +19,7 @@ import { DashboardShortcuts } from "@/components/dashboard/dashboard-shortcuts"
 import { DashboardStatusCard } from "@/components/dashboard/dashboard-status-card"
 import { DashboardSupportStrip } from "@/components/dashboard/dashboard-support-strip"
 import { DashboardUrgentCard } from "@/components/dashboard/dashboard-urgent-card"
+import { BrandLoader } from "@/components/brand-loader"
 import { AppHeader } from "@/components/layout/app-header"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 
@@ -81,35 +82,42 @@ export function DashboardPage() {
           </Alert>
         )}
 
-        <DashboardKpis report={report.data} />
-
-        <div className="grid gap-4 *:min-w-0 xl:grid-cols-3">
-          <div className="flex flex-col gap-4 xl:col-span-2">
-            <DashboardCreatedCard report={report.data} monthLabel={monthLabel} />
-            <DashboardStatusCard countByStatus={report.data?.countByStatus} />
-          </div>
-          <div className="flex flex-col gap-4">
-            <DashboardUrgentCard urgent={notifications.data?.urgentApacs} />
-            <DashboardLowStockCard lowStock={notifications.data?.lowStock} />
-          </div>
-        </div>
-
-        {showAudit ? (
-          <div className="grid gap-4 *:min-w-0 xl:grid-cols-3">
-            <div ref={auditRef} className="scroll-mt-4 xl:col-span-2">
-              <DashboardAuditCard support={support} tab={auditTab} onTabChange={setAuditTab} />
-            </div>
-            <div className="flex flex-col gap-4">
-              {inventory === null ? null : <DashboardInventoryCard inventory={inventory} />}
-              <DashboardShortcuts onCreateApac={() => setFormOpen(true)} />
-            </div>
-          </div>
+        {/* Primeira carga do mês: marca ICOS no lugar dos cards (refetches seguem nos skeletons). */}
+        {report.isPending && report.error === null ? (
+          <BrandLoader label="Carregando indicadores…" />
         ) : (
-          // Sem auditoria (cargos fora de `AUDIT_ROLES`): almoxarifado e atalhos lado a lado.
-          <div className="grid items-start gap-4 *:min-w-0 lg:grid-cols-2">
-            {inventory === null ? null : <DashboardInventoryCard inventory={inventory} />}
-            <DashboardShortcuts onCreateApac={() => setFormOpen(true)} />
-          </div>
+          <>
+            <DashboardKpis report={report.data} />
+
+            <div className="grid gap-4 *:min-w-0 xl:grid-cols-3">
+              <div className="flex flex-col gap-4 xl:col-span-2">
+                <DashboardCreatedCard report={report.data} monthLabel={monthLabel} />
+                <DashboardStatusCard countByStatus={report.data?.countByStatus} />
+              </div>
+              <div className="flex flex-col gap-4">
+                <DashboardUrgentCard urgent={notifications.data?.urgentApacs} />
+                <DashboardLowStockCard lowStock={notifications.data?.lowStock} />
+              </div>
+            </div>
+
+            {showAudit ? (
+              <div className="grid gap-4 *:min-w-0 xl:grid-cols-3">
+                <div ref={auditRef} className="scroll-mt-4 xl:col-span-2">
+                  <DashboardAuditCard support={support} tab={auditTab} onTabChange={setAuditTab} />
+                </div>
+                <div className="flex flex-col gap-4">
+                  {inventory === null ? null : <DashboardInventoryCard inventory={inventory} />}
+                  <DashboardShortcuts onCreateApac={() => setFormOpen(true)} />
+                </div>
+              </div>
+            ) : (
+              // Sem auditoria (cargos fora de `AUDIT_ROLES`): almoxarifado e atalhos lado a lado.
+              <div className="grid items-start gap-4 *:min-w-0 lg:grid-cols-2">
+                {inventory === null ? null : <DashboardInventoryCard inventory={inventory} />}
+                <DashboardShortcuts onCreateApac={() => setFormOpen(true)} />
+              </div>
+            )}
+          </>
         )}
       </div>
 

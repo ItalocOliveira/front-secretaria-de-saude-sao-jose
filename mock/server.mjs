@@ -585,7 +585,9 @@ async function handleAuth(req, res, segments) {
   if (error) return sendError(res, error)
 
   if (action === "me" && segments.length === 1 && req.method === "GET") {
-    return send(res, 200, toPublicUser(user))
+    // A API passou a devolver também o `name` (05/12/2026); o token não traz o nome, então vem do cadastro.
+    const record = db.data.users.find((item) => item.id === user.id)
+    return send(res, 200, { ...toPublicUser(user), ...(record?.name ? { name: record.name } : {}) })
   }
 
   if (action === "admin" && segments.length === 1 && req.method === "GET") {

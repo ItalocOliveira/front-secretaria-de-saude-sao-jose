@@ -1,6 +1,7 @@
 import { Outlet } from "react-router"
 
 import { AppSidebar } from "@/components/layout/app-sidebar"
+import { WelcomeSplash } from "@/components/layout/welcome-splash"
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar"
 
 export function AppShell() {
@@ -12,6 +13,7 @@ export function AppShell() {
       <SidebarInset className="min-w-0">
         <Outlet />
       </SidebarInset>
+      <WelcomeSplash />
     </SidebarProvider>
   )
 }
