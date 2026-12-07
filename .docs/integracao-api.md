@@ -144,11 +144,11 @@ Rotas são guardadas por autenticação (`RequireAuth`) e por perfil (`RequireRo
 
 O que a UI precisaria e a API não oferece. Nada disso foi simulado com dado falso — os campos foram **removidos** da tela em vez de coletados e descartados em silêncio.
 
-| Lacuna                                                          | Impacto                                                                                                        |
-| --------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| `GET /auth/me` não devolve `name`                               | O menu do usuário mostra o perfil (Regulador, Diretor…) no lugar do nome.                                      |
-| Sem nº da APAC, código SIGTAP, CID, médico solicitante, unidade | Campos removidos do formulário — `procedure` é texto livre, mas continua sem esses campos dedicados.           |
-| Listagens paginadas, sem agregação                              | Os cards de status da tela de APACs vêm de `countByStatus` do `POST /reports/apacs`, não do tamanho da página. |
+| Lacuna                                                                     | Impacto                                                                                                                                                  |
+| -------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /auth/me` passou a devolver `name` (05/12/2026, sem comunicado ainda) | A abertura pós-login (`WelcomeSplash`) e a saudação do dashboard cumprimentam pelo primeiro nome (`firstName`); o menu do usuário ainda mostra o perfil. |
+| Sem nº da APAC, código SIGTAP, CID, médico solicitante, unidade            | Campos removidos do formulário — `procedure` é texto livre, mas continua sem esses campos dedicados.                                                     |
+| Listagens paginadas, sem agregação                                         | Os cards de status da tela de APACs vêm de `countByStatus` do `POST /reports/apacs`, não do tamanho da página.                                           |
 
 Ainda mockada, por não existir no contrato: a lista de municípios (ver `src/data/apacs-mock.ts`).
 
