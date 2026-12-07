@@ -2,6 +2,7 @@ import { useState } from "react"
 
 import { APAC_STATUS } from "@/lib/apac"
 import { useApacs } from "@/hooks/use-apacs"
+import { BrandLoader } from "@/components/brand-loader"
 import { AppHeader } from "@/components/layout/app-header"
 import { ApacsTableCard } from "@/components/apacs/apacs-table-card"
 
@@ -27,16 +28,23 @@ export function PendenciasPage() {
           <p className="text-sm text-muted-foreground">APACs aguardando análise.</p>
         </div>
 
-        <ApacsTableCard
-          apacs={data?.data ?? NO_APACS}
-          pagination={data?.pagination}
-          onPageChange={setPage}
-          isPending={isPending}
-          isFetching={isFetching}
-          onRefresh={() => void refetch()}
-          error={error}
-          emptyDescription="Nenhuma APAC pendente no momento."
-        />
+        {/* Primeira carga: marca ICOS no lugar do conteúdo (refetches seguem nos skeletons). */}
+        {isPending && error === null ? (
+          <BrandLoader label="Carregando pendências…" />
+        ) : (
+          <>
+            <ApacsTableCard
+              apacs={data?.data ?? NO_APACS}
+              pagination={data?.pagination}
+              onPageChange={setPage}
+              isPending={isPending}
+              isFetching={isFetching}
+              onRefresh={() => void refetch()}
+              error={error}
+              emptyDescription="Nenhuma APAC pendente no momento."
+            />
+          </>
+        )}
       </div>
     </>
   )

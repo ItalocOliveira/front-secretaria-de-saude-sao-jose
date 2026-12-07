@@ -9,6 +9,7 @@ import { useSession } from "@/hooks/use-session"
 import { useUsers } from "@/hooks/use-users"
 import { UserDeleteAlert } from "@/components/users/user-delete-alert"
 import { Button } from "@/components/ui/button"
+import { BrandLoader } from "@/components/brand-loader"
 import { AppHeader } from "@/components/layout/app-header"
 import { ListPagination } from "@/components/list-pagination"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
@@ -16,7 +17,6 @@ import { Badge } from "@/components/ui/badge"
 import { buttonVariants } from "@/components/ui/variants/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
-import { Skeleton } from "@/components/ui/skeleton"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 
@@ -72,13 +72,7 @@ export function UsersPage() {
               </Alert>
             )}
 
-            {isPending ? (
-              <div className="flex flex-col gap-2">
-                {Array.from({ length: 4 }, (_, index) => (
-                  <Skeleton key={index} className="h-10 w-full" />
-                ))}
-              </div>
-            ) : null}
+            {isPending ? <BrandLoader label="Carregando usuários…" /> : null}
 
             {users !== undefined && users.length === 0 ? (
               <Empty>

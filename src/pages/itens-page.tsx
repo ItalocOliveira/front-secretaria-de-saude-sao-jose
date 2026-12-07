@@ -15,6 +15,7 @@ import { useDebouncedValue } from "@/hooks/use-debounced-value"
 import { useItens } from "@/hooks/use-itens"
 import { useSession } from "@/hooks/use-session"
 import { useApacsReport } from "@/hooks/use-reports"
+import { BrandLoader } from "@/components/brand-loader"
 import { AppHeader } from "@/components/layout/app-header"
 import { ItemCreateDialog } from "@/components/itens/item-create-dialog"
 import { ItensFilters } from "@/components/itens/itens-filters"
@@ -80,28 +81,35 @@ export function ItensPage() {
           <ItemCreateDialog />
         </div>
 
-        {showStats ? <ItensStats inventory={report.data?.inventory} isPending={report.isPending} /> : null}
+        {/* Primeira carga: marca ICOS no lugar do conteúdo (refetches seguem nos skeletons). */}
+        {isPending && error === null ? (
+          <BrandLoader label="Carregando almoxarifado…" />
+        ) : (
+          <>
+            {showStats ? <ItensStats inventory={report.data?.inventory} isPending={report.isPending} /> : null}
 
-        <ItensTableCard
-          // Remonta a cada navegação: o detalhe pedido pelo sino abre assim que o item chegar.
-          key={locationKey}
-          defaultSelectedId={initial.itemId}
-          itens={data?.data ?? NO_ITENS}
-          pagination={data?.pagination}
-          onPageChange={setPage}
-          isPending={isPending}
-          isFetching={isFetching}
-          onRefresh={() => {
-            void refetch()
-            if (showStats) {
-              void report.refetch()
-            }
-          }}
-          error={error}
-          isSearching={debouncedSearch.trim() !== "" || filters.status !== ALL}
-          period={period}
-          toolbar={<ItensFilters value={filters} onValueChange={changeFilters} />}
-        />
+            <ItensTableCard
+              // Remonta a cada navegação: o detalhe pedido pelo sino abre assim que o item chegar.
+              key={locationKey}
+              defaultSelectedId={initial.itemId}
+              itens={data?.data ?? NO_ITENS}
+              pagination={data?.pagination}
+              onPageChange={setPage}
+              isPending={isPending}
+              isFetching={isFetching}
+              onRefresh={() => {
+                void refetch()
+                if (showStats) {
+                  void report.refetch()
+                }
+              }}
+              error={error}
+              isSearching={debouncedSearch.trim() !== "" || filters.status !== ALL}
+              period={period}
+              toolbar={<ItensFilters value={filters} onValueChange={changeFilters} />}
+            />
+          </>
+        )}
       </div>
     </>
   )

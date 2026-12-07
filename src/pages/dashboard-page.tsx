@@ -5,6 +5,8 @@ import { CalendarIcon } from "lucide-react"
 
 import { AUDIT_TAB, greetingFor, type AuditTab } from "@/lib/dashboard"
 import { canSeeAudit } from "@/lib/permissions"
+import { firstName } from "@/lib/names"
+import { useAuthenticatedUser } from "@/hooks/use-auth"
 import { useNotifications } from "@/hooks/use-notifications"
 import { useSession } from "@/hooks/use-session"
 import { useApacsReport } from "@/hooks/use-reports"
@@ -39,6 +41,10 @@ export function DashboardPage() {
   const { claims } = useSession()
   const showAudit = claims !== null && canSeeAudit(claims.role)
   const tenantName = useTenantName()
+  // Mesma query da abertura pós-login (já em cache). Sem `name` (API antiga), fica só a saudação.
+  const { data: me } = useAuthenticatedUser()
+  const name = me?.name === undefined ? "" : firstName(me.name)
+  const greeting = name === "" ? greetingFor(now) : `${greetingFor(now)}, ${name}`
   const report = useApacsReport(MONTH_REPORT_REQUEST)
   const notifications = useNotifications()
   const support = notifications.data?.support
@@ -60,7 +66,7 @@ export function DashboardPage() {
       <div className="flex flex-1 flex-col gap-6 p-4 md:p-7">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div className="flex flex-col gap-1">
-            <h1 className="font-heading text-[1.625rem] leading-tight font-bold tracking-tight">{greetingFor(now)}</h1>
+            <h1 className="font-heading text-[1.625rem] leading-tight font-bold tracking-tight">{greeting}</h1>
             <p className="text-muted-foreground first-letter:uppercase">
               {tenantName === undefined ? today : `${tenantName} · ${today}`}
             </p>

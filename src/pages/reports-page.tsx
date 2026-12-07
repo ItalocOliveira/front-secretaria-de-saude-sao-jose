@@ -23,6 +23,7 @@ import {
   unitsOf,
 } from "@/lib/report"
 import { DateRangePicker } from "@/components/apacs/date-range-picker"
+import { BrandLoader } from "@/components/brand-loader"
 import { AppHeader } from "@/components/layout/app-header"
 import { ReportBreakdownCard } from "@/components/reports/report-breakdown-card"
 import { ReportInventoryListCard } from "@/components/reports/report-inventory-list-card"
@@ -165,117 +166,123 @@ export function ReportsPage() {
           </Alert>
         ) : null}
 
-        <section className="flex flex-col gap-4">
-          <h2 className="font-heading text-lg font-medium">APACs</h2>
+        {/* Primeira carga: marca ICOS no lugar do conteúdo (troca de período segue nos skeletons). */}
+        {isPending && error === null ? (
+          <BrandLoader label="Carregando relatório…" className="print:hidden" />
+        ) : (
+          <>
+            {" "}
+            <section className="flex flex-col gap-4">
+              <h2 className="font-heading text-lg font-medium">APACs</h2>
 
-          <ReportSummaryCards report={report} isPending={isPending} />
+              <ReportSummaryCards report={report} isPending={isPending} />
 
-          <Card>
-            <CardHeader>
-              <CardTitle>APACs criadas ao longo do tempo</CardTitle>
-              <CardDescription>
-                {interval === "week" ? "Total por semana (a partir de segunda-feira)" : "Total por dia"}
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              {report === undefined ? (
-                CHART_FALLBACK
-              ) : (
-                <Suspense fallback={CHART_FALLBACK}>
-                  <ReportCreatedChart series={report.createdOverTime} />
-                </Suspense>
-              )}
-            </CardContent>
-          </Card>
+              <Card>
+                <CardHeader>
+                  <CardTitle>APACs criadas ao longo do tempo</CardTitle>
+                  <CardDescription>
+                    {interval === "week" ? "Total por semana (a partir de segunda-feira)" : "Total por dia"}
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  {report === undefined ? (
+                    CHART_FALLBACK
+                  ) : (
+                    <Suspense fallback={CHART_FALLBACK}>
+                      <ReportCreatedChart series={report.createdOverTime} />
+                    </Suspense>
+                  )}
+                </CardContent>
+              </Card>
 
-          <div className="grid gap-4 *:min-w-0 lg:grid-cols-2">
-            <ReportBreakdownCard
-              title="Status no período"
-              description="Situação atual das APACs criadas no período"
-              entries={breakdown(report?.countByStatusInPeriod, statusLabel)}
-              isPending={isPending}
-            />
-            <ReportBreakdownCard
-              title="Status geral"
-              description="Todas as APACs do sistema, sem filtro de data"
-              entries={breakdown(report?.countByStatus, statusLabel)}
-              isPending={isPending}
-            />
-            <ReportBreakdownCard
-              title="Prioridade"
-              description="APACs criadas no período"
-              entries={breakdown(report?.countByPriorityInPeriod, priorityLabel)}
-              isPending={isPending}
-            />
-            <ReportBreakdownCard
-              title="Município"
-              description="APACs criadas no período"
-              entries={breakdown(report?.countByMunicipalityInPeriod, municipalityLabel)}
-              isPending={isPending}
-            />
-            <ReportBreakdownCard
-              title="Procedimento"
-              description="APACs criadas no período"
-              entries={breakdown(report?.countByProcedureInPeriod, procedureLabel)}
-              isPending={isPending}
-            />
-            <ReportBreakdownCard
-              title="Agente Comunitário de Saúde"
-              description="APACs criadas no período"
-              entries={breakdown(report?.countByAcsInPeriod, acsLabel)}
-              isPending={isPending}
-            />
-          </div>
-        </section>
+              <div className="grid gap-4 *:min-w-0 lg:grid-cols-2">
+                <ReportBreakdownCard
+                  title="Status no período"
+                  description="Situação atual das APACs criadas no período"
+                  entries={breakdown(report?.countByStatusInPeriod, statusLabel)}
+                  isPending={isPending}
+                />
+                <ReportBreakdownCard
+                  title="Status geral"
+                  description="Todas as APACs do sistema, sem filtro de data"
+                  entries={breakdown(report?.countByStatus, statusLabel)}
+                  isPending={isPending}
+                />
+                <ReportBreakdownCard
+                  title="Prioridade"
+                  description="APACs criadas no período"
+                  entries={breakdown(report?.countByPriorityInPeriod, priorityLabel)}
+                  isPending={isPending}
+                />
+                <ReportBreakdownCard
+                  title="Município"
+                  description="APACs criadas no período"
+                  entries={breakdown(report?.countByMunicipalityInPeriod, municipalityLabel)}
+                  isPending={isPending}
+                />
+                <ReportBreakdownCard
+                  title="Procedimento"
+                  description="APACs criadas no período"
+                  entries={breakdown(report?.countByProcedureInPeriod, procedureLabel)}
+                  isPending={isPending}
+                />
+                <ReportBreakdownCard
+                  title="Agente Comunitário de Saúde"
+                  description="APACs criadas no período"
+                  entries={breakdown(report?.countByAcsInPeriod, acsLabel)}
+                  isPending={isPending}
+                />
+              </div>
+            </section>
+            {showInventory ? (
+              // No PDF o almoxarifado começa numa página nova, separado das APACs.
+              <section className="flex flex-col gap-4 pt-4">
+                <div className="flex flex-col gap-1">
+                  <h2 className="font-heading text-lg font-medium">Almoxarifado</h2>
+                  <p className="text-sm text-muted-foreground">
+                    Estoque e status refletem a situação atual; entradas, saídas e destinos são do período.
+                  </p>
+                </div>
 
-        {showInventory ? (
-          // No PDF o almoxarifado começa numa página nova, separado das APACs.
-          <section className="flex flex-col gap-4 pt-4">
-            <div className="flex flex-col gap-1">
-              <h2 className="font-heading text-lg font-medium">Almoxarifado</h2>
-              <p className="text-sm text-muted-foreground">
-                Estoque e status refletem a situação atual; entradas, saídas e destinos são do período.
-              </p>
-            </div>
+                <ReportInventorySummaryCards inventory={inventory ?? undefined} />
 
-            <ReportInventorySummaryCards inventory={inventory ?? undefined} />
+                <div className="grid gap-4 *:min-w-0 lg:grid-cols-2">
+                  <ReportBreakdownCard
+                    title="Estoque por tipo"
+                    description="Unidades em estoque hoje"
+                    entries={breakdown(inventory ? unitsOf(inventory.stock.byType) : undefined, itemTypeLabel)}
+                    isPending={inventory === undefined}
+                    emptyDescription="Nenhuma unidade em estoque."
+                  />
+                  <ReportBreakdownCard
+                    title="Status dos itens"
+                    description="Quantidade de itens cadastrados, situação atual"
+                    entries={breakdown(inventory?.stock.byStatus, itemStatusLabel)}
+                    isPending={inventory === undefined}
+                    emptyDescription="Nenhum item cadastrado."
+                  />
+                  <ReportBreakdownCard
+                    title="Saídas por destino"
+                    description="Unidades retiradas no período, pelo destino informado"
+                    entries={breakdown(
+                      inventory ? unitsOf(inventory.movementsInPeriod.outputsByDestination) : undefined,
+                      destinationLabel
+                    )}
+                    isPending={inventory === undefined}
+                    emptyDescription="Nenhuma saída registrada no período."
+                  />
+                </div>
 
-            <div className="grid gap-4 *:min-w-0 lg:grid-cols-2">
-              <ReportBreakdownCard
-                title="Estoque por tipo"
-                description="Unidades em estoque hoje"
-                entries={breakdown(inventory ? unitsOf(inventory.stock.byType) : undefined, itemTypeLabel)}
-                isPending={inventory === undefined}
-                emptyDescription="Nenhuma unidade em estoque."
-              />
-              <ReportBreakdownCard
-                title="Status dos itens"
-                description="Quantidade de itens cadastrados, situação atual"
-                entries={breakdown(inventory?.stock.byStatus, itemStatusLabel)}
-                isPending={inventory === undefined}
-                emptyDescription="Nenhum item cadastrado."
-              />
-              <ReportBreakdownCard
-                title="Saídas por destino"
-                description="Unidades retiradas no período, pelo destino informado"
-                entries={breakdown(
-                  inventory ? unitsOf(inventory.movementsInPeriod.outputsByDestination) : undefined,
-                  destinationLabel
-                )}
-                isPending={inventory === undefined}
-                emptyDescription="Nenhuma saída registrada no período."
-              />
-            </div>
-
-            <ReportTopOutputsCard items={inventory?.movementsInPeriod.topOutputItems} />
-          </section>
-        ) : null}
-
-        {showInventory ? (
-          <section className="flex flex-col gap-4">
-            <ReportInventoryListCard items={allItens.data} isPending={allItens.isPending} error={allItens.error} />
-          </section>
-        ) : null}
+                <ReportTopOutputsCard items={inventory?.movementsInPeriod.topOutputItems} />
+              </section>
+            ) : null}
+            {showInventory ? (
+              <section className="flex flex-col gap-4">
+                <ReportInventoryListCard items={allItens.data} isPending={allItens.isPending} error={allItens.error} />
+              </section>
+            ) : null}
+          </>
+        )}
       </div>
 
       {report === undefined ? null : (

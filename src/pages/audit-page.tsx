@@ -11,6 +11,7 @@ import {
 } from "@/lib/activity"
 import { useActivityLogs } from "@/hooks/use-activity-logs"
 import { ActivityLogList } from "@/components/audit/activity-log-list"
+import { BrandLoader } from "@/components/brand-loader"
 import { AppHeader } from "@/components/layout/app-header"
 import { ListPagination } from "@/components/list-pagination"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
@@ -27,12 +28,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { Skeleton } from "@/components/ui/skeleton"
 
 const PAGE_SIZE = 20
 const ALL = "__all__"
-
-const SKELETON_ROWS = Array.from({ length: 6 }, (_, index) => index)
 
 /** Ações agrupadas por área para o filtro, na ordem de `ACTIVITY_ACTION_META`. */
 const AREAS = Object.keys(ACTIVITY_AREA_LABEL) as ActivityArea[]
@@ -177,11 +175,7 @@ export function AuditPage() {
                 <AlertDescription>{error.message}</AlertDescription>
               </Alert>
             ) : isPending || logs === undefined ? (
-              <div className="flex flex-col gap-2">
-                {SKELETON_ROWS.map((row) => (
-                  <Skeleton key={row} className="h-16 w-full" />
-                ))}
-              </div>
+              <BrandLoader label="Carregando auditoria…" />
             ) : logs.length === 0 ? (
               <Empty className="border border-dashed p-8">
                 <EmptyHeader>
