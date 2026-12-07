@@ -48,6 +48,7 @@ const ROLES = [
   "SETOR_ADMINISTRATIVO",
   "MEDICO",
   "ENFERMEIRO",
+  "DENTISTA",
 ]
 // Espelha `APAC_PROCEDURE` em `src/lib/apac.ts` — chave do enum Prisma
 // (SCREAMING_SNAKE_CASE, sem acento), não o texto formatado. Mantenha as duas
@@ -303,9 +304,9 @@ const ACS_LIST = [
 const ALL_ROLES = ROLES
 // Cargos com acesso a todos os endpoints (comunicado 2026-12-01-novos-cargos: SETOR_ADMINISTRATIVO entra aqui).
 const ALL_EXCEPT_RECEPCIONISTA = ["DEV", "DIRETOR", "SECRETARIO", "REGULADOR", "COORDENADOR", "SETOR_ADMINISTRATIVO"]
-// MEDICO/ENFERMEIRO: APACs (inclusive excluir), ofícios e almoxarifado — sem dashboard, notificações,
+// MEDICO/ENFERMEIRO/DENTISTA: APACs (inclusive excluir), ofícios e almoxarifado — sem dashboard, notificações,
 // relatório, usuários e auditoria. RECEPCIONISTA: só POST /documents, POST/GET/PATCH /apacs e relatório.
-const OPERATIONAL_ROLES = [...ALL_EXCEPT_RECEPCIONISTA, "MEDICO", "ENFERMEIRO"]
+const OPERATIONAL_ROLES = [...ALL_EXCEPT_RECEPCIONISTA, "MEDICO", "ENFERMEIRO", "DENTISTA"]
 
 const USER_DELETE_ROLES = ["DEV", "SECRETARIO"]
 /** Cargos que contam como gestor do município — excluir o último dá `409`. */

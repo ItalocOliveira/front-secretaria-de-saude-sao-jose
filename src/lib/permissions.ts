@@ -21,6 +21,7 @@ const ALL_ROLES: readonly UserRole[] = [
   "SETOR_ADMINISTRATIVO",
   "MEDICO",
   "ENFERMEIRO",
+  "DENTISTA",
   "RECEPCIONISTA",
 ]
 
@@ -35,10 +36,11 @@ const FULL_ACCESS_ROLES: readonly UserRole[] = [
 ]
 
 /**
- * `FULL_ACCESS_ROLES` + `MEDICO`/`ENFERMEIRO`: APACs (inclusive excluir), ofícios e almoxarifado. Os dois
- * não têm dashboard, notificações, relatório, usuários nem auditoria (comunicado 2026-12-01-novos-cargos).
+ * `FULL_ACCESS_ROLES` + `MEDICO`/`ENFERMEIRO`/`DENTISTA`: APACs (inclusive excluir), ofícios e almoxarifado. Os três
+ * não têm dashboard, notificações, relatório, usuários nem auditoria (comunicados 2026-12-01-novos-cargos e
+ * 2026-12-07-cargo-dentista).
  */
-const OPERATIONAL_ROLES: readonly UserRole[] = [...FULL_ACCESS_ROLES, "MEDICO", "ENFERMEIRO"]
+const OPERATIONAL_ROLES: readonly UserRole[] = [...FULL_ACCESS_ROLES, "MEDICO", "ENFERMEIRO", "DENTISTA"]
 
 /** Roles com acesso à tela de APACs: `POST /apacs`, `GET /apacs` e `PATCH /apacs/:id`. */
 export const APAC_ROLES = ALL_ROLES
@@ -74,7 +76,7 @@ export const DOCUMENT_DELETE_ROLES = OPERATIONAL_ROLES
 export const REPORT_ROLES: readonly UserRole[] = [...FULL_ACCESS_ROLES, "RECEPCIONISTA"]
 
 /**
- * Roles com acesso ao dashboard geral (decisão de produto): todos menos `RECEPCIONISTA`, `MEDICO` e `ENFERMEIRO`. O dashboard
+ * Roles com acesso ao dashboard geral (decisão de produto): todos menos `RECEPCIONISTA`, `MEDICO`, `ENFERMEIRO` e `DENTISTA`. O dashboard
  * se apoia no `GET /notifications`, que já dá `403` para ela.
  */
 export const DASHBOARD_ROLES = FULL_ACCESS_ROLES
@@ -86,7 +88,7 @@ export const DASHBOARD_ROLES = FULL_ACCESS_ROLES
  */
 export const AUDIT_ROLES: readonly UserRole[] = ["DEV", "SECRETARIO", "DIRETOR"]
 
-/** Roles com acesso a `GET /notifications` (sino do header). `RECEPCIONISTA`, `MEDICO` e `ENFERMEIRO` recebem `403`. */
+/** Roles com acesso a `GET /notifications` (sino do header). `RECEPCIONISTA`, `MEDICO`, `ENFERMEIRO` e `DENTISTA` recebem `403`. */
 export const NOTIFICATION_ROLES = FULL_ACCESS_ROLES
 
 export function canAccessApacs(role: UserRole) {
@@ -144,7 +146,7 @@ export function canSeeAudit(role: UserRole) {
 /**
  * Primeira rota que o perfil consegue abrir.
  *
- * Quem acessa o dashboard cai nele; `RECEPCIONISTA`, `MEDICO` e `ENFERMEIRO` caem em `/apacs`. Os demais ramos ficam
+ * Quem acessa o dashboard cai nele; `RECEPCIONISTA`, `MEDICO`, `ENFERMEIRO` e `DENTISTA` caem em `/apacs`. Os demais ramos ficam
  * como rede de segurança caso a matriz volte a ter cargos sem APACs.
  */
 export function homeRouteFor(role: UserRole) {
