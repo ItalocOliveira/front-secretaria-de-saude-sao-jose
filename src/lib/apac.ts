@@ -282,6 +282,7 @@ export const USER_ROLE = {
   SETOR_ADMINISTRATIVO: "SETOR_ADMINISTRATIVO",
   MEDICO: "MEDICO",
   ENFERMEIRO: "ENFERMEIRO",
+  DENTISTA: "DENTISTA",
 } as const
 
 export type UserRole = (typeof USER_ROLE)[keyof typeof USER_ROLE]
@@ -560,6 +561,7 @@ export const USER_ROLE_LABEL: Record<UserRole, string> = {
   SETOR_ADMINISTRATIVO: "Setor Administrativo",
   MEDICO: "Médico(a)",
   ENFERMEIRO: "Enfermeiro(a)",
+  DENTISTA: "Dentista",
 }
 
 export const APAC_STATUS_LIST = Object.values(APAC_STATUS)
