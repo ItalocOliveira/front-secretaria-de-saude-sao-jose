@@ -6,6 +6,8 @@ import { readApacsLocationState, toApacListFilters, type ApacFiltersValue } from
 import { useApacs } from "@/hooks/use-apacs"
 import { useDebouncedValue } from "@/hooks/use-debounced-value"
 import { useApacsReport } from "@/hooks/use-reports"
+import { useSession } from "@/hooks/use-session"
+import { canAccessReports } from "@/lib/permissions"
 import { BrandLoader } from "@/components/brand-loader"
 import { AppHeader } from "@/components/layout/app-header"
 import { ApacFilters } from "@/components/apacs/apac-filters"
@@ -22,6 +24,9 @@ const STATS_REPORT_REQUEST = {}
 
 export function ApacsPage() {
   const location = useLocation()
+  const { claims } = useSession()
+  // `MEDICO`/`ENFERMEIRO`/`DENTISTA` acessam APACs, mas não o relatório (`403`): sem os cards de status.
+  const showStats = claims !== null && canAccessReports(claims.role)
   const [locationKey, setLocationKey] = useState(location.key)
   const [initial, setInitial] = useState(() => readApacsLocationState(location.state))
   const [filters, setFilters] = useState<ApacFiltersValue>(initial.filters)
@@ -46,7 +51,7 @@ export function ApacsPage() {
     search,
     ...toApacListFilters(filters),
   })
-  const report = useApacsReport(STATS_REPORT_REQUEST)
+  const report = useApacsReport(STATS_REPORT_REQUEST, { enabled: showStats })
 
   // Filtro novo sempre volta para a página 1 (a atual pode nem existir no resultado novo).
   const changeFilters = (next: ApacFiltersValue) => {
@@ -79,12 +84,14 @@ export function ApacsPage() {
           <BrandLoader label="Carregando APACs…" />
         ) : (
           <>
-            <ApacStats
-              countByStatus={report.data?.countByStatus}
-              isPending={report.isPending}
-              activeStatus={filters.status}
-              onStatusChange={(status) => changeFilters({ ...filters, status })}
-            />
+            {showStats ? (
+              <ApacStats
+                countByStatus={report.data?.countByStatus}
+                isPending={report.isPending}
+                activeStatus={filters.status}
+                onStatusChange={(status) => changeFilters({ ...filters, status })}
+              />
+            ) : null}
 
             <ApacsTableCard
               // Remonta a cada navegação: o detalhe pedido pelo sino abre assim que a APAC chegar.
@@ -97,7 +104,9 @@ export function ApacsPage() {
               isFetching={isFetching}
               onRefresh={() => {
                 void refetch()
-                void report.refetch()
+                if (showStats) {
+                  void report.refetch()
+                }
               }}
               error={error}
               title="APACs"
