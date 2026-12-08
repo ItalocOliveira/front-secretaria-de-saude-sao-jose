@@ -6,6 +6,7 @@ import { readApacsLocationState, toApacListFilters, type ApacFiltersValue } from
 import { useApacs } from "@/hooks/use-apacs"
 import { useDebouncedValue } from "@/hooks/use-debounced-value"
 import { useApacsReport } from "@/hooks/use-reports"
+import { BrandLoader } from "@/components/brand-loader"
 import { AppHeader } from "@/components/layout/app-header"
 import { ApacFilters } from "@/components/apacs/apac-filters"
 import { ApacFlow } from "@/components/apacs/apac-flow"
@@ -73,33 +74,40 @@ export function ApacsPage() {
 
         {/* Contagens da base inteira (relatório), não da página: o card resume a base,
             enquanto a tabela responde à busca. */}
-        <ApacStats
-          countByStatus={report.data?.countByStatus}
-          isPending={report.isPending}
-          activeStatus={filters.status}
-          onStatusChange={(status) => changeFilters({ ...filters, status })}
-        />
+        {/* Primeira carga: marca ICOS no lugar do conteúdo (refetches seguem nos skeletons). */}
+        {isPending && error === null ? (
+          <BrandLoader label="Carregando APACs…" />
+        ) : (
+          <>
+            <ApacStats
+              countByStatus={report.data?.countByStatus}
+              isPending={report.isPending}
+              activeStatus={filters.status}
+              onStatusChange={(status) => changeFilters({ ...filters, status })}
+            />
 
-        <ApacsTableCard
-          // Remonta a cada navegação: o detalhe pedido pelo sino abre assim que a APAC chegar.
-          key={locationKey}
-          defaultSelectedId={initial.apacId}
-          apacs={data?.data ?? NO_APACS}
-          pagination={data?.pagination}
-          onPageChange={setPage}
-          isPending={isPending}
-          isFetching={isFetching}
-          onRefresh={() => {
-            void refetch()
-            void report.refetch()
-          }}
-          error={error}
-          title="APACs"
-          toolbar={<ApacFilters value={filters} onValueChange={changeFilters} />}
-          onCreate={openForm}
-        />
+            <ApacsTableCard
+              // Remonta a cada navegação: o detalhe pedido pelo sino abre assim que a APAC chegar.
+              key={locationKey}
+              defaultSelectedId={initial.apacId}
+              apacs={data?.data ?? NO_APACS}
+              pagination={data?.pagination}
+              onPageChange={setPage}
+              isPending={isPending}
+              isFetching={isFetching}
+              onRefresh={() => {
+                void refetch()
+                void report.refetch()
+              }}
+              error={error}
+              title="APACs"
+              toolbar={<ApacFilters value={filters} onValueChange={changeFilters} />}
+              onCreate={openForm}
+            />
 
-        <ApacFlow />
+            <ApacFlow />
+          </>
+        )}
       </div>
 
       <ApacFormSheet open={formOpen} onOpenChange={setFormOpen} />

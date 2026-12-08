@@ -34,5 +34,3 @@ mock/uploads/
 .env.*
 !.env.example
 
-# Documentação local (contratos e comunicados do backend)
-.docs/

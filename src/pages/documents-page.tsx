@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils"
 import { useDebouncedValue } from "@/hooks/use-debounced-value"
 import { useDocuments, useDocumentsSummary } from "@/hooks/use-documents"
 import { useSession } from "@/hooks/use-session"
+import { BrandLoader } from "@/components/brand-loader"
 import { AppHeader } from "@/components/layout/app-header"
 import { DocumentFormCard } from "@/components/documents/document-form-card"
 import { DocumentsFilters } from "@/components/documents/documents-filters"
@@ -64,32 +65,39 @@ export function DocumentsPage() {
           </p>
         </div>
 
-        {canManage ? <DocumentsStats summary={summary.data} isPending={summary.isPending} /> : null}
+        {/* Primeira carga: marca ICOS no lugar do conteúdo (refetches seguem nos skeletons). */}
+        {canManage && isPending && error === null ? (
+          <BrandLoader label="Carregando documentos…" />
+        ) : (
+          <>
+            {canManage ? <DocumentsStats summary={summary.data} isPending={summary.isPending} /> : null}
 
-        <div
-          className={cn(
-            "grid items-start gap-6 *:min-w-0",
-            canManage ? "xl:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]" : "max-w-2xl"
-          )}
-        >
-          <DocumentFormCard />
-          {canManage ? (
-            <DocumentsTableCard
-              documents={data?.data ?? NO_DOCUMENTS}
-              pagination={data?.pagination}
-              onPageChange={setPage}
-              isPending={isPending}
-              isFetching={isFetching}
-              onRefresh={() => {
-                void refetch()
-                void summary.refetch()
-              }}
-              error={error}
-              isFiltering={isDocumentsFiltersDirty(filters)}
-              toolbar={<DocumentsFilters value={filters} onValueChange={changeFilters} />}
-            />
-          ) : null}
-        </div>
+            <div
+              className={cn(
+                "grid items-start gap-6 *:min-w-0",
+                canManage ? "xl:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]" : "max-w-2xl"
+              )}
+            >
+              <DocumentFormCard />
+              {canManage ? (
+                <DocumentsTableCard
+                  documents={data?.data ?? NO_DOCUMENTS}
+                  pagination={data?.pagination}
+                  onPageChange={setPage}
+                  isPending={isPending}
+                  isFetching={isFetching}
+                  onRefresh={() => {
+                    void refetch()
+                    void summary.refetch()
+                  }}
+                  error={error}
+                  isFiltering={isDocumentsFiltersDirty(filters)}
+                  toolbar={<DocumentsFilters value={filters} onValueChange={changeFilters} />}
+                />
+              ) : null}
+            </div>
+          </>
+        )}
       </div>
     </>
   )

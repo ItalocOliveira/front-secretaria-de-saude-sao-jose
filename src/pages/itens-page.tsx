@@ -9,10 +9,13 @@ import {
   resolveItemPeriod,
   type ItensFiltersValue,
 } from "@/lib/itens"
+import { canAccessReports } from "@/lib/permissions"
 import { buildReportRequest } from "@/lib/report"
 import { useDebouncedValue } from "@/hooks/use-debounced-value"
 import { useItens } from "@/hooks/use-itens"
+import { useSession } from "@/hooks/use-session"
 import { useApacsReport } from "@/hooks/use-reports"
+import { BrandLoader } from "@/components/brand-loader"
 import { AppHeader } from "@/components/layout/app-header"
 import { ItemCreateDialog } from "@/components/itens/item-create-dialog"
 import { ItensFilters } from "@/components/itens/itens-filters"
@@ -25,6 +28,9 @@ const PAGE_SIZE = 20
 
 export function ItensPage() {
   const location = useLocation()
+  const { claims } = useSession()
+  // `MEDICO`/`ENFERMEIRO`/`DENTISTA` acessam o almoxarifado, mas não o relatório (`403`): sem indicadores.
+  const showStats = claims !== null && canAccessReports(claims.role)
   const [locationKey, setLocationKey] = useState(location.key)
   const [initial, setInitial] = useState(() => readItensLocationState(location.state))
   const [filters, setFilters] = useState<ItensFiltersValue>({ ...EMPTY_ITENS_FILTERS, search: initial.search })
@@ -51,7 +57,7 @@ export function ItensPage() {
   // Indicadores: `inventory` do relatório (base inteira, não a página). Mesmo período das colunas.
   // Sem período escolhido: últimos 7 dias — o relatório precisa das datas explícitas (o padrão dele é o mês).
   const range = filters.period ?? defaultItemPeriodRange()
-  const report = useApacsReport(buildReportRequest(range, "day"))
+  const report = useApacsReport(buildReportRequest(range, "day"), { enabled: showStats })
   const period = resolveItemPeriod(range)
 
   const changeFilters = (next: ItensFiltersValue) => {
@@ -75,26 +81,35 @@ export function ItensPage() {
           <ItemCreateDialog />
         </div>
 
-        <ItensStats inventory={report.data?.inventory} isPending={report.isPending} />
+        {/* Primeira carga: marca ICOS no lugar do conteúdo (refetches seguem nos skeletons). */}
+        {isPending && error === null ? (
+          <BrandLoader label="Carregando almoxarifado…" />
+        ) : (
+          <>
+            {showStats ? <ItensStats inventory={report.data?.inventory} isPending={report.isPending} /> : null}
 
-        <ItensTableCard
-          // Remonta a cada navegação: o detalhe pedido pelo sino abre assim que o item chegar.
-          key={locationKey}
-          defaultSelectedId={initial.itemId}
-          itens={data?.data ?? NO_ITENS}
-          pagination={data?.pagination}
-          onPageChange={setPage}
-          isPending={isPending}
-          isFetching={isFetching}
-          onRefresh={() => {
-            void refetch()
-            void report.refetch()
-          }}
-          error={error}
-          isSearching={debouncedSearch.trim() !== "" || filters.status !== ALL}
-          period={period}
-          toolbar={<ItensFilters value={filters} onValueChange={changeFilters} />}
-        />
+            <ItensTableCard
+              // Remonta a cada navegação: o detalhe pedido pelo sino abre assim que o item chegar.
+              key={locationKey}
+              defaultSelectedId={initial.itemId}
+              itens={data?.data ?? NO_ITENS}
+              pagination={data?.pagination}
+              onPageChange={setPage}
+              isPending={isPending}
+              isFetching={isFetching}
+              onRefresh={() => {
+                void refetch()
+                if (showStats) {
+                  void report.refetch()
+                }
+              }}
+              error={error}
+              isSearching={debouncedSearch.trim() !== "" || filters.status !== ALL}
+              period={period}
+              toolbar={<ItensFilters value={filters} onValueChange={changeFilters} />}
+            />
+          </>
+        )}
       </div>
     </>
   )
