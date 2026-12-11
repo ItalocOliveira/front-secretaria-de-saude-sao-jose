@@ -703,7 +703,7 @@ async function createApac(req, res) {
 
   const details = {}
   if (!body.name) details.name = "Campo obrigatório."
-  if (!body.cns) details.cns = "Campo obrigatório."
+  if (!String(body.cns ?? "").trim() && !String(body.cpf ?? "").trim()) details.cns = "Informe o CNS ou o CPF."
   if (!PROCEDURES.includes(body.procedure)) details.procedure = `Valores aceitos: ${PROCEDURES.join(", ")}.`
   if (!PRIORITIES.includes(body.priority)) details.priority = `Valores aceitos: ${PRIORITIES.join(", ")}.`
   if (!ACS_LIST.includes(body.acs)) details.acs = `Valores aceitos: ${ACS_LIST.join(", ")}.`
@@ -717,7 +717,7 @@ async function createApac(req, res) {
     id: randomUUID(),
     name: String(body.name),
     birth_date: body.birth_date ? new Date(body.birth_date).toISOString() : null,
-    cns: fakeEncrypt(body.cns),
+    ...(String(body.cns ?? "").trim() ? { cns: fakeEncrypt(body.cns) } : {}),
     cpf: body.cpf ? fakeEncrypt(body.cpf) : null,
     status: "PENDENTE", // `status` nunca vem do cliente
     municipality: body.municipality ? String(body.municipality) : null,

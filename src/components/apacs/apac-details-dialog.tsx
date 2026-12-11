@@ -92,7 +92,10 @@ export function ApacDetailsDialog({
 
             <ApacSection title="Paciente">
               <dl className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-                <Detail label="CNS" value={<span className="tabular-nums">{apac.cns}</span>} />
+                <Detail
+                  label="CNS"
+                  value={apac.cns === null ? null : <span className="tabular-nums">{apac.cns}</span>}
+                />
                 <Detail
                   label="CPF"
                   value={apac.cpf === null ? null : <span className="tabular-nums">{apac.cpf}</span>}
