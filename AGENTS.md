@@ -266,6 +266,7 @@ Contrato em [.docs/api-backend.md](.docs/api-backend.md); como este frontend con
 ### Dados sensíveis
 
 - CPF e CNS são dados pessoais de saúde. **Nunca** logue-os em `console`, não persista em `localStorage`, e não os inclua em query strings ou URLs.
+- **CNS ou CPF** (comunicado [2026-12-11-apac-cns-ou-cpf](.docs/att-backend/2026-12-11-apac-cns-ou-cpf.md)): o `POST /apacs` exige **pelo menos um** dos dois (só dígitos; CNS = 15, CPF = 11 com dígitos verificadores — `isValidCpf` em `src/lib/utils.ts`). `Apac.cns` e `Apac.cpf` podem ser `null` — nunca assuma que existem. O formulário valida em `getStepErrors` (`identity`/`cns`/`cpf`).
 - `GET /apacs`, `POST /apacs` e `PATCH /apacs/:id` devolvem `cns`/`cpf` em **texto puro** (não são mais criptografados). Fazem parte do view model `Apac` e aparecem no `ApacDetailsDialog` (exibição sob demanda, ao abrir o detalhe de uma APAC) — mas continuam dado pessoal de saúde: não devem ir para a tabela, a busca da listagem, log, `localStorage` ou query string. O `PATCH` de edição não os altera.
 - **Nunca exiba nem logue `ApiError.details`** — a API não manda mais `details` nos `500`, mas o corpo do erro continua sendo dado de fora. Nas telas, use só `error.message`, que já é normalizado.
 - O token JWT vive em `sessionStorage` (decisão registrada em [.docs/integracao-api.md](.docs/integracao-api.md)); logout limpa o storage e o cache do React Query. As claims expostas pelo `useSession()` omitem o `cpf` presente no payload do JWT.

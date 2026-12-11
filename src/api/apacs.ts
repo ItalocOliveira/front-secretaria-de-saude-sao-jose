@@ -9,8 +9,8 @@ import { mapPage, toListQuery, type ListParams, type Paginated } from "@/api/pag
 export type ApacDto = {
   id: string
   name: string
-  /** Texto puro (não é mais criptografado pela API) — ainda é dado pessoal de saúde. */
-  cns: string
+  /** Texto puro (não é mais criptografado pela API) — ainda é dado pessoal de saúde. Ausente sem CNS. */
+  cns?: string | null
   /** Texto puro, quando informado — mesmo cuidado do `cns`. */
   cpf?: string | null
   procedure: ApacProcedure
@@ -40,7 +40,8 @@ export type ApacDto = {
 export type Apac = {
   id: string
   name: string
-  cns: string
+  /** `null` = sem CNS (basta o CPF). */
+  cns: string | null
   cpf: string | null
   procedure: ApacProcedure
   priority: ApacPriority
@@ -64,7 +65,7 @@ export function toApac(dto: ApacDto): Apac {
   return {
     id: dto.id,
     name: dto.name,
-    cns: dto.cns,
+    cns: dto.cns ?? null,
     cpf: dto.cpf ?? null,
     procedure: dto.procedure,
     priority: dto.priority,
@@ -82,7 +83,8 @@ export function toApac(dto: ApacDto): Apac {
 /** Campos aceitos em `POST /apacs`. `status` não entra: a API cria como `PENDENTE`. */
 export type CreateApacPayload = {
   name: string
-  cns: string
+  /** Pelo menos um entre `cns` e `cpf` (só dígitos); sem nenhum, a API responde `400`. */
+  cns?: string
   procedure: ApacProcedure
   priority: ApacPriority
   /** ACS (Agente Comunitário de Saúde) responsável — obrigatório pela API. */

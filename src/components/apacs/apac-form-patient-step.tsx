@@ -32,33 +32,40 @@ export function ApacFormPatientStep({
         />
       </Field>
 
-      <Field data-invalid={errors.has("cns")}>
-        <FieldLabel htmlFor="paciente-cns">
-          CNS <span className="text-destructive">*</span>
-        </FieldLabel>
+      <Field data-invalid={errors.has("cns") || errors.has("identity")}>
+        <FieldLabel htmlFor="paciente-cns">CNS</FieldLabel>
         <Input
           id="paciente-cns"
           inputMode="numeric"
           placeholder="000000000000000"
           maxLength={15}
-          aria-invalid={errors.has("cns")}
+          aria-invalid={errors.has("cns") || errors.has("identity")}
           value={values.cns}
           onChange={(event) => onChange({ cns: onlyDigits(event.target.value, 15) })}
         />
-        <FieldDescription>Somente números.</FieldDescription>
+        <FieldDescription>
+          {errors.has("cns") ? "O CNS deve ter 15 dígitos." : "Somente números. Informe o CNS ou o CPF."}
+        </FieldDescription>
       </Field>
 
-      <Field>
+      <Field data-invalid={errors.has("cpf") || errors.has("identity")}>
         <FieldLabel htmlFor="paciente-cpf">CPF</FieldLabel>
         <Input
           id="paciente-cpf"
           inputMode="numeric"
           placeholder="000.000.000-00"
           maxLength={14}
+          aria-invalid={errors.has("cpf") || errors.has("identity")}
           value={formatCpf(values.cpf)}
           onChange={(event) => onChange({ cpf: onlyDigits(event.target.value, 11) })}
         />
-        <FieldDescription>Opcional.</FieldDescription>
+        <FieldDescription>
+          {errors.has("identity")
+            ? "Informe o CNS ou o CPF."
+            : errors.has("cpf")
+              ? "CPF inválido."
+              : "Obrigatório se não houver CNS."}
+        </FieldDescription>
       </Field>
 
       <Field data-invalid={errors.has("birthDate")}>

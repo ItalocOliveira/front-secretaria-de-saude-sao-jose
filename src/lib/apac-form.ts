@@ -10,7 +10,9 @@
 
 import type { CreateApacPayload } from "@/api/apacs"
 import { APAC_PRIORITY, type ApacAcs, type ApacPriority, type ApacProcedure } from "@/lib/apac"
-import { onlyDigits } from "@/lib/utils"
+import { isValidCpf, onlyDigits } from "@/lib/utils"
+
+export const CNS_LENGTH = 15
 
 export type ApacFormValues = {
   name: string
@@ -53,7 +55,7 @@ type ApacFormTextField = Exclude<keyof ApacFormValues, "pdfFile">
 
 /** Obrigatórios segundo a API. `priority` já nasce preenchida. */
 const REQUIRED_BY_STEP: Record<number, ApacFormTextField[]> = {
-  1: ["name", "cns"],
+  1: ["name"],
   2: ["procedure", "acs"],
 }
 
@@ -83,8 +85,15 @@ export function getStepErrors(step: number, values: ApacFormValues) {
     }
   }
 
-  if (step === 1 && values.birthDate !== "" && !isValidBirthDate(values.birthDate)) {
-    errors.add("birthDate")
+  if (step === 1) {
+    if (values.birthDate !== "" && !isValidBirthDate(values.birthDate)) errors.add("birthDate")
+
+    // Pelo menos um entre CNS e CPF; o que for informado precisa estar completo/válido.
+    const cns = onlyDigits(values.cns)
+    const cpf = onlyDigits(values.cpf)
+    if (cns === "" && cpf === "") errors.add("identity")
+    if (cns !== "" && cns.length !== CNS_LENGTH) errors.add("cns")
+    if (cpf !== "" && !isValidCpf(cpf)) errors.add("cpf")
   }
 
   return errors
@@ -100,19 +109,20 @@ function toIsoDate(value: string) {
 }
 
 export function toCreateApacPayload(values: ApacFormValues): CreateApacPayload {
+  const cns = onlyDigits(values.cns)
   const cpf = onlyDigits(values.cpf)
   const municipality = values.municipality.trim()
   const note = values.note.trim()
 
   return {
     name: values.name.trim(),
-    cns: onlyDigits(values.cns),
     // `getStepErrors` garante o preenchimento antes de chegar aqui.
     procedure: values.procedure as ApacProcedure,
     priority: values.priority,
     acs: values.acs as ApacAcs,
     // Opcionais só viajam quando têm conteúdo.
     ...(values.birthDate === "" ? {} : { birth_date: toIsoDate(values.birthDate) }),
+    ...(cns === "" ? {} : { cns }),
     ...(cpf === "" ? {} : { cpf }),
     ...(municipality === "" ? {} : { municipality }),
     ...(note === "" ? {} : { note }),
