@@ -1,6 +1,9 @@
 import { Link } from "react-router"
 import { ArrowLeftRightIcon, ChartColumnIcon, FileSignatureIcon, PlusIcon } from "lucide-react"
 
+import { UsuariosIcon } from "@/components/icons/icos-icons"
+import { canManageUsers } from "@/lib/permissions"
+import { useSession } from "@/hooks/use-session"
 import { Button } from "@/components/ui/button"
 import { buttonVariants } from "@/components/ui/variants/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -11,8 +14,14 @@ const LINKS = [
   { to: "/relatorios", label: "Relatório", icon: ChartColumnIcon },
 ] as const
 
+const USERS_LINK = { to: "/usuarios", label: "Usuários", icon: UsuariosIcon } as const
+
 /** Atalhos para as ações mais comuns. "Nova APAC" abre o formulário aqui mesmo. */
 export function DashboardShortcuts({ onCreateApac }: { onCreateApac: () => void }) {
+  const { claims } = useSession()
+  // "Usuários" saiu da sidebar: este atalho é o caminho para `/usuarios` (só quem gerencia contas).
+  const links = claims !== null && canManageUsers(claims.role) ? [...LINKS, USERS_LINK] : LINKS
+
   return (
     <Card>
       <CardHeader>
@@ -23,7 +32,7 @@ export function DashboardShortcuts({ onCreateApac }: { onCreateApac: () => void 
           <PlusIcon data-icon="inline-start" />
           Nova APAC
         </Button>
-        {LINKS.map(({ to, label, icon: Icon }) => (
+        {links.map(({ to, label, icon: Icon }) => (
           <Link
             key={to}
             to={to}

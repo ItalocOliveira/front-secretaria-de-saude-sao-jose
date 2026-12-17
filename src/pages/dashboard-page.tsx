@@ -61,7 +61,7 @@ export function DashboardPage() {
 
   return (
     <>
-      <AppHeader section="Dashboard" />
+      <AppHeader section="Gerenciamento" />
 
       <div className="flex flex-1 flex-col gap-6 p-4 md:p-7">
         <div className="flex flex-wrap items-end justify-between gap-4">
