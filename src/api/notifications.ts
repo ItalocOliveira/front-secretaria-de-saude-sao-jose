@@ -1,6 +1,7 @@
 import type { ApacStatus } from "@/lib/apac"
 import type { ItemType } from "@/lib/itens"
 import { request } from "@/api/client"
+import { sandboxVaccinationNotifications, isVaccinationSandbox } from "@/lib/vaccination-sandbox"
 
 /**
  * Contrato de `GET /notifications` — `.docs/att-backend/2026-11-12-notificacoes-e-estoque-minimo.md`.
@@ -113,6 +114,20 @@ export type NotificationsDto = {
 }
 
 /** Sem body e sem query string. */
-export function getNotifications(signal?: AbortSignal) {
-  return request<NotificationsDto>("/notifications", { signal })
+export async function getNotifications(signal?: AbortSignal) {
+  const data = await request<NotificationsDto>("/notifications", { signal })
+
+  // Modo de teste da vacinação: o grupo vem dos dados locais (a API não conhece o que o tester fez aqui).
+  if (!isVaccinationSandbox()) {
+    return data
+  }
+
+  const vaccination = sandboxVaccinationNotifications()
+  const total =
+    (data.lowStock?.count ?? 0) +
+    (data.urgentApacs?.count ?? 0) +
+    vaccination.overdue.count +
+    vaccination.today.count +
+    vaccination.pendingConclusion.count
+  return { ...data, vaccination, total }
 }

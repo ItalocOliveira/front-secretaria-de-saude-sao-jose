@@ -8,6 +8,7 @@ import { ChildDetailsDialog } from "@/components/vaccination/child-details-dialo
 import { CalendarTab } from "@/components/vaccination/calendar-tab"
 import { ChildrenTab } from "@/components/vaccination/children-tab"
 import { ProfessionalsTab } from "@/components/vaccination/professionals-tab"
+import { SandboxNotice } from "@/components/vaccination/sandbox-notice"
 import { readVaccinationLocationState } from "@/lib/vaccination"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 
@@ -41,6 +42,8 @@ export function VaccinationPage() {
             Acompanhamento vacinal de crianças de 0 a 24 meses, com agendamento e registro das aplicações.
           </p>
         </div>
+
+        <SandboxNotice />
 
         <Tabs value={tab} onValueChange={(value) => setTab(value as VaccinationTab)} className="gap-5">
           <TabsList className="self-start">

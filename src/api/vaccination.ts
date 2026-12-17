@@ -1,5 +1,6 @@
 import { ApiError, request, type RequestOptions } from "@/api/client"
 import { toListQuery, type ListParams, type Paginated } from "@/api/pagination"
+import { isVaccinationSandbox, vaccinationSandboxCall } from "@/lib/vaccination-sandbox"
 import type { AgeWindowWarning, DoseHistoryAction, DoseSituation, VaccinationChildStatus } from "@/lib/vaccination"
 
 /**
@@ -144,6 +145,11 @@ function camelize(value: unknown): unknown {
 }
 
 async function call<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  // Modo de teste (`TESTER`): responde com o armazenamento local, sem chamar a API nem gravar auditoria.
+  if (isVaccinationSandbox()) {
+    return camelize(vaccinationSandboxCall(path, options)) as T
+  }
+
   try {
     return camelize(await request<unknown>(path, options)) as T
   } catch (error) {

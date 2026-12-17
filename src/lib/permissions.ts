@@ -111,6 +111,12 @@ export const NOTIFICATION_ROLES: readonly UserRole[] = FULL_ACCESS_WITH_TESTER_R
  */
 export const VACCINATION_ROLES: readonly UserRole[] = ["TESTER"]
 
+/**
+ * Cargos que usam o módulo em **modo de teste**: nada vai para a API nem para o banco, tudo fica no `localStorage`
+ * do navegador (`src/lib/vaccination-sandbox.ts`). No lançamento, esvazie esta lista junto de `VACCINATION_ROLES`.
+ */
+export const VACCINATION_SANDBOX_ROLES: readonly UserRole[] = ["TESTER"]
+
 /** Quem **corrige** uma aplicação já registrada (com motivo obrigatório). */
 /**
  * Quem edita o calendário PNI e o catálogo de vacinas do município; os demais cargos do módulo só consultam
