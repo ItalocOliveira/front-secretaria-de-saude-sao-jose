@@ -44,14 +44,14 @@ const SKELETON_ROWS = 3
  * para quem não tem acesso à rota (`RECEPCIONISTA` recebe `403`).
  */
 export function NotificationsMenu() {
+  const query = useNotifications()
+  return query.enabled ? <ActiveNotifications query={query} /> : null
+}
+
+function ActiveNotifications({ query }: { query: ReturnType<typeof useNotifications> }) {
   const navigate = useNavigate()
   const { procedureLabel } = useCatalogLabels()
-  const { data, isPending, error, enabled } = useNotifications()
-
-  if (!enabled) {
-    return null
-  }
-
+  const { data, isPending, error } = query
   const total = data?.total ?? 0
   const label = total === 0 ? "Notificações" : `Notificações: ${total} ${total === 1 ? "alerta" : "alertas"}`
 

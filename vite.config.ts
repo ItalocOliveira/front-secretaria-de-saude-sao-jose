@@ -32,6 +32,15 @@ export default defineConfig(({ mode }) => {
     server: {
       port: 3001,
       proxy: {
+        ...(mode === "lab"
+          ? {
+              "/lab-files/icos-lab-test/": {
+                target: "http://127.0.0.1:4594",
+                changeOrigin: true,
+                rewrite: (path: string) => path.replace(/^\/lab-files/, ""),
+              },
+            }
+          : {}),
         // O front chama `/api/*` e o Vite repassa para a API. Como a requisição sai
         // da mesma origem, não há preflight e o CORS deixa de bloquear em dev —
         // inclusive apontando direto para a Railway.

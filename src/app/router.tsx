@@ -1,3 +1,7 @@
+import { labSections } from "@/lib/lab-navigation"
+import { LabPage } from "@/pages/lazy-lab-page"
+import { Suspense } from "react"
+import { Skeleton } from "@/components/ui/skeleton"
 import { createBrowserRouter } from "react-router"
 
 import {
@@ -38,6 +42,20 @@ export const router = createBrowserRouter([
           {
             element: <AppShell />,
             children: [
+              ...labSections.map((section) => ({
+                element: <RequireRole allowed={section.roles} />,
+                children: [
+                  {
+                    path: section.url,
+                    element: (
+                      <Suspense fallback={<Skeleton className="m-6 h-48" />}>
+                        <LabPage key={section.key} section={section} />
+                      </Suspense>
+                    ),
+                    errorElement: <RouteErrorBoundary />,
+                  },
+                ],
+              })),
               // Cada área tem seu boundary: o erro renderiza dentro do `Outlet`,
               // então sidebar e navegação continuam de pé.
               {

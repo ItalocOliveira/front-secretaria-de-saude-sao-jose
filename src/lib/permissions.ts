@@ -12,7 +12,7 @@
 import type { UserRole } from "@/lib/apac"
 
 /** Todos os cargos. */
-const ALL_ROLES: readonly UserRole[] = [
+const EXISTING_ROLES: readonly UserRole[] = [
   "DEV",
   "DIRETOR",
   "SECRETARIO",
@@ -24,6 +24,18 @@ const ALL_ROLES: readonly UserRole[] = [
   "DENTISTA",
   "RECEPCIONISTA",
 ]
+
+const LAB_STAFF: readonly UserRole[] = [
+  "BIOQUIMICO",
+  "BIOMEDICO",
+  "TECNICO_LABORATORIO",
+  "AUXILIAR_LABORATORIO",
+  "COORDENADOR_LABORATORIO",
+]
+const ALL_ROLES = [...EXISTING_ROLES, ...LAB_STAFF]
+export const LAB_STOCK_ROLES: readonly UserRole[] = [...LAB_STAFF, "DEV"]
+export const LAB_CONFIG_ROLES: readonly UserRole[] = ["DEV", "COORDENADOR_LABORATORIO"]
+export const LAB_ROLES: readonly UserRole[] = [...LAB_STAFF, "RECEPCIONISTA", "DEV"]
 
 /** Cargos com acesso a todos os endpoints (comunicado 2026-12-01-novos-cargos: inclui `SETOR_ADMINISTRATIVO`). */
 const FULL_ACCESS_ROLES: readonly UserRole[] = [
@@ -43,7 +55,7 @@ const FULL_ACCESS_ROLES: readonly UserRole[] = [
 const OPERATIONAL_ROLES: readonly UserRole[] = [...FULL_ACCESS_ROLES, "MEDICO", "ENFERMEIRO", "DENTISTA"]
 
 /** Roles com acesso à tela de APACs: `POST /apacs`, `GET /apacs` e `PATCH /apacs/:id`. */
-export const APAC_ROLES = ALL_ROLES
+export const APAC_ROLES = EXISTING_ROLES
 
 /** Roles que podem chamar `DELETE /apacs/:id` (`RECEPCIONISTA` cria, lista e edita, mas não exclui). */
 export const APAC_DELETE_ROLES = OPERATIONAL_ROLES
@@ -61,7 +73,7 @@ export const USER_DELETE_ROLES: readonly UserRole[] = ["DEV", "SECRETARIO"]
 export const ITEM_ROLES = OPERATIONAL_ROLES
 
 /** Roles com acesso à tela de ofícios — basta `POST /documents` (criar). */
-export const DOCUMENT_ROLES = ALL_ROLES
+export const DOCUMENT_ROLES = EXISTING_ROLES
 
 /**
  * Roles que podem listar e editar ofícios (`GET /documents`, `PATCH /documents/:id`).
@@ -158,6 +170,7 @@ export function homeRouteFor(role: UserRole) {
     return "/apacs"
   }
 
+  if (LAB_ROLES.includes(role)) return "/laboratorio"
   return canManageUsers(role) ? "/usuarios" : "/relatorios"
 }
 
@@ -174,6 +187,9 @@ export function resolveDestination(from: string | undefined, role: UserRole) {
     return home
   }
 
+  if (from.startsWith("/laboratorio/almoxarifado")) return LAB_STOCK_ROLES.includes(role) ? from : home
+  if (from.startsWith("/laboratorio/catalogo")) return LAB_CONFIG_ROLES.includes(role) ? from : home
+  if (from.startsWith("/laboratorio")) return LAB_ROLES.includes(role) ? from : home
   if (from.startsWith("/auditoria")) {
     return canSeeAudit(role) ? from : home
   }
@@ -212,3 +228,6 @@ export function resolveDestination(from: string | undefined, role: UserRole) {
 export function creatableRolesFor(role: UserRole): readonly UserRole[] {
   return role === "DEV" ? ALL_ROLES : ALL_ROLES.filter((candidate) => candidate !== "DEV")
 }
+
+export const canReviewLab = (role: UserRole) => ["COORDENADOR_LABORATORIO", "BIOMEDICO", "BIOQUIMICO"].includes(role)
+export const canOverbookLab = (role: UserRole) => role === "COORDENADOR_LABORATORIO"

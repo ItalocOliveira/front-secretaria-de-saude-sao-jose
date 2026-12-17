@@ -102,7 +102,12 @@ export function LoginPage() {
   // Quem trabalha em mais de uma prefeitura tem uma conta em cada: o nome deixa claro em qual entra.
   const tenantName = useTenantName()
 
-  const [cpf, setCpf] = useState("")
+  const localLab =
+    import.meta.env.DEV &&
+    import.meta.env.MODE === "lab" &&
+    window.location.hostname === "127.0.0.1" &&
+    import.meta.env.VITE_TENANT_SLUG === "teste.pb"
+  const [cpf, setCpf] = useState(localLab ? "52998224725" : "")
   const [password, setPassword] = useState("")
   const [showPassword, setShowPassword] = useState(false)
 
@@ -150,9 +155,11 @@ export function LoginPage() {
             {tenantName === undefined ? "Entrar" : `Entrar — ${tenantName}`}
           </h1>
           <p className="mb-8 text-muted-foreground">
-            {tenantName === undefined
-              ? "Use o CPF cadastrado na Secretaria de Saúde."
-              : `Use o CPF cadastrado na Secretaria de Saúde de ${tenantName}.`}
+            {localLab
+              ? "Teste local · Use a senha da conta fictícia do laboratório. Seu CPF e sua senha habituais não funcionam aqui."
+              : tenantName === undefined
+                ? "Use o CPF cadastrado na Secretaria de Saúde."
+                : `Use o CPF cadastrado na Secretaria de Saúde de ${tenantName}.`}
           </p>
 
           <form onSubmit={handleSubmit}>
