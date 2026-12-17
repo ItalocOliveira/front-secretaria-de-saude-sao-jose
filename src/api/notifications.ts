@@ -114,20 +114,14 @@ export type NotificationsDto = {
 }
 
 /** Sem body e sem query string. */
-export async function getNotifications(signal?: AbortSignal) {
-  const data = await request<NotificationsDto>("/notifications", { signal })
-
-  // Modo de teste da vacinação: o grupo vem dos dados locais (a API não conhece o que o tester fez aqui).
-  if (!isVaccinationSandbox()) {
-    return data
+export async function getNotifications(signal?: AbortSignal): Promise<NotificationsDto> {
+  // Modo de teste: o tester só enxerga os módulos em desenvolvimento (vacinação), calculados nos dados locais.
+  // Nem chama a API: ela não conhece o que ele fez aqui.
+  if (isVaccinationSandbox()) {
+    const vaccination = sandboxVaccinationNotifications()
+    const total = vaccination.overdue.count + vaccination.today.count + vaccination.pendingConclusion.count
+    return { total, lowStock: null, urgentApacs: null, support: null, vaccination }
   }
 
-  const vaccination = sandboxVaccinationNotifications()
-  const total =
-    (data.lowStock?.count ?? 0) +
-    (data.urgentApacs?.count ?? 0) +
-    vaccination.overdue.count +
-    vaccination.today.count +
-    vaccination.pendingConclusion.count
-  return { ...data, vaccination, total }
+  return request<NotificationsDto>("/notifications", { signal })
 }
