@@ -1,5 +1,6 @@
-import type { ComponentType } from "react"
-import { Link, useLocation } from "react-router"
+import { useState, type ComponentType } from "react"
+import { Link, useLocation, useNavigate } from "react-router"
+import { ChevronDownIcon } from "lucide-react"
 
 import {
   AlmoxarifadoIcon,
@@ -22,6 +23,7 @@ import {
   REPORT_ROLES,
   VACCINATION_ROLES,
 } from "@/lib/permissions"
+import { VACCINATION_SECTIONS } from "@/lib/vaccination-sections"
 import { useSession } from "@/hooks/use-session"
 import { useTenantName } from "@/hooks/use-tenant"
 import {
@@ -36,15 +38,30 @@ import {
   SidebarMenuBadge,
   SidebarMenuButton,
   SidebarMenuItem,
+  SidebarMenuSub,
+  SidebarMenuSubButton,
+  SidebarMenuSubItem,
   SidebarSeparator,
 } from "@/components/ui/sidebar"
+import { Collapsible, CollapsibleContent } from "@/components/ui/collapsible"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
+
+type NavSubItem = {
+  title: string
+  icon: ComponentType
+  url: string
+}
 
 type NavItem = {
   title: string
   icon: ComponentType<IcosIconProps>
   /** Ausente enquanto a tela não existe — o item vira um botão desabilitado. */
   url?: string
+  /**
+   * Páginas do módulo. Com elas, o botão abre uma cascata no menu em vez de ser um link simples
+   * (o módulo é o prefixo `url`; ao sair dele a cascata fecha sozinha).
+   */
+  children?: readonly NavSubItem[]
   badge?: number
   /** Ausente = visível para qualquer perfil autenticado. */
   roles?: readonly UserRole[]
@@ -53,7 +70,17 @@ type NavItem = {
 const NAV_ITEMS: NavItem[] = [
   { title: "Gerenciamento", icon: DashboardIcon, url: "/dashboard", roles: DASHBOARD_ROLES },
   { title: "APACs", icon: ApacsIcon, url: "/apacs", roles: APAC_ROLES },
-  { title: "Vacinação infantil", icon: VacinacaoIcon, url: "/vacinacao", roles: VACCINATION_ROLES },
+  {
+    title: "Vacinação infantil",
+    icon: VacinacaoIcon,
+    url: "/vacinacao",
+    roles: VACCINATION_ROLES,
+    children: VACCINATION_SECTIONS.map((section) => ({
+      title: section.title,
+      icon: section.icon,
+      url: `/vacinacao/${section.slug}`,
+    })),
+  },
   { title: "Almoxarifado", icon: AlmoxarifadoIcon, url: "/almoxarifado", roles: ITEM_ROLES },
   { title: "Documentos", icon: DocumentosIcon, url: "/documents", roles: DOCUMENT_ROLES },
   { title: "Relatórios", icon: RelatoriosIcon, url: "/relatorios", roles: REPORT_ROLES },
@@ -77,6 +104,64 @@ const APP_VERSION = "2.1.0"
 const MODULE_BUTTON_CLASS =
   "h-16 gap-4 rounded-xl motion-safe:transition-[width,height,padding,transform,box-shadow,background-color] motion-safe:duration-100 motion-safe:hover:-translate-y-px motion-safe:active:translate-y-0 motion-safe:active:scale-[0.98] motion-safe:[&_svg]:transition-transform motion-safe:[&_svg]:duration-100 motion-safe:hover:[&_svg]:scale-110 motion-safe:active:[&_svg]:scale-95 px-4 text-base font-medium data-active:shadow-[0_0_0_1.5px_var(--info)] [&_svg]:size-8 group-data-[collapsible=icon]:h-9 group-data-[collapsible=icon]:gap-2 group-data-[collapsible=icon]:px-2 group-data-[collapsible=icon]:[&_svg]:size-5"
 
+/** Módulo com várias páginas: o botão abre/fecha a cascata; fora do módulo ela fica fechada. */
+function NavGroup({ item, url, pages }: { item: NavItem; url: string; pages: readonly NavSubItem[] }) {
+  const { pathname } = useLocation()
+  const navigate = useNavigate()
+  const active = pathname === url || pathname.startsWith(`${url}/`)
+  const [open, setOpen] = useState(active)
+  const [wasActive, setWasActive] = useState(active)
+
+  // Mudou de módulo: a cascata acompanha (abre ao entrar, fecha ao sair), sem efeito.
+  if (wasActive !== active) {
+    setWasActive(active)
+    setOpen(active)
+  }
+
+  const toggle = () => {
+    // Fora do módulo, o clique entra na primeira página; dentro dele, só abre/fecha a cascata.
+    if (!active) {
+      void navigate(pages[0].url)
+      return
+    }
+    setOpen((current) => !current)
+  }
+
+  return (
+    <SidebarMenuItem>
+      <Collapsible open={open && active} onOpenChange={setOpen}>
+        <SidebarMenuButton
+          variant="outline"
+          className={MODULE_BUTTON_CLASS}
+          isActive={active}
+          tooltip={item.title}
+          aria-expanded={open && active}
+          onClick={toggle}
+        >
+          <item.icon />
+          <span>{item.title}</span>
+          <ChevronDownIcon
+            className="ml-auto size-4! transition-transform group-data-[collapsible=icon]:hidden in-aria-expanded:rotate-180"
+            aria-hidden
+          />
+        </SidebarMenuButton>
+        <CollapsibleContent>
+          <SidebarMenuSub className="mt-1">
+            {pages.map((child) => (
+              <SidebarMenuSubItem key={child.url}>
+                <SidebarMenuSubButton isActive={pathname === child.url} render={<Link to={child.url} />}>
+                  <child.icon />
+                  <span>{child.title}</span>
+                </SidebarMenuSubButton>
+              </SidebarMenuSubItem>
+            ))}
+          </SidebarMenuSub>
+        </CollapsibleContent>
+      </Collapsible>
+    </SidebarMenuItem>
+  )
+}
+
 function NavMenu({ items }: { items: NavItem[] }) {
   const { pathname } = useLocation()
   const { claims } = useSession()
@@ -90,7 +175,9 @@ function NavMenu({ items }: { items: NavItem[] }) {
   return (
     <SidebarMenu className="gap-2 group-data-[collapsible=icon]:gap-1">
       {visibleItems.map((item) =>
-        item.url ? (
+        item.url && item.children ? (
+          <NavGroup key={item.title} item={item} url={item.url} pages={item.children} />
+        ) : item.url ? (
           <SidebarMenuItem key={item.title}>
             <SidebarMenuButton
               variant="outline"
