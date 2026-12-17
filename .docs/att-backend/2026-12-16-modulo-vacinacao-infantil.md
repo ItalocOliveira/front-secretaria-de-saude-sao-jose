@@ -20,8 +20,8 @@
 
 ## Quem acessa
 
-> **ATENÇÃO — acesso temporário só para o cargo `TESTER`.** Enquanto o módulo não é lançado, **só o `TESTER`** acessa
-> `/vaccination/*` (e ele também edita o calendário e corrige aplicações). Os demais cargos da tabela abaixo recebem `403`
+> **ATENÇÃO — acesso temporário só para os cargos `TESTER` e `DEV`.** Enquanto o módulo não é lançado, **só eles** acessam
+> `/vaccination/*` (o `TESTER` também edita o calendário; o `DEV` corrige aplicações e só lê o calendário). Os demais cargos da tabela abaixo recebem `403`
 > e voltam a ter o acesso descrito no lançamento. Detalhes e o que o front muda: `2026-12-17-cargo-tester-acesso-vacinacao.md`.
 > A tabela abaixo é o desenho final.
 

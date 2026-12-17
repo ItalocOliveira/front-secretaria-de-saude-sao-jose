@@ -7,9 +7,13 @@
 
 ## Decisão
 
-**Enquanto o módulo de Vacinação não for lançado, só o cargo `TESTER` acessa.** Os cargos que o desenho final prevê
-(`DIRETOR`, `SECRETARIO`, `COORDENADOR`, `MEDICO`, `ENFERMEIRO`, `DEV`) **perdem o acesso por enquanto** e **voltam a ter no
+**Enquanto o módulo de Vacinação não for lançado, só os cargos `TESTER` e `DEV` acessam.** Os outros cargos que o desenho final
+prevê (`DIRETOR`, `SECRETARIO`, `COORDENADOR`, `MEDICO`, `ENFERMEIRO`) **perdem o acesso por enquanto** e **voltam a ter no
 lançamento**. É uma trava de teste: nada do módulo muda, só quem pode entrar.
+
+> **Atualização:** o `DEV` foi liberado depois da primeira versão desta decisão. Ele acessa o módulo inteiro (crianças, doses,
+> agenda, profissionais), **corrige aplicações** e **só lê** o calendário (não edita calendário nem vacinas: isso segue só do
+> `TESTER`, e depois dos `DIRETOR`, `COORDENADOR` e `SECRETARIO`).
 
 A API foi feita para voltar sem mexer em contrato: no lançamento só a lista de cargos muda, as rotas e os campos ficam iguais.
 Por isso o front deve **tratar o acesso como uma regra de cargo que muda**, e não apagar as telas dos outros cargos.
@@ -33,12 +37,13 @@ Ele aparece em `GET /auth/me` (`role`), em `GET /users` e no filtro `?status=TES
 
 ## O que muda para os outros cargos
 
-| Cargo                                         | `/vaccination/*` | `GET /notifications`                              |
-| --------------------------------------------- | ---------------- | ------------------------------------------------- |
-| `TESTER`                                      | Acesso total     | Tudo, com o grupo `vaccination`                   |
-| `DIRETOR`, `SECRETARIO`, `COORDENADOR`, `DEV` | **`403`**        | Como antes, mas `vaccination: null`               |
-| `MEDICO`, `ENFERMEIRO`                        | **`403`**        | **`403`** (só entravam nesta rota pela vacinação) |
-| Demais cargos                                 | `403`            | Como antes                                        |
+| Cargo                                  | `/vaccination/*`                              | `GET /notifications`                              |
+| -------------------------------------- | --------------------------------------------- | ------------------------------------------------- |
+| `TESTER`                               | Acesso total                                  | Tudo, com o grupo `vaccination`                   |
+| `DEV`                                  | Tudo, menos editar calendário/vacinas (`403`) | Tudo, com o grupo `vaccination`                   |
+| `DIRETOR`, `SECRETARIO`, `COORDENADOR` | **`403`**                                     | Como antes, mas `vaccination: null`               |
+| `MEDICO`, `ENFERMEIRO`                 | **`403`**                                     | **`403`** (só entravam nesta rota pela vacinação) |
+| Demais cargos                          | `403`                                         | Como antes                                        |
 
 **O que o front precisa fazer:**
 

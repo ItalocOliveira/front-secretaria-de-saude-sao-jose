@@ -98,13 +98,14 @@ export const NOTIFICATION_ROLES: readonly UserRole[] = [...FULL_ACCESS_ROLES, "T
 /**
  * Módulo de vacinação infantil (comunicados 2026-12-16-modulo-vacinacao-infantil e
  * 2026-12-17-cargo-tester-acesso-vacinacao). **Trava de teste:** enquanto o módulo não for lançado só o `TESTER`
- * acessa; os demais recebem `403`. No lançamento, acrescente aqui `DEV`, `DIRETOR`, `SECRETARIO`, `COORDENADOR`,
+ * e o `DEV` acessam; os demais recebem `403`. O `DEV` usa a API de verdade (lê o calendário, mas não o edita); o
+ * `TESTER` usa o modo de teste local. No lançamento, acrescente aqui `DIRETOR`, `SECRETARIO`, `COORDENADOR`,
  * `MEDICO` e `ENFERMEIRO` (e `MEDICO`/`ENFERMEIRO` em `NOTIFICATION_ROLES`) — a API avisa em `.docs/att-backend/`.
  */
-export const VACCINATION_ROLES: readonly UserRole[] = ["TESTER"]
+export const VACCINATION_ROLES: readonly UserRole[] = ["TESTER", "DEV"]
 
 /**
- * Cargos que usam o módulo em **modo de teste**: nada vai para a API nem para o banco, tudo fica no `localStorage`
+ * Cargos que usam o módulo em **modo de teste**: nada vai para a API nem para o banco, tudo fica no `sessionStorage`
  * do navegador (`src/lib/vaccination-sandbox.ts`). No lançamento, esvazie esta lista junto de `VACCINATION_ROLES`.
  */
 export const VACCINATION_SANDBOX_ROLES: readonly UserRole[] = ["TESTER"]
