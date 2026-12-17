@@ -1,28 +1,25 @@
+import type { ComponentType } from "react"
 import { Link, useLocation } from "react-router"
-import {
-  ChartColumnIcon,
-  FileSignatureIcon,
-  FileTextIcon,
-  HistoryIcon,
-  LayoutDashboardIcon,
-  MailIcon,
-  MessageCircleIcon,
-  PackageIcon,
-  SyringeIcon,
-  TriangleAlertIcon,
-  UserCogIcon,
-} from "lucide-react"
 
+import {
+  AlmoxarifadoIcon,
+  ApacsIcon,
+  DashboardIcon,
+  DocumentosIcon,
+  EmailIcon,
+  RelatoriosIcon,
+  VacinacaoIcon,
+  WhatsappIcon,
+  type IcosIconProps,
+} from "@/components/icons/icos-icons"
 import type { UserRole } from "@/lib/apac"
 import {
   APAC_ROLES,
-  AUDIT_ROLES,
   DASHBOARD_ROLES,
   DOCUMENT_ROLES,
   homeRouteFor,
   ITEM_ROLES,
   REPORT_ROLES,
-  USER_MANAGEMENT_ROLES,
   VACCINATION_ROLES,
 } from "@/lib/permissions"
 import { useSession } from "@/hooks/use-session"
@@ -45,7 +42,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip
 
 type NavItem = {
   title: string
-  icon: typeof FileTextIcon
+  icon: ComponentType<IcosIconProps>
   /** Ausente enquanto a tela não existe — o item vira um botão desabilitado. */
   url?: string
   badge?: number
@@ -54,15 +51,12 @@ type NavItem = {
 }
 
 const NAV_ITEMS: NavItem[] = [
-  { title: "Dashboard", icon: LayoutDashboardIcon, url: "/dashboard", roles: DASHBOARD_ROLES },
-  { title: "APACs", icon: FileTextIcon, url: "/apacs", roles: APAC_ROLES },
-  { title: "Pendências", icon: TriangleAlertIcon, url: "/pendencias", roles: APAC_ROLES },
-  { title: "Vacinação infantil", icon: SyringeIcon, url: "/vacinacao", roles: VACCINATION_ROLES },
-  { title: "Usuários", icon: UserCogIcon, url: "/usuarios", roles: USER_MANAGEMENT_ROLES },
-  { title: "Almoxarifado", icon: PackageIcon, url: "/almoxarifado", roles: ITEM_ROLES },
-  { title: "Documentos", icon: FileSignatureIcon, url: "/documents", roles: DOCUMENT_ROLES },
-  { title: "Relatórios", icon: ChartColumnIcon, url: "/relatorios", roles: REPORT_ROLES },
-  { title: "Auditoria", icon: HistoryIcon, url: "/auditoria", roles: AUDIT_ROLES },
+  { title: "Gerenciamento", icon: DashboardIcon, url: "/dashboard", roles: DASHBOARD_ROLES },
+  { title: "APACs", icon: ApacsIcon, url: "/apacs", roles: APAC_ROLES },
+  { title: "Vacinação infantil", icon: VacinacaoIcon, url: "/vacinacao", roles: VACCINATION_ROLES },
+  { title: "Almoxarifado", icon: AlmoxarifadoIcon, url: "/almoxarifado", roles: ITEM_ROLES },
+  { title: "Documentos", icon: DocumentosIcon, url: "/documents", roles: DOCUMENT_ROLES },
+  { title: "Relatórios", icon: RelatoriosIcon, url: "/relatorios", roles: REPORT_ROLES },
 ]
 
 const SUPPORT_EMAIL = "italo.oliveira@wirgo.com.br"
@@ -75,6 +69,14 @@ const SUPPORT_WHATSAPP_URL = `https://wa.me/558393794071?text=${encodeURICompone
 
 const APP_VERSION = "2.1.0"
 
+/**
+ * Botões de módulo em "cartão": grandes, com ícone em destaque. Recolhida, a sidebar volta ao
+ * tamanho de ícone (os `group-data-[collapsible=icon]` desfazem o tamanho do cartão). Animação leve
+ * (sobe 1px e o ícone cresce no hover; encolhe no clique), só sem `prefers-reduced-motion`.
+ */
+const MODULE_BUTTON_CLASS =
+  "h-16 gap-4 rounded-xl motion-safe:transition-[width,height,padding,transform,box-shadow,background-color] motion-safe:duration-100 motion-safe:hover:-translate-y-px motion-safe:active:translate-y-0 motion-safe:active:scale-[0.98] motion-safe:[&_svg]:transition-transform motion-safe:[&_svg]:duration-100 motion-safe:hover:[&_svg]:scale-110 motion-safe:active:[&_svg]:scale-95 px-4 text-base font-medium data-active:shadow-[0_0_0_1.5px_var(--info)] [&_svg]:size-8 group-data-[collapsible=icon]:h-9 group-data-[collapsible=icon]:gap-2 group-data-[collapsible=icon]:px-2 group-data-[collapsible=icon]:[&_svg]:size-5"
+
 function NavMenu({ items }: { items: NavItem[] }) {
   const { pathname } = useLocation()
   const { claims } = useSession()
@@ -86,11 +88,13 @@ function NavMenu({ items }: { items: NavItem[] }) {
   )
 
   return (
-    <SidebarMenu>
+    <SidebarMenu className="gap-2 group-data-[collapsible=icon]:gap-1">
       {visibleItems.map((item) =>
         item.url ? (
           <SidebarMenuItem key={item.title}>
             <SidebarMenuButton
+              variant="outline"
+              className={MODULE_BUTTON_CLASS}
               isActive={pathname.startsWith(item.url)}
               tooltip={item.title}
               render={<Link to={item.url} />}
@@ -103,7 +107,9 @@ function NavMenu({ items }: { items: NavItem[] }) {
         ) : (
           <SidebarMenuItem key={item.title}>
             <Tooltip>
-              <TooltipTrigger render={<SidebarMenuButton aria-disabled />}>
+              <TooltipTrigger
+                render={<SidebarMenuButton aria-disabled variant="outline" className={MODULE_BUTTON_CLASS} />}
+              >
                 <item.icon />
                 <span>{item.title}</span>
               </TooltipTrigger>
@@ -163,7 +169,7 @@ export function AppSidebar() {
                   tooltip={SUPPORT_EMAIL}
                   render={<a href={SUPPORT_EMAIL_URL} target="_blank" rel="noopener noreferrer" />}
                 >
-                  <MailIcon />
+                  <EmailIcon />
                   <span className="truncate">{SUPPORT_EMAIL}</span>
                 </SidebarMenuButton>
               </SidebarMenuItem>
@@ -172,7 +178,7 @@ export function AppSidebar() {
                   tooltip={`WhatsApp ${SUPPORT_WHATSAPP_LABEL}`}
                   render={<a href={SUPPORT_WHATSAPP_URL} target="_blank" rel="noopener noreferrer" />}
                 >
-                  <MessageCircleIcon />
+                  <WhatsappIcon />
                   <span className="truncate">{SUPPORT_WHATSAPP_LABEL}</span>
                 </SidebarMenuButton>
               </SidebarMenuItem>

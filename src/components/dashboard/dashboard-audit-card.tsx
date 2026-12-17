@@ -1,6 +1,7 @@
 import { Link } from "react-router"
 import { HistoryIcon, LifeBuoyIcon } from "lucide-react"
 
+import { AuditoriaIcon } from "@/components/icons/icos-icons"
 import type { SupportActivityDto } from "@/api/notifications"
 import { AUDIT_TAB, type AuditTab } from "@/lib/dashboard"
 import { useActivityLogs } from "@/hooks/use-activity-logs"
@@ -8,6 +9,7 @@ import { ActivityLogList } from "@/components/audit/activity-log-list"
 import { SupportActivityList } from "@/components/dashboard/support-activity-list"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
 import { Card, CardAction, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -114,16 +116,18 @@ export function DashboardAuditCard({
           ) : null}
         </CardContent>
 
-        {current === AUDIT_TAB.MUNICIPIO && logs.data !== undefined && logs.data.pagination.total > 0 ? (
-          <CardFooter className="justify-between gap-2 text-[0.8125rem] text-muted-foreground">
-            <span>
-              Mostrando {logs.data.data.length} de {logs.data.pagination.total.toLocaleString("pt-BR")}
-            </span>
-            <Link to="/auditoria" className="font-medium text-muted-foreground hover:text-foreground hover:underline">
-              Ver registro completo
-            </Link>
-          </CardFooter>
-        ) : null}
+        {/* O botão é a única porta para `/auditoria` (saiu da sidebar): fica visível sempre, em qualquer aba. */}
+        <CardFooter className="justify-between gap-2 text-[0.8125rem] text-muted-foreground">
+          <span>
+            {current === AUDIT_TAB.MUNICIPIO && logs.data !== undefined && logs.data.pagination.total > 0
+              ? `Mostrando ${logs.data.data.length} de ${logs.data.pagination.total.toLocaleString("pt-BR")}`
+              : null}
+          </span>
+          <Button variant="outline" size="sm" render={<Link to="/auditoria" />}>
+            <AuditoriaIcon data-icon="inline-start" />
+            Abrir auditoria completa
+          </Button>
+        </CardFooter>
       </Tabs>
     </Card>
   )
