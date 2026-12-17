@@ -1,13 +1,24 @@
 import { useNavigate } from "react-router"
 import { formatDistanceToNowStrict } from "date-fns"
 import { ptBR } from "date-fns/locale"
-import { BellIcon, BellOffIcon, PackageIcon, SignalHighIcon } from "lucide-react"
+import {
+  BadgeCheckIcon,
+  BellIcon,
+  BellOffIcon,
+  CalendarClockIcon,
+  PackageIcon,
+  SignalHighIcon,
+  TriangleAlertIcon,
+} from "lucide-react"
+import { Fragment, type ReactNode } from "react"
 
-import type { LowStockItemDto, UrgentApacDto } from "@/api/notifications"
+import type { LowStockItemDto, UrgentApacDto, VaccinationAlertDoseDto } from "@/api/notifications"
 import { APAC_STATUS_LABEL } from "@/lib/apac"
 import { useCatalogLabels } from "@/hooks/use-catalog"
 import type { ApacsLocationState } from "@/lib/apac-filters"
 import type { ItensLocationState } from "@/lib/itens"
+import { formatSchedule, type VaccinationLocationState } from "@/lib/vaccination"
+import { cn } from "@/lib/utils"
 import { useNotifications } from "@/hooks/use-notifications"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -38,9 +49,34 @@ function waitingFor(createdAt: string) {
 /** A API manda a chave do enum; uma chave que o front ainda não conhece aparece crua em vez de sumir. */
 const SKELETON_ROWS = 3
 
+function VaccinationDoseItem({
+  dose,
+  icon,
+  onOpen,
+}: {
+  dose: VaccinationAlertDoseDto
+  icon: ReactNode
+  onOpen: () => void
+}) {
+  return (
+    <DropdownMenuItem className="items-start" onClick={onOpen}>
+      {icon}
+      <span className="flex min-w-0 flex-col">
+        <span className="truncate font-medium">{dose.child_name}</span>
+        <span className="truncate text-xs text-muted-foreground">
+          {dose.vaccine} · {dose.dose_label}
+        </span>
+        <span className="text-xs text-muted-foreground tabular-nums">
+          {formatSchedule(dose.scheduled_date, dose.scheduled_time)}
+        </span>
+      </span>
+    </DropdownMenuItem>
+  )
+}
+
 /**
- * Sino do header (`GET /notifications`): itens com estoque abaixo do mínimo e APACs urgentes ainda
- * na fila. Não há "marcar como lida" — o alerta some sozinho quando o problema é resolvido. Some
+ * Sino do header (`GET /notifications`): itens com estoque abaixo do mínimo, APACs urgentes ainda
+ * na fila e vacinas atrasadas/do dia/conclusões pendentes (cada grupo vem `null` para quem não o vê). Não há "marcar como lida" — o alerta some sozinho quando o problema é resolvido. Some
  * para quem não tem acesso à rota (`RECEPCIONISTA` recebe `403`).
  */
 export function NotificationsMenu() {
@@ -66,10 +102,144 @@ export function NotificationsMenu() {
     void navigate("/apacs", { state })
   }
 
+  const openChild = (childId: string) => {
+    // O id da criança vai no `state`, não na URL.
+    const state: VaccinationLocationState = { childId }
+    void navigate("/vacinacao", { state })
+  }
+
   const openAllApacs = () => {
     // A listagem aceita um `status` por vez: abre no primeiro da fila (hoje `PENDENTE`).
-    const state: ApacsLocationState = { priority: "URGENTE", status: data?.urgentApacs.statuses[0] ?? "PENDENTE" }
+    const state: ApacsLocationState = { priority: "URGENTE", status: data?.urgentApacs?.statuses[0] ?? "PENDENTE" }
     void navigate("/apacs", { state })
+  }
+
+  const lowStock = data?.lowStock ?? null
+  const urgentApacs = data?.urgentApacs ?? null
+  const vaccination = data?.vaccination ?? null
+
+  // Cada grupo vem `null` para o cargo que não o enxerga; só os com alerta entram no menu.
+  const sections: { key: string; node: ReactNode }[] = []
+
+  if (lowStock !== null && lowStock.count > 0) {
+    sections.push({
+      key: "lowStock",
+      node: (
+        <DropdownMenuGroup>
+          <DropdownMenuLabel>Estoque baixo · {lowStock.count}</DropdownMenuLabel>
+          {lowStock.items.map((item) => (
+            <DropdownMenuItem key={item.id} className="items-start" onClick={() => openItem(item)}>
+              <PackageIcon className="mt-0.5 text-muted-foreground" />
+              <span className="flex min-w-0 flex-col">
+                <span className="truncate font-medium">{item.name}</span>
+                <span className="text-xs text-muted-foreground tabular-nums">
+                  {item.amount} em estoque (mínimo {item.min_amount})
+                </span>
+              </span>
+            </DropdownMenuItem>
+          ))}
+          {lowStock.count > lowStock.items.length ? (
+            <DropdownMenuItem
+              className="justify-center text-muted-foreground"
+              onClick={() => navigate("/almoxarifado")}
+            >
+              Ver almoxarifado ({lowStock.count} itens)
+            </DropdownMenuItem>
+          ) : null}
+        </DropdownMenuGroup>
+      ),
+    })
+  }
+
+  if (urgentApacs !== null && urgentApacs.count > 0) {
+    sections.push({
+      key: "urgentApacs",
+      node: (
+        <DropdownMenuGroup>
+          <DropdownMenuLabel>APACs urgentes na fila · {urgentApacs.count}</DropdownMenuLabel>
+          {urgentApacs.items.map((apac) => (
+            <DropdownMenuItem key={apac.id} className="items-start" onClick={() => openApac(apac)}>
+              <SignalHighIcon className="mt-0.5 text-destructive" />
+              <span className="flex min-w-0 flex-col">
+                <span className="truncate font-medium">
+                  <span className="text-muted-foreground tabular-nums">#{apac.protocol_number}</span> · {apac.name}
+                </span>
+                <span className="truncate text-xs text-muted-foreground">{procedureLabel(apac.procedure)}</span>
+                <span className="text-xs text-muted-foreground">
+                  {APAC_STATUS_LABEL[apac.status] ?? apac.status} {waitingFor(apac.created_at)}
+                </span>
+              </span>
+            </DropdownMenuItem>
+          ))}
+          {urgentApacs.count > urgentApacs.items.length ? (
+            <DropdownMenuItem className="justify-center text-muted-foreground" onClick={openAllApacs}>
+              Ver todas ({urgentApacs.count} APACs)
+            </DropdownMenuItem>
+          ) : null}
+        </DropdownMenuGroup>
+      ),
+    })
+  }
+
+  if (vaccination !== null) {
+    const vaccinationGroups = [
+      { key: "overdue", title: "Vacinas atrasadas", icon: TriangleAlertIcon, iconClass: "text-destructive" },
+      { key: "today", title: "Vacinas para hoje", icon: CalendarClockIcon, iconClass: "text-warning" },
+    ] as const
+
+    for (const group of vaccinationGroups) {
+      const alert = vaccination[group.key]
+      if (alert.count === 0) continue
+      sections.push({
+        key: `vaccination-${group.key}`,
+        node: (
+          <DropdownMenuGroup>
+            <DropdownMenuLabel>
+              {group.title} · {alert.count}
+            </DropdownMenuLabel>
+            {alert.items.map((dose) => (
+              <VaccinationDoseItem
+                key={dose.dose_id}
+                dose={dose}
+                icon={<group.icon className={cn("mt-0.5", group.iconClass)} />}
+                onOpen={() => openChild(dose.child_id)}
+              />
+            ))}
+            {alert.count > alert.items.length ? (
+              <DropdownMenuItem className="justify-center text-muted-foreground" onClick={() => navigate("/vacinacao")}>
+                Ver vacinação infantil ({alert.count} doses)
+              </DropdownMenuItem>
+            ) : null}
+          </DropdownMenuGroup>
+        ),
+      })
+    }
+
+    if (vaccination.pendingConclusion.count > 0) {
+      const { count, items } = vaccination.pendingConclusion
+      sections.push({
+        key: "vaccination-pendingConclusion",
+        node: (
+          <DropdownMenuGroup>
+            <DropdownMenuLabel>Conclusão de vacinação pendente · {count}</DropdownMenuLabel>
+            {items.map((child) => (
+              <DropdownMenuItem key={child.child_id} className="items-start" onClick={() => openChild(child.child_id)}>
+                <BadgeCheckIcon className="mt-0.5 text-success" />
+                <span className="flex min-w-0 flex-col">
+                  <span className="truncate font-medium">{child.child_name}</span>
+                  <span className="text-xs text-muted-foreground">Todas as doses aplicadas — confirmar conclusão</span>
+                </span>
+              </DropdownMenuItem>
+            ))}
+            {count > items.length ? (
+              <DropdownMenuItem className="justify-center text-muted-foreground" onClick={() => navigate("/vacinacao")}>
+                Ver vacinação infantil ({count} crianças)
+              </DropdownMenuItem>
+            ) : null}
+          </DropdownMenuGroup>
+        ),
+      })
+    }
   }
 
   return (
@@ -108,63 +278,17 @@ export function NotificationsMenu() {
                 <BellOffIcon />
               </EmptyMedia>
               <EmptyTitle>Nenhum alerta</EmptyTitle>
-              <EmptyDescription>Estoque acima do mínimo e nenhuma APAC urgente na fila.</EmptyDescription>
+              <EmptyDescription>Nada pendente no momento.</EmptyDescription>
             </EmptyHeader>
           </Empty>
         ) : (
           <>
-            {data.lowStock.count > 0 ? (
-              <DropdownMenuGroup>
-                <DropdownMenuLabel>Estoque baixo · {data.lowStock.count}</DropdownMenuLabel>
-                {data.lowStock.items.map((item) => (
-                  <DropdownMenuItem key={item.id} className="items-start" onClick={() => openItem(item)}>
-                    <PackageIcon className="mt-0.5 text-muted-foreground" />
-                    <span className="flex min-w-0 flex-col">
-                      <span className="truncate font-medium">{item.name}</span>
-                      <span className="text-xs text-muted-foreground tabular-nums">
-                        {item.amount} em estoque (mínimo {item.min_amount})
-                      </span>
-                    </span>
-                  </DropdownMenuItem>
-                ))}
-                {data.lowStock.count > data.lowStock.items.length ? (
-                  <DropdownMenuItem
-                    className="justify-center text-muted-foreground"
-                    onClick={() => navigate("/almoxarifado")}
-                  >
-                    Ver almoxarifado ({data.lowStock.count} itens)
-                  </DropdownMenuItem>
-                ) : null}
-              </DropdownMenuGroup>
-            ) : null}
-
-            {data.lowStock.count > 0 && data.urgentApacs.count > 0 ? <DropdownMenuSeparator /> : null}
-
-            {data.urgentApacs.count > 0 ? (
-              <DropdownMenuGroup>
-                <DropdownMenuLabel>APACs urgentes na fila · {data.urgentApacs.count}</DropdownMenuLabel>
-                {data.urgentApacs.items.map((apac) => (
-                  <DropdownMenuItem key={apac.id} className="items-start" onClick={() => openApac(apac)}>
-                    <SignalHighIcon className="mt-0.5 text-destructive" />
-                    <span className="flex min-w-0 flex-col">
-                      <span className="truncate font-medium">
-                        <span className="text-muted-foreground tabular-nums">#{apac.protocol_number}</span> ·{" "}
-                        {apac.name}
-                      </span>
-                      <span className="truncate text-xs text-muted-foreground">{procedureLabel(apac.procedure)}</span>
-                      <span className="text-xs text-muted-foreground">
-                        {APAC_STATUS_LABEL[apac.status] ?? apac.status} {waitingFor(apac.created_at)}
-                      </span>
-                    </span>
-                  </DropdownMenuItem>
-                ))}
-                {data.urgentApacs.count > data.urgentApacs.items.length ? (
-                  <DropdownMenuItem className="justify-center text-muted-foreground" onClick={openAllApacs}>
-                    Ver todas ({data.urgentApacs.count} APACs)
-                  </DropdownMenuItem>
-                ) : null}
-              </DropdownMenuGroup>
-            ) : null}
+            {sections.map((section, index) => (
+              <Fragment key={section.key}>
+                {index > 0 ? <DropdownMenuSeparator /> : null}
+                {section.node}
+              </Fragment>
+            ))}
           </>
         )}
       </DropdownMenuContent>

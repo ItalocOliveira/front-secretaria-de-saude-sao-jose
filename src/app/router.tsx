@@ -8,6 +8,7 @@ import {
   ITEM_ROLES,
   REPORT_ROLES,
   USER_MANAGEMENT_ROLES,
+  VACCINATION_ROLES,
 } from "@/lib/permissions"
 import { HomeRedirect } from "@/components/auth/home-redirect"
 import { RequireAuth } from "@/components/auth/require-auth"
@@ -24,6 +25,7 @@ import { NewUserPage } from "@/pages/new-user-page"
 import { PendenciasPage } from "@/pages/pendencias-page"
 import { ReportsPage } from "@/pages/reports-page"
 import { UsersPage } from "@/pages/users-page"
+import { VaccinationPage } from "@/pages/vaccination-page"
 
 export const router = createBrowserRouter([
   {
@@ -61,6 +63,10 @@ export const router = createBrowserRouter([
                   { path: "/usuarios", element: <UsersPage />, errorElement: <RouteErrorBoundary /> },
                   { path: "/usuarios/novo", element: <NewUserPage />, errorElement: <RouteErrorBoundary /> },
                 ],
+              },
+              {
+                element: <RequireRole allowed={VACCINATION_ROLES} />,
+                children: [{ path: "/vacinacao", element: <VaccinationPage />, errorElement: <RouteErrorBoundary /> }],
               },
               {
                 element: <RequireRole allowed={ITEM_ROLES} />,
