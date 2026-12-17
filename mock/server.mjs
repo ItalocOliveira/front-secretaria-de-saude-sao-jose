@@ -10,6 +10,7 @@
  * IMPORTANTE: só para desenvolvimento. O "hash" e a "criptografia" aqui são
  * fachadas reversíveis e o segredo do JWT está no código.
  */
+import { createVaccination } from "./vaccination.mjs"
 import { copyFileSync, createReadStream, existsSync, mkdirSync, rmSync } from "node:fs"
 import { readFile, writeFile } from "node:fs/promises"
 import { createServer } from "node:http"
@@ -381,6 +382,10 @@ for (const document of db.data.documents) {
   delete document.name
 }
 db.data._credentials ??= []
+
+const vaccination = createVaccination({ db, send: (res, status, payload) => send(res, status, payload), readJsonBody })
+// Dados de exemplo do módulo de vacinação (só na primeira vez; `--reset` recria).
+if (vaccination.seed()) await db.write()
 
 const jsonServer = createApp(db, { logger: false })
 
@@ -1947,6 +1952,13 @@ const server = createServer(async (req, res) => {
   }
 
   if (collection === "auth") return handleAuth(req, res, rest)
+
+  // Vacinação infantil: contrato proposto (`.docs/att-backend/2026-12-16-modulo-vacinacao-infantil.md`).
+  if (collection === "vaccination") {
+    const { user, error } = authenticate(req)
+    if (error) return sendError(res, error)
+    return vaccination.handle(req, res, rest, user, new URL(req.url ?? "/", `http://${HOST}:${PORT}`).searchParams)
+  }
 
   // `/itens/:id/movements` é a única rota aninhada — todo o resto continua limitado a `/:collection[/:id]`.
   const isItemMovementsRoute = collection === "itens" && rest.length === 2 && rest[1] === "movements"

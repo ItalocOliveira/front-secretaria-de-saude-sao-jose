@@ -101,8 +101,8 @@ export function DashboardPage() {
                 <DashboardStatusCard countByStatus={report.data?.countByStatus} />
               </div>
               <div className="flex flex-col gap-4">
-                <DashboardUrgentCard urgent={notifications.data?.urgentApacs} />
-                <DashboardLowStockCard lowStock={notifications.data?.lowStock} />
+                <DashboardUrgentCard urgent={notifications.data?.urgentApacs ?? undefined} />
+                <DashboardLowStockCard lowStock={notifications.data?.lowStock ?? undefined} />
               </div>
             </div>
 

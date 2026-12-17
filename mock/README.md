@@ -6,17 +6,23 @@ Mock da API descrita em [`.docs/api-backend.md`](../.docs/api-backend.md), para 
 pnpm api:mock              # http://localhost:3000
 pnpm api:mock --port 4000  # outra porta (ou PORT=4000)
 pnpm api:mock --reset      # descarta os dados e recomeça do seed
+pnpm api:seed              # regera o seed (mock/gen-seed.mjs) com datas relativas a hoje
 ```
 
 ## Arquivos
 
-| Arquivo        |                                                      |
-| -------------- | ---------------------------------------------------- |
-| `server.mjs`   | JWT, roles e validações por cima do json-server      |
-| `db.seed.json` | dados iniciais, versionados                          |
-| `db.json`      | banco em uso — gitignored, recriado a partir do seed |
+| Arquivo        |                                                         |
+| -------------- | ------------------------------------------------------- |
+| `server.mjs`   | JWT, roles e validações por cima do json-server         |
+| `db.seed.json` | dados iniciais, versionados (gerado por `gen-seed.mjs`) |
+| `gen-seed.mjs` | gerador determinístico do seed (`pnpm api:seed`)        |
+| `db.json`      | banco em uso — gitignored, recriado a partir do seed    |
 
 Escritas (`POST`, `PATCH`, `PUT`, `DELETE`) persistem em `db.json` e sobrevivem a reinicializações. Para voltar ao estado inicial, `pnpm api:mock --reset`.
+
+## Seed
+
+14 usuários (todos os cargos), 72 APACs (todos os status e prioridades, vários municípios, com/sem CNS, CPF, observação; 30 no mês atual), 25 itens do almoxarifado em todos os tipos (5 abaixo do mínimo, 1 emprestado, 208 movimentações que fecham com o estoque) e 30 documentos (todos os tipos, destinos e status; numeração por tipo e ano). As datas são relativas ao dia em que o seed foi gerado: se o mês atual ficar vazio no dashboard, rode `pnpm api:seed` e depois `pnpm api:mock --reset`. Fotos e PDFs não vêm no seed (`has_image`/`has_pdf` = `false`).
 
 ## Município (`X-Tenant`)
 
@@ -28,14 +34,22 @@ Escritas (`POST`, `PATCH`, `PUT`, `DELETE`) persistem em `db.json` e sobrevivem 
 
 Uma conta por role, para exercitar a matriz de permissões:
 
-| Role            | CPF           | Senha            |
-| --------------- | ------------- | ---------------- |
-| `DEV`           | `11111111111` | `dev123`         |
-| `DIRETOR`       | `22222222222` | `diretor123`     |
-| `SECRETARIO`    | `33333333333` | `secretaria123`  |
-| `RECEPCIONISTA` | `44444444444` | `recepcao123`    |
-| `REGULADOR`     | `55555555555` | `regulador123`   |
-| `COORDENADOR`   | `66666666666` | `coordenador123` |
+| Role                   | CPF           | Senha            |
+| ---------------------- | ------------- | ---------------- |
+| `DEV`                  | `11111111111` | `dev123`         |
+| `DIRETOR`              | `22222222222` | `diretor123`     |
+| `SECRETARIO`           | `33333333333` | `secretaria123`  |
+| `RECEPCIONISTA`        | `44444444444` | `recepcao123`    |
+| `REGULADOR`            | `55555555555` | `regulador123`   |
+| `COORDENADOR`          | `66666666666` | `coordenador123` |
+| `SETOR_ADMINISTRATIVO` | `77777777777` | `setoradm123`    |
+| `MEDICO`               | `88888888888` | `medico123`      |
+| `MEDICO`               | `99999999999` | `medica123`      |
+| `ENFERMEIRO`           | `10101010101` | `enfermeiro123`  |
+| `DENTISTA`             | `12121212121` | `dentista123`    |
+| `RECEPCIONISTA`        | `13131313131` | `recepcao123`    |
+| `REGULADOR`            | `14141414141` | `regulador123`   |
+| `COORDENADOR`          | `15151515151` | `coordenador123` |
 
 ```bash
 TOKEN=$(curl -s -X POST http://localhost:3000/auth/login \
@@ -57,6 +71,10 @@ Além do que a doc marca como implementado, o mock também responde a rotas aind
 - `PATCH`, `PUT`, `DELETE` em `/users/:id` e `/apacs/:id`
 
 Elas usam as mesmas roles da coleção. Atenção: `PATCH /apacs/:id` aceita qualquer `status` — a transição `PENDENTE → INSERIDO → EM_ANALISE → APROVADO | CANCELADO | NEGADO` **não** é validada aqui.
+
+### Vacinação infantil (`/vaccination/*`)
+
+O módulo ainda **não existe** na API real (só a fase 1, banco). O mock (`mock/vaccination.mjs`) implementa o **contrato proposto** de [`.docs/att-backend/2026-12-16-modulo-vacinacao-infantil.md`](../.docs/att-backend/2026-12-16-modulo-vacinacao-infantil.md) — crianças, doses, histórico, anotações fora do plano, profissionais e agenda — com o calendário PNI (28 doses) e 8 crianças de exemplo (alergia, atrasadas, conclusão pendente, concluída, inativa). Acesso: `DEV`, `DIRETOR`, `SECRETARIO`, `COORDENADOR`, `MEDICO`, `ENFERMEIRO`. Fora do mock: calendário/vacinas (`/calendar`, `/vaccines`) e o grupo `vaccination` de `GET /notifications`. Quando a API publicar cada fase, confira os campos contra o comunicado dela.
 
 ### Query params
 

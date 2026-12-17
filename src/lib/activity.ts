@@ -23,6 +23,26 @@ export const ACTIVITY_ACTION = {
   ITEM_IMAGE_CONFIRMED: "ITEM_IMAGE_CONFIRMED",
   ITEM_MOVEMENT: "ITEM_MOVEMENT",
   ITEM_MOVEMENT_IMAGE_CONFIRMED: "ITEM_MOVEMENT_IMAGE_CONFIRMED",
+  // Vacinação infantil (comunicado 2026-12-16-modulo-vacinacao-infantil).
+  VACCINATION_PROFESSIONAL_CREATED: "VACCINATION_PROFESSIONAL_CREATED",
+  VACCINATION_PROFESSIONAL_UPDATED: "VACCINATION_PROFESSIONAL_UPDATED",
+  VACCINATION_CHILD_CREATED: "VACCINATION_CHILD_CREATED",
+  VACCINATION_CHILD_UPDATED: "VACCINATION_CHILD_UPDATED",
+  VACCINATION_CHILD_DEACTIVATED: "VACCINATION_CHILD_DEACTIVATED",
+  VACCINATION_CHILD_REACTIVATED: "VACCINATION_CHILD_REACTIVATED",
+  VACCINATION_CHILD_VIEWED: "VACCINATION_CHILD_VIEWED",
+  VACCINATION_CHILD_CONCLUDED: "VACCINATION_CHILD_CONCLUDED",
+  VACCINATION_CHILD_NOTE_ADDED: "VACCINATION_CHILD_NOTE_ADDED",
+  VACCINATION_DOSE_SCHEDULED: "VACCINATION_DOSE_SCHEDULED",
+  VACCINATION_DOSE_RESCHEDULED: "VACCINATION_DOSE_RESCHEDULED",
+  VACCINATION_DOSE_SCHEDULE_CANCELED: "VACCINATION_DOSE_SCHEDULE_CANCELED",
+  VACCINATION_DOSE_APPLIED: "VACCINATION_DOSE_APPLIED",
+  VACCINATION_DOSE_APPLICATION_CORRECTED: "VACCINATION_DOSE_APPLICATION_CORRECTED",
+  VACCINATION_CALENDAR_ENTRY_CREATED: "VACCINATION_CALENDAR_ENTRY_CREATED",
+  VACCINATION_CALENDAR_ENTRY_UPDATED: "VACCINATION_CALENDAR_ENTRY_UPDATED",
+  VACCINATION_CALENDAR_ENTRY_RESTORED: "VACCINATION_CALENDAR_ENTRY_RESTORED",
+  VACCINATION_VACCINE_CREATED: "VACCINATION_VACCINE_CREATED",
+  VACCINATION_VACCINE_UPDATED: "VACCINATION_VACCINE_UPDATED",
   PLATFORM_TENANT_CREATED: "PLATFORM_TENANT_CREATED",
   PLATFORM_USER_CREATED: "PLATFORM_USER_CREATED",
   PLATFORM_USER_UPDATED: "PLATFORM_USER_UPDATED",
@@ -36,7 +56,7 @@ export const ACTIVITY_ACTION = {
 export type ActivityAction = (typeof ACTIVITY_ACTION)[keyof typeof ACTIVITY_ACTION]
 
 /** Área de cada ação — decide o ícone e agrupa o filtro da tela de auditoria. */
-export type ActivityArea = "acesso" | "usuarios" | "apacs" | "oficios" | "almoxarifado" | "suporte"
+export type ActivityArea = "acesso" | "usuarios" | "apacs" | "oficios" | "almoxarifado" | "vacinacao" | "suporte"
 
 export const ACTIVITY_AREA_LABEL: Record<ActivityArea, string> = {
   acesso: "Acesso",
@@ -44,6 +64,7 @@ export const ACTIVITY_AREA_LABEL: Record<ActivityArea, string> = {
   apacs: "APACs",
   oficios: "Documentos",
   almoxarifado: "Almoxarifado",
+  vacinacao: "Vacinação infantil",
   suporte: "Suporte da plataforma",
 }
 
@@ -67,6 +88,25 @@ export const ACTIVITY_ACTION_META: Record<ActivityAction, { label: string; area:
   ITEM_IMAGE_CONFIRMED: { label: "Enviou foto de item", area: "almoxarifado" },
   ITEM_MOVEMENT: { label: "Registrou entrada/saída", area: "almoxarifado" },
   ITEM_MOVEMENT_IMAGE_CONFIRMED: { label: "Anexou comprovante de movimentação", area: "almoxarifado" },
+  VACCINATION_PROFESSIONAL_CREATED: { label: "Cadastrou profissional de vacinação", area: "vacinacao" },
+  VACCINATION_PROFESSIONAL_UPDATED: { label: "Alterou profissional de vacinação", area: "vacinacao" },
+  VACCINATION_CHILD_CREATED: { label: "Cadastrou criança", area: "vacinacao" },
+  VACCINATION_CHILD_UPDATED: { label: "Editou criança", area: "vacinacao" },
+  VACCINATION_CHILD_DEACTIVATED: { label: "Inativou criança", area: "vacinacao" },
+  VACCINATION_CHILD_REACTIVATED: { label: "Reativou criança", area: "vacinacao" },
+  VACCINATION_CHILD_VIEWED: { label: "Abriu a ficha de uma criança", area: "vacinacao" },
+  VACCINATION_CHILD_CONCLUDED: { label: "Concluiu acompanhamento", area: "vacinacao" },
+  VACCINATION_CHILD_NOTE_ADDED: { label: "Anotou vacina fora do plano", area: "vacinacao" },
+  VACCINATION_DOSE_SCHEDULED: { label: "Agendou dose", area: "vacinacao" },
+  VACCINATION_DOSE_RESCHEDULED: { label: "Reagendou dose", area: "vacinacao" },
+  VACCINATION_DOSE_SCHEDULE_CANCELED: { label: "Cancelou agendamento de dose", area: "vacinacao" },
+  VACCINATION_DOSE_APPLIED: { label: "Registrou aplicação de dose", area: "vacinacao" },
+  VACCINATION_DOSE_APPLICATION_CORRECTED: { label: "Corrigiu aplicação de dose", area: "vacinacao" },
+  VACCINATION_CALENDAR_ENTRY_CREATED: { label: "Criou dose no calendário", area: "vacinacao" },
+  VACCINATION_CALENDAR_ENTRY_UPDATED: { label: "Editou dose do calendário", area: "vacinacao" },
+  VACCINATION_CALENDAR_ENTRY_RESTORED: { label: "Restaurou dose ao padrão PNI", area: "vacinacao" },
+  VACCINATION_VACCINE_CREATED: { label: "Cadastrou vacina", area: "vacinacao" },
+  VACCINATION_VACCINE_UPDATED: { label: "Alterou vacina", area: "vacinacao" },
   PLATFORM_TENANT_CREATED: { label: "Cadastrou o município", area: "suporte" },
   PLATFORM_USER_CREATED: { label: "Criou usuário", area: "suporte" },
   PLATFORM_USER_UPDATED: { label: "Alterou usuário", area: "suporte" },
@@ -104,6 +144,49 @@ function changedFields(details: Record<string, unknown>) {
   const raw = Array.isArray(details.fields) ? details.fields : Array.isArray(details) ? details : Object.keys(details)
   const fields = raw.filter((field): field is string => typeof field === "string")
   return fields.length === 0 ? null : `Campos: ${fields.map((field) => APAC_FIELD_LABEL[field] ?? field).join(", ")}`
+}
+
+/** "Rotavírus humano (2ª dose)" — `vaccine`/`dose_label` das ações de dose e de calendário; sem nome de criança. */
+function doseLabel(details: Record<string, unknown>) {
+  const vaccine = text(details.vaccine)
+  const dose = text(details.dose_label)
+  if (vaccine === null) return null
+  return dose === null ? vaccine : `${vaccine} (${dose})`
+}
+
+/** `VACCINATION_CHILD_UPDATED` traz os nomes dos campos em `details.fields`. */
+const CHILD_FIELD_LABEL: Record<string, string> = {
+  name: "nome",
+  birth_date: "nascimento",
+  guardian_name: "responsável",
+  guardian_phone: "telefone do responsável",
+  has_allergy: "alergia",
+  allergy_description: "descrição da alergia",
+  notes: "observações",
+}
+
+function childFields(details: Record<string, unknown>) {
+  const fields = Array.isArray(details.fields) ? details.fields.filter((f): f is string => typeof f === "string") : []
+  return fields.length === 0 ? null : `Campos: ${fields.map((field) => CHILD_FIELD_LABEL[field] ?? field).join(", ")}`
+}
+
+/** `details.changes` do calendário: `{ campo: { de, para } }` — só os nomes dos campos viram detalhe. */
+const CALENDAR_FIELD_LABEL: Record<string, string> = {
+  dose_label: "rótulo da dose",
+  recommended_age_months: "idade recomendada",
+  min_age_days: "idade mínima",
+  max_age_days: "idade máxima",
+  notes: "observação",
+  counts_for_completion: "conta para a conclusão",
+  active: "ativa",
+  name: "nome",
+}
+
+function calendarChanges(details: Record<string, unknown>) {
+  const changes = details.changes
+  if (typeof changes !== "object" || changes === null) return null
+  const keys = Object.keys(changes)
+  return keys.length === 0 ? null : `Campos: ${keys.map((key) => CALENDAR_FIELD_LABEL[key] ?? key).join(", ")}`
 }
 
 export type ActivityDescription = {
@@ -214,6 +297,65 @@ export function describeActivity(log: ActivityLogDto): ActivityDescription {
             : `anexou o comprovante de uma movimentação de ${name}`,
         detail: null,
       }
+    case ACTIVITY_ACTION.VACCINATION_PROFESSIONAL_CREATED:
+      return {
+        ...base,
+        text: name === null ? "cadastrou um profissional de vacinação" : `cadastrou o profissional ${name}`,
+        detail: null,
+      }
+    case ACTIVITY_ACTION.VACCINATION_PROFESSIONAL_UPDATED:
+      return {
+        ...base,
+        text: name === null ? "alterou um profissional de vacinação" : `alterou o profissional ${name}`,
+        detail: null,
+      }
+    // O nome da criança chega em `details` em algumas ações, mas a auditoria não o mostra (dado de saúde).
+    case ACTIVITY_ACTION.VACCINATION_CHILD_CREATED:
+      return { ...base, text: "cadastrou uma criança na vacinação", detail: null }
+    case ACTIVITY_ACTION.VACCINATION_CHILD_VIEWED:
+      return { ...base, text: "abriu a ficha de uma criança na vacinação", detail: null }
+    case ACTIVITY_ACTION.VACCINATION_CHILD_UPDATED:
+      return { ...base, text: "editou o cadastro de uma criança", detail: childFields(details) }
+    case ACTIVITY_ACTION.VACCINATION_CHILD_DEACTIVATED:
+      return { ...base, text: "inativou uma criança na vacinação", detail: null }
+    case ACTIVITY_ACTION.VACCINATION_CHILD_REACTIVATED:
+      return { ...base, text: "reativou uma criança na vacinação", detail: null }
+    case ACTIVITY_ACTION.VACCINATION_CHILD_CONCLUDED:
+      return { ...base, text: "concluiu o acompanhamento vacinal de uma criança", detail: null }
+    case ACTIVITY_ACTION.VACCINATION_CHILD_NOTE_ADDED:
+      return { ...base, text: "anotou uma vacina aplicada fora do plano", detail: null }
+    case ACTIVITY_ACTION.VACCINATION_DOSE_SCHEDULED:
+      return { ...base, text: "agendou uma dose", detail: doseLabel(details) }
+    case ACTIVITY_ACTION.VACCINATION_DOSE_RESCHEDULED:
+      return { ...base, text: "reagendou uma dose", detail: doseLabel(details) }
+    case ACTIVITY_ACTION.VACCINATION_DOSE_SCHEDULE_CANCELED:
+      return { ...base, text: "cancelou o agendamento de uma dose", detail: doseLabel(details) }
+    case ACTIVITY_ACTION.VACCINATION_DOSE_APPLIED:
+      return { ...base, text: "registrou a aplicação de uma dose", detail: doseLabel(details) }
+    case ACTIVITY_ACTION.VACCINATION_DOSE_APPLICATION_CORRECTED:
+      return {
+        ...base,
+        text: details.undone === true ? "desfez a aplicação de uma dose" : "corrigiu a aplicação de uma dose",
+        detail: doseLabel(details),
+      }
+    case ACTIVITY_ACTION.VACCINATION_CALENDAR_ENTRY_CREATED:
+      return { ...base, text: "criou uma dose no calendário de vacinação", detail: doseLabel(details) }
+    case ACTIVITY_ACTION.VACCINATION_CALENDAR_ENTRY_UPDATED:
+      return {
+        ...base,
+        text: "editou uma dose do calendário de vacinação",
+        detail: [doseLabel(details), calendarChanges(details)].filter((part) => part !== null).join(" · ") || null,
+      }
+    case ACTIVITY_ACTION.VACCINATION_CALENDAR_ENTRY_RESTORED:
+      return {
+        ...base,
+        text: "restaurou uma dose do calendário ao padrão PNI",
+        detail: [doseLabel(details), calendarChanges(details)].filter((part) => part !== null).join(" · ") || null,
+      }
+    case ACTIVITY_ACTION.VACCINATION_VACCINE_CREATED:
+      return { ...base, text: name === null ? "cadastrou uma vacina" : `cadastrou a vacina ${name}`, detail: null }
+    case ACTIVITY_ACTION.VACCINATION_VACCINE_UPDATED:
+      return { ...base, text: "alterou uma vacina do catálogo", detail: calendarChanges(details) }
     default:
       return { ...base, text: log.action, detail: null }
   }

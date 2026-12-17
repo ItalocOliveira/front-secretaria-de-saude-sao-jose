@@ -8,6 +8,7 @@ import {
   MailIcon,
   MessageCircleIcon,
   PackageIcon,
+  SyringeIcon,
   TriangleAlertIcon,
   UserCogIcon,
 } from "lucide-react"
@@ -22,6 +23,7 @@ import {
   ITEM_ROLES,
   REPORT_ROLES,
   USER_MANAGEMENT_ROLES,
+  VACCINATION_ROLES,
 } from "@/lib/permissions"
 import { useSession } from "@/hooks/use-session"
 import { useTenantName } from "@/hooks/use-tenant"
@@ -55,6 +57,7 @@ const NAV_ITEMS: NavItem[] = [
   { title: "Dashboard", icon: LayoutDashboardIcon, url: "/dashboard", roles: DASHBOARD_ROLES },
   { title: "APACs", icon: FileTextIcon, url: "/apacs", roles: APAC_ROLES },
   { title: "Pendências", icon: TriangleAlertIcon, url: "/pendencias", roles: APAC_ROLES },
+  { title: "Vacinação infantil", icon: SyringeIcon, url: "/vacinacao", roles: VACCINATION_ROLES },
   { title: "Usuários", icon: UserCogIcon, url: "/usuarios", roles: USER_MANAGEMENT_ROLES },
   { title: "Almoxarifado", icon: PackageIcon, url: "/almoxarifado", roles: ITEM_ROLES },
   { title: "Documentos", icon: FileSignatureIcon, url: "/documents", roles: DOCUMENT_ROLES },
