@@ -32,8 +32,8 @@ function getPageItems(current: number, total: number): PageItem[] {
 }
 
 /**
- * Rodapé de tabela paginada pela API (`{ data, pagination }`). Mostra o intervalo exibido
- * e, se houver mais de uma página, os links de navegação.
+ * Rodapé de tabela paginada pela API (`{ data, pagination }`). Com mais de uma página mostra o intervalo
+ * exibido e os links de navegação; com uma só, apenas o total.
  */
 export function ListPagination({
   pagination,
@@ -60,7 +60,10 @@ export function ListPagination({
   return (
     <div className="flex flex-wrap items-center justify-between gap-3 border-t px-5 py-3">
       <span className="text-sm text-muted-foreground tabular-nums">
-        Mostrando {first}–{last} de {total}
+        {/* Uma página só: "Mostrando 1–14 de 14" seria redundante, basta o total. */}
+        {totalPages > 1
+          ? `Mostrando ${first}–${last} de ${total}`
+          : `${total} ${total === 1 ? "registro" : "registros"}`}
       </span>
 
       {totalPages > 1 ? (

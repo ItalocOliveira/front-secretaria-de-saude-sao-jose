@@ -6,7 +6,9 @@ import {
   HistoryIcon,
   LifeBuoyIcon,
   LogInIcon,
+  MessageCircleWarningIcon,
   PackageIcon,
+  SyringeIcon,
   UserCogIcon,
 } from "lucide-react"
 
@@ -20,6 +22,8 @@ const AREA_ICON: Record<ActivityArea, typeof HistoryIcon> = {
   apacs: FileTextIcon,
   oficios: FileSignatureIcon,
   almoxarifado: PackageIcon,
+  vacinacao: SyringeIcon,
+  assistente: MessageCircleWarningIcon,
   suporte: LifeBuoyIcon,
 }
 

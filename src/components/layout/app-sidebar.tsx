@@ -1,38 +1,36 @@
-import { useState } from "react"
+import { useState, type ComponentType } from "react"
+import { Link, useLocation, useNavigate } from "react-router"
 import { ChevronDownIcon } from "lucide-react"
-import { labSections } from "@/lib/lab-navigation"
-import { Link, useLocation } from "react-router"
-import { TriangleAlertIcon } from "lucide-react"
-import type { ComponentType } from "react"
+
 import {
-  type IcosIconProps,
   AlmoxarifadoIcon,
+  LaboratorioIcon,
   ApacsIcon,
   DashboardIcon,
   DocumentosIcon,
   EmailIcon,
   RelatoriosIcon,
+  VacinacaoIcon,
   WhatsappIcon,
-  UsuariosIcon,
-  AuditoriaIcon,
-  LaboratorioIcon,
+  type IcosIconProps,
 } from "@/components/icons/icos-icons"
 import type { UserRole } from "@/lib/apac"
 import {
   APAC_ROLES,
-  AUDIT_ROLES,
   DASHBOARD_ROLES,
   DOCUMENT_ROLES,
   homeRouteFor,
   ITEM_ROLES,
+  LAB_ROLES,
   REPORT_ROLES,
-  USER_MANAGEMENT_ROLES,
+  VACCINATION_ROLES,
 } from "@/lib/permissions"
+import { labSections } from "@/lib/lab-navigation"
+import { VACCINATION_SECTIONS } from "@/lib/vaccination-sections"
 import { useSession } from "@/hooks/use-session"
 import { useTenantName } from "@/hooks/use-tenant"
 import {
   Sidebar,
-  useSidebar,
   SidebarContent,
   SidebarFooter,
   SidebarGroup,
@@ -44,31 +42,68 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarMenuSub,
-  SidebarMenuSubItem,
   SidebarMenuSubButton,
+  SidebarMenuSubItem,
   SidebarSeparator,
 } from "@/components/ui/sidebar"
+import { Collapsible, CollapsibleContent } from "@/components/ui/collapsible"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
+
+type NavSubItem = {
+  title: string
+  icon: ComponentType
+  roles?: readonly UserRole[]
+  activeAlias?: string
+  url: string
+}
 
 type NavItem = {
   title: string
   icon: ComponentType<IcosIconProps>
   /** Ausente enquanto a tela não existe — o item vira um botão desabilitado. */
   url?: string
+  /**
+   * Páginas do módulo. Com elas, o botão abre uma cascata no menu em vez de ser um link simples
+   * (o módulo é o prefixo `url`; ao sair dele a cascata fecha sozinha).
+   */
+  children?: readonly NavSubItem[]
   badge?: number
   /** Ausente = visível para qualquer perfil autenticado. */
   roles?: readonly UserRole[]
 }
 
 const NAV_ITEMS: NavItem[] = [
-  { title: "Dashboard", icon: DashboardIcon, url: "/dashboard", roles: DASHBOARD_ROLES },
+  { title: "Gerenciamento", icon: DashboardIcon, url: "/dashboard", roles: DASHBOARD_ROLES },
   { title: "APACs", icon: ApacsIcon, url: "/apacs", roles: APAC_ROLES },
-  { title: "Pendências", icon: TriangleAlertIcon, url: "/pendencias", roles: APAC_ROLES },
-  { title: "Usuários", icon: UsuariosIcon, url: "/usuarios", roles: USER_MANAGEMENT_ROLES },
+  {
+    title: "Vacinação infantil",
+    icon: VacinacaoIcon,
+    url: "/vacinacao",
+    roles: VACCINATION_ROLES,
+    children: VACCINATION_SECTIONS.map((section) => ({
+      title: section.title,
+      icon: section.icon,
+      url: `/vacinacao/${section.slug}`,
+    })),
+  },
+  {
+    title: "Laboratório",
+    icon: LaboratorioIcon,
+    url: "/laboratorio",
+    roles: LAB_ROLES,
+    children: labSections
+      .filter((s) => s.key !== "catalog")
+      .map((s) => ({
+        title: s.key === "stock" ? "Almoxarifado" : s.title,
+        icon: s.icon,
+        url: s.url,
+        roles: s.roles,
+        activeAlias: s.key === "care" ? "/laboratorio/catalogo" : undefined,
+      })),
+  },
   { title: "Almoxarifado", icon: AlmoxarifadoIcon, url: "/almoxarifado", roles: ITEM_ROLES },
   { title: "Documentos", icon: DocumentosIcon, url: "/documents", roles: DOCUMENT_ROLES },
   { title: "Relatórios", icon: RelatoriosIcon, url: "/relatorios", roles: REPORT_ROLES },
-  { title: "Auditoria", icon: AuditoriaIcon, url: "/auditoria", roles: AUDIT_ROLES },
 ]
 
 const SUPPORT_EMAIL = "italo.oliveira@wirgo.com.br"
@@ -81,11 +116,79 @@ const SUPPORT_WHATSAPP_URL = `https://wa.me/558393794071?text=${encodeURICompone
 
 const APP_VERSION = "2.1.0"
 
+/**
+ * Botões de módulo em "cartão": grandes, com ícone em destaque. Recolhida, a sidebar volta ao
+ * tamanho de ícone (os `group-data-[collapsible=icon]` desfazem o tamanho do cartão). Animação leve
+ * (sobe 1px e o ícone cresce no hover; encolhe no clique), só sem `prefers-reduced-motion`.
+ */
 const MODULE_BUTTON_CLASS =
   "h-16 gap-4 rounded-xl motion-safe:transition-[width,height,padding,transform,box-shadow,background-color] motion-safe:duration-100 motion-safe:hover:-translate-y-px motion-safe:active:translate-y-0 motion-safe:active:scale-[0.98] motion-safe:[&_svg]:transition-transform motion-safe:[&_svg]:duration-100 motion-safe:hover:[&_svg]:scale-110 motion-safe:active:[&_svg]:scale-95 px-4 text-base font-medium data-active:shadow-[0_0_0_1.5px_var(--info)] [&_svg]:size-8 group-data-[collapsible=icon]:h-9 group-data-[collapsible=icon]:gap-2 group-data-[collapsible=icon]:px-2 group-data-[collapsible=icon]:[&_svg]:size-5"
 
-function NavMenu({ items }: { items: readonly NavItem[] }) {
-  const { setOpenMobile } = useSidebar()
+/** Módulo com várias páginas: o botão abre/fecha a cascata; fora do módulo ela fica fechada. */
+function NavGroup({ item, url, pages }: { item: NavItem; url: string; pages: readonly NavSubItem[] }) {
+  const { pathname } = useLocation()
+  const navigate = useNavigate()
+  const { claims } = useSession()
+  const visible = pages.filter((p) => !p.roles || (claims && p.roles.includes(claims.role)))
+  const active = pathname === url || pathname.startsWith(`${url}/`)
+  const [open, setOpen] = useState(active)
+  const [wasActive, setWasActive] = useState(active)
+
+  // Mudou de módulo: a cascata acompanha (abre ao entrar, fecha ao sair), sem efeito.
+  if (wasActive !== active) {
+    setWasActive(active)
+    setOpen(active)
+  }
+
+  if (!visible.length) return null
+  const toggle = () => {
+    // Fora do módulo, o clique entra na primeira página; dentro dele, só abre/fecha a cascata.
+    if (!active) {
+      void navigate(visible[0].url)
+      return
+    }
+    setOpen((current) => !current)
+  }
+
+  return (
+    <SidebarMenuItem>
+      <Collapsible open={open && active} onOpenChange={setOpen}>
+        <SidebarMenuButton
+          variant="outline"
+          className={MODULE_BUTTON_CLASS}
+          isActive={active}
+          tooltip={item.title}
+          aria-expanded={open && active}
+          onClick={toggle}
+        >
+          <item.icon />
+          <span>{item.title}</span>
+          <ChevronDownIcon
+            className="ml-auto size-4! transition-transform group-data-[collapsible=icon]:hidden in-aria-expanded:rotate-180"
+            aria-hidden
+          />
+        </SidebarMenuButton>
+        <CollapsibleContent>
+          <SidebarMenuSub className="mt-1">
+            {visible.map((child) => (
+              <SidebarMenuSubItem key={child.url}>
+                <SidebarMenuSubButton
+                  isActive={pathname.replace(/\/$/, "") === child.url || pathname === child.activeAlias}
+                  render={<Link to={child.url} />}
+                >
+                  <child.icon />
+                  <span>{child.title}</span>
+                </SidebarMenuSubButton>
+              </SidebarMenuSubItem>
+            ))}
+          </SidebarMenuSub>
+        </CollapsibleContent>
+      </Collapsible>
+    </SidebarMenuItem>
+  )
+}
+
+function NavMenu({ items }: { items: NavItem[] }) {
   const { pathname } = useLocation()
   const { claims } = useSession()
 
@@ -95,20 +198,17 @@ function NavMenu({ items }: { items: readonly NavItem[] }) {
     (item) => item.roles === undefined || (claims !== null && item.roles.includes(claims.role))
   )
 
-  if (!visibleItems.length) return null
   return (
     <SidebarMenu className="gap-2 group-data-[collapsible=icon]:gap-1">
       {visibleItems.map((item) =>
-        item.url ? (
+        item.url && item.children ? (
+          <NavGroup key={item.title} item={item} url={item.url} pages={item.children} />
+        ) : item.url ? (
           <SidebarMenuItem key={item.title}>
             <SidebarMenuButton
               variant="outline"
               className={MODULE_BUTTON_CLASS}
-              isActive={
-                pathname.replace(/\/$/, "") === item.url ||
-                (item.url !== "/laboratorio" && pathname.startsWith(item.url + "/"))
-              }
-              onClick={() => setOpenMobile(false)}
+              isActive={pathname.startsWith(item.url)}
               tooltip={item.title}
               render={<Link to={item.url} />}
             >
@@ -120,7 +220,9 @@ function NavMenu({ items }: { items: readonly NavItem[] }) {
         ) : (
           <SidebarMenuItem key={item.title}>
             <Tooltip>
-              <TooltipTrigger render={<SidebarMenuButton aria-disabled />}>
+              <TooltipTrigger
+                render={<SidebarMenuButton aria-disabled variant="outline" className={MODULE_BUTTON_CLASS} />}
+              >
                 <item.icon />
                 <span>{item.title}</span>
               </TooltipTrigger>
@@ -134,83 +236,6 @@ function NavMenu({ items }: { items: readonly NavItem[] }) {
   )
 }
 
-function LaboratoryMenu() {
-  const { claims } = useSession()
-  const { pathname } = useLocation()
-  const { state, isMobile, setOpen, setOpenMobile } = useSidebar()
-  const active = pathname.startsWith("/laboratorio")
-  const [expanded, show] = useState(active)
-  const visible = expanded && (isMobile || state === "expanded")
-  const links = ["care", "agenda", "results", "stock"].flatMap((key) =>
-    labSections.filter((x) => x.key === key && claims && x.roles.includes(claims.role))
-  )
-  if (!links.length) return null
-  return (
-    <SidebarMenu>
-      <SidebarMenuItem>
-        <SidebarMenuButton
-          variant="outline"
-          className={MODULE_BUTTON_CLASS}
-          tooltip="Laboratório"
-          isActive={active}
-          aria-expanded={visible}
-          aria-controls="lab-submenu"
-          onClick={() => {
-            if (!isMobile && state === "collapsed") {
-              setOpen(true)
-              show(true)
-            } else show(!expanded)
-          }}
-        >
-          <LaboratorioIcon />
-          <span>Laboratório</span>
-          <ChevronDownIcon
-            className={
-              "ml-auto size-4! group-data-[collapsible=icon]:hidden motion-safe:transition-transform motion-safe:duration-200 motion-safe:ease-out " +
-              (visible ? "rotate-0" : "-rotate-90")
-            }
-          />
-        </SidebarMenuButton>
-        <div
-          id="lab-submenu"
-          inert={!visible}
-          className={
-            "grid motion-safe:transition-[grid-template-rows,opacity] motion-safe:duration-200 motion-safe:ease-out " +
-            (visible ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0")
-          }
-        >
-          <div className="min-h-0 overflow-hidden">
-            <SidebarMenuSub
-              className={
-                "mr-0 pr-0 motion-safe:transition-transform motion-safe:duration-200 motion-safe:ease-out " +
-                (visible ? "translate-y-0" : "-translate-y-2")
-              }
-            >
-              {links.map((x) => {
-                const selected =
-                  x.key === "care"
-                    ? pathname.replace(/\/$/, "") === x.url || pathname.startsWith("/laboratorio/catalogo")
-                    : pathname.startsWith(x.url)
-                return (
-                  <SidebarMenuSubItem key={x.key}>
-                    <SidebarMenuSubButton
-                      className="h-10 gap-2 rounded-xl data-active:bg-info/10 data-active:text-foreground"
-                      isActive={selected}
-                      render={<Link to={x.url} onClick={() => setOpenMobile(false)} />}
-                    >
-                      <x.icon className="size-5! shrink-0" />{" "}
-                      <span>{x.key === "stock" ? "Almoxarifado" : x.title}</span>
-                    </SidebarMenuSubButton>
-                  </SidebarMenuSubItem>
-                )
-              })}
-            </SidebarMenuSub>
-          </div>
-        </div>
-      </SidebarMenuItem>
-    </SidebarMenu>
-  )
-}
 export function AppSidebar() {
   const { claims } = useSession()
   // Município do endereço: deixa claro em qual prefeitura a pessoa está logada.
@@ -243,11 +268,11 @@ export function AppSidebar() {
       <SidebarContent>
         <SidebarGroup>
           <SidebarGroupLabel>Navegação</SidebarGroupLabel>
-          <SidebarGroupContent className="grid gap-2 group-data-[collapsible=icon]:gap-1">
+          <SidebarGroupContent>
             <NavMenu items={NAV_ITEMS} />
-            <LaboratoryMenu />
           </SidebarGroupContent>
         </SidebarGroup>
+
         <SidebarGroup className="mt-auto">
           <SidebarGroupLabel>Suporte</SidebarGroupLabel>
           <SidebarGroupContent>

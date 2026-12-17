@@ -39,12 +39,15 @@ export class ApiError extends Error {
    * `details` nos `500`, mas o corpo continua vindo de fora e pode ecoar o que foi enviado.
    */
   readonly details: unknown
+  /** Segundos do header `Retry-After` (só em `429`, quando a API o manda). */
+  readonly retryAfter: number | null
 
-  constructor(status: number, message: string, details?: unknown) {
+  constructor(status: number, message: string, details?: unknown, retryAfter: number | null = null) {
     super(message)
     this.name = "ApiError"
     this.status = status
     this.details = details
+    this.retryAfter = retryAfter
   }
 }
 
@@ -71,7 +74,12 @@ function extractMessage(status: number, payload: unknown) {
     return null
   }
 
-  const { message, error, statusCode } = payload as Record<string, unknown>
+  const { message, error, statusCode, code } = payload as Record<string, unknown>
+
+  // Bloqueio de dado pessoal do assistente: a mensagem é em português e diz o que fazer.
+  if (code === "PERSONAL_DATA" && typeof message === "string" && message.length > 0) {
+    return message
+  }
 
   // `400`/`413` do validador de schema vêm em inglês ("body/name must be string",
   // "Request body is too large") — os formulários já limitam os campos, então isso só
@@ -107,6 +115,12 @@ async function readPayload(response: Response): Promise<unknown> {
     // Erro de gateway costuma vir em HTML; o texto cru ainda ajuda no debug.
     return text
   }
+}
+
+/** `Retry-After` em segundos (a API manda inteiro); qualquer outro formato vira `null`. */
+function readRetryAfter(response: Response) {
+  const seconds = Number(response.headers.get("Retry-After"))
+  return Number.isFinite(seconds) && seconds > 0 ? Math.ceil(seconds) : null
 }
 
 export type RequestOptions = {
@@ -171,7 +185,7 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
   if (!response.ok) {
     const message =
       extractMessage(response.status, payload) ?? STATUS_MESSAGE[response.status] ?? "Erro inesperado na API."
-    throw new ApiError(response.status, message, payload)
+    throw new ApiError(response.status, message, payload, readRetryAfter(response))
   }
 
   return payload as T

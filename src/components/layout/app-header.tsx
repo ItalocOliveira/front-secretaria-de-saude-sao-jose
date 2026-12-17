@@ -14,7 +14,15 @@ import { Separator } from "@/components/ui/separator"
 import { SidebarTrigger } from "@/components/ui/sidebar"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 
-export function AppHeader({ section, area = "Regulação em Saúde" }: { section: string; area?: string }) {
+export function AppHeader({
+  section,
+  page,
+  area = "Regulação em Saúde",
+}: {
+  section: string
+  page?: string
+  area?: string
+}) {
   return (
     <header className="sticky top-0 z-10 flex h-14 shrink-0 items-center gap-2 border-b bg-background/95 px-4 backdrop-blur print:hidden">
       <SidebarTrigger />
@@ -24,9 +32,19 @@ export function AppHeader({ section, area = "Regulação em Saúde" }: { section
         <BreadcrumbList>
           <BreadcrumbItem className="hidden sm:block">{area}</BreadcrumbItem>
           <BreadcrumbSeparator className="hidden sm:block" />
-          <BreadcrumbItem>
-            <BreadcrumbPage>{section}</BreadcrumbPage>
-          </BreadcrumbItem>
+          {page === undefined ? (
+            <BreadcrumbItem>
+              <BreadcrumbPage>{section}</BreadcrumbPage>
+            </BreadcrumbItem>
+          ) : (
+            <>
+              <BreadcrumbItem>{section}</BreadcrumbItem>
+              <BreadcrumbSeparator />
+              <BreadcrumbItem>
+                <BreadcrumbPage>{page}</BreadcrumbPage>
+              </BreadcrumbItem>
+            </>
+          )}
         </BreadcrumbList>
       </Breadcrumb>
 

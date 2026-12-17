@@ -100,8 +100,48 @@ export const DASHBOARD_ROLES = FULL_ACCESS_ROLES
  */
 export const AUDIT_ROLES: readonly UserRole[] = ["DEV", "SECRETARIO", "DIRETOR"]
 
-/** Roles com acesso a `GET /notifications` (sino do header). `RECEPCIONISTA`, `MEDICO`, `ENFERMEIRO` e `DENTISTA` recebem `403`. */
-export const NOTIFICATION_ROLES = FULL_ACCESS_ROLES
+/**
+ * Roles com acesso a `GET /notifications` (sino do header). `MEDICO` e `ENFERMEIRO` voltaram a receber `403`
+ * (comunicado 2026-12-17-cargo-tester-acesso-vacinacao: só entravam nesta rota pela vacinação); o grupo `vaccination`
+ * vem `null` para quem não acessa o módulo.
+ */
+export const NOTIFICATION_ROLES: readonly UserRole[] = [...FULL_ACCESS_ROLES, "TESTER"]
+
+/**
+ * Módulo de vacinação infantil (comunicados 2026-12-16-modulo-vacinacao-infantil e
+ * 2026-12-17-cargo-tester-acesso-vacinacao). **Trava de teste:** enquanto o módulo não for lançado só o `TESTER`
+ * e o `DEV` acessam; os demais recebem `403`. O `DEV` usa a API de verdade (lê o calendário, mas não o edita); o
+ * `TESTER` usa o modo de teste local. No lançamento, acrescente aqui `DIRETOR`, `SECRETARIO`, `COORDENADOR`,
+ * `MEDICO` e `ENFERMEIRO` (e `MEDICO`/`ENFERMEIRO` em `NOTIFICATION_ROLES`) — a API avisa em `.docs/att-backend/`.
+ */
+export const VACCINATION_ROLES: readonly UserRole[] = ["TESTER", "DEV"]
+
+/**
+ * Cargos que usam o módulo em **modo de teste**: nada vai para a API nem para o banco, tudo fica no `sessionStorage`
+ * do navegador (`src/lib/vaccination-sandbox.ts`). No lançamento, esvazie esta lista junto de `VACCINATION_ROLES`.
+ */
+export const VACCINATION_SANDBOX_ROLES: readonly UserRole[] = ["TESTER"]
+
+/** Quem **corrige** uma aplicação já registrada (com motivo obrigatório). */
+/**
+ * Quem edita o calendário PNI e o catálogo de vacinas do município; os demais cargos do módulo só consultam
+ * (`403` no `POST`/`PATCH`).
+ */
+export const VACCINATION_CALENDAR_EDIT_ROLES: readonly UserRole[] = ["DIRETOR", "COORDENADOR", "SECRETARIO", "TESTER"]
+
+export function canEditVaccinationCalendar(role: UserRole) {
+  return VACCINATION_CALENDAR_EDIT_ROLES.includes(role)
+}
+
+export const VACCINATION_CORRECT_ROLES: readonly UserRole[] = ["DEV", "DIRETOR", "SECRETARIO", "COORDENADOR", "TESTER"]
+
+export function canAccessVaccination(role: UserRole) {
+  return VACCINATION_ROLES.includes(role)
+}
+
+export function canCorrectVaccination(role: UserRole) {
+  return VACCINATION_CORRECT_ROLES.includes(role)
+}
 
 export function canAccessApacs(role: UserRole) {
   return APAC_ROLES.includes(role)
@@ -171,6 +211,10 @@ export function homeRouteFor(role: UserRole) {
   }
 
   if (LAB_ROLES.includes(role)) return "/laboratorio"
+  if (canAccessVaccination(role)) {
+    return "/vacinacao"
+  }
+
   return canManageUsers(role) ? "/usuarios" : "/relatorios"
 }
 
@@ -200,6 +244,10 @@ export function resolveDestination(from: string | undefined, role: UserRole) {
 
   if (from.startsWith("/apacs")) {
     return canAccessApacs(role) ? from : home
+  }
+
+  if (from.startsWith("/vacinacao")) {
+    return canAccessVaccination(role) ? from : home
   }
 
   if (from.startsWith("/usuarios")) {

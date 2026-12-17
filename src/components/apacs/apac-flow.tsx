@@ -2,6 +2,7 @@ import {
   CameraIcon,
   CheckCircle2Icon,
   ChevronRightIcon,
+  ClockIcon,
   FileTextIcon,
   FolderCheckIcon,
   InfoIcon,
@@ -23,10 +24,11 @@ type FlowStep = {
 const FLOW_STEPS: FlowStep[] = [
   { title: "1. Cadastro", description: "APAC cadastrada", icon: FileTextIcon },
   { title: "2. Documentos", description: "Anexar laudos e exames", icon: CameraIcon },
-  { title: "3. Análise", description: "Em análise pela regulação", icon: UserSearchIcon },
-  { title: "4. Envio", description: "Enviada para autorização", icon: SendIcon },
-  { title: "5. Autorizada", description: "Procedimento autorizado", icon: CheckCircle2Icon },
-  { title: "6. Finalizada", description: "APAC finalizada", icon: FolderCheckIcon },
+  { title: "3. Pendente", description: "Aguardando inserção ou envio", icon: ClockIcon },
+  { title: "4. Inserido / Análise", description: "Inserida no SISREG ou em análise", icon: UserSearchIcon },
+  { title: "5. Enviada", description: "Enviada para autorização", icon: SendIcon },
+  { title: "6. Aprovada", description: "Procedimento aprovado", icon: CheckCircle2Icon },
+  { title: "7. Finalizada", description: "APAC finalizada", icon: FolderCheckIcon },
 ]
 
 export function ApacFlow() {
@@ -55,7 +57,7 @@ export function ApacFlow() {
         <ol className="flex min-w-max items-stretch gap-1">
           {FLOW_STEPS.map((step, index) => (
             <li key={step.title} className="flex items-center gap-1">
-              <Item variant="muted" size="sm" className="w-48 items-start">
+              <Item variant="muted" size="sm" className="w-52 items-start">
                 <ItemMedia>
                   <div className="flex size-8 items-center justify-center rounded-full bg-background text-muted-foreground">
                     <step.icon className="size-4" />

@@ -61,7 +61,7 @@ export function DashboardPage() {
 
   return (
     <>
-      <AppHeader section="Dashboard" />
+      <AppHeader section="Gerenciamento" />
 
       <div className="flex flex-1 flex-col gap-6 p-4 md:p-7">
         <div className="flex flex-wrap items-end justify-between gap-4">
@@ -101,8 +101,8 @@ export function DashboardPage() {
                 <DashboardStatusCard countByStatus={report.data?.countByStatus} />
               </div>
               <div className="flex flex-col gap-4">
-                <DashboardUrgentCard urgent={notifications.data?.urgentApacs} />
-                <DashboardLowStockCard lowStock={notifications.data?.lowStock} />
+                <DashboardUrgentCard urgent={notifications.data?.urgentApacs ?? undefined} />
+                <DashboardLowStockCard lowStock={notifications.data?.lowStock ?? undefined} />
               </div>
             </div>
 

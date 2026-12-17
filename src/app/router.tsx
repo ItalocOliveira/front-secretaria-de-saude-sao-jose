@@ -12,6 +12,7 @@ import {
   ITEM_ROLES,
   REPORT_ROLES,
   USER_MANAGEMENT_ROLES,
+  VACCINATION_ROLES,
 } from "@/lib/permissions"
 import { HomeRedirect } from "@/components/auth/home-redirect"
 import { RequireAuth } from "@/components/auth/require-auth"
@@ -25,9 +26,14 @@ import { DocumentsPage } from "@/pages/documents-page"
 import { ItensPage } from "@/pages/itens-page"
 import { LoginPage } from "@/pages/login-page"
 import { NewUserPage } from "@/pages/new-user-page"
-import { PendenciasPage } from "@/pages/pendencias-page"
 import { ReportsPage } from "@/pages/reports-page"
 import { UsersPage } from "@/pages/users-page"
+import { VaccinationPage } from "@/pages/vaccination-page"
+import { AgendaTab } from "@/components/vaccination/agenda-tab"
+import { CalendarTab } from "@/components/vaccination/calendar-tab"
+import { ChildrenTab } from "@/components/vaccination/children-tab"
+import { ProfessionalsTab } from "@/components/vaccination/professionals-tab"
+import { VaccinationIndexRedirect } from "@/components/vaccination/vaccination-index-redirect"
 
 export const router = createBrowserRouter([
   {
@@ -68,16 +74,30 @@ export const router = createBrowserRouter([
               },
               {
                 element: <RequireRole allowed={APAC_ROLES} />,
-                children: [
-                  { path: "/apacs", element: <ApacsPage />, errorElement: <RouteErrorBoundary /> },
-                  { path: "/pendencias", element: <PendenciasPage />, errorElement: <RouteErrorBoundary /> },
-                ],
+                children: [{ path: "/apacs", element: <ApacsPage />, errorElement: <RouteErrorBoundary /> }],
               },
               {
                 element: <RequireRole allowed={USER_MANAGEMENT_ROLES} />,
                 children: [
                   { path: "/usuarios", element: <UsersPage />, errorElement: <RouteErrorBoundary /> },
                   { path: "/usuarios/novo", element: <NewUserPage />, errorElement: <RouteErrorBoundary /> },
+                ],
+              },
+              {
+                element: <RequireRole allowed={VACCINATION_ROLES} />,
+                children: [
+                  {
+                    path: "/vacinacao",
+                    element: <VaccinationPage />,
+                    errorElement: <RouteErrorBoundary />,
+                    children: [
+                      { index: true, element: <VaccinationIndexRedirect /> },
+                      { path: "criancas", element: <ChildrenTab /> },
+                      { path: "agenda", element: <AgendaTab /> },
+                      { path: "profissionais", element: <ProfessionalsTab /> },
+                      { path: "calendario", element: <CalendarTab /> },
+                    ],
+                  },
                 ],
               },
               {

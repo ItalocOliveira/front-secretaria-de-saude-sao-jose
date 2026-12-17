@@ -30,7 +30,7 @@ function stateFor(apac: UrgentApacDto): ApacsLocationState {
 }
 
 /** `urgentApacs` de `GET /notifications`: APACs urgentes ainda na fila, as mais antigas primeiro. */
-export function DashboardUrgentCard({ urgent }: { urgent: NotificationsDto["urgentApacs"] | undefined }) {
+export function DashboardUrgentCard({ urgent }: { urgent: NonNullable<NotificationsDto["urgentApacs"]> | undefined }) {
   const items = urgent?.items.slice(0, VISIBLE) ?? []
   const { procedureLabel } = useCatalogLabels()
   const allState: ApacsLocationState = { priority: "URGENTE", status: urgent?.statuses[0] ?? "PENDENTE" }

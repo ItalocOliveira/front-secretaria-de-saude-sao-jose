@@ -148,6 +148,54 @@ export function WhatsappIcon(props: IcosIconProps) {
   )
 }
 
+/** Bebê: cabeça grande com topete, carinha e um corpo pequeno (proporção de criança, não de adulto). */
+export function CriancasIcon(props: IcosIconProps) {
+  return (
+    <IcosIcon {...props}>
+      <circle className={ACCENT_FILL} cx="12" cy="10" r="6.5" />
+      <path d="M10.6 3.8c.1-1 1.1-1.6 2.1-1.3" />
+      <path d="M9.4 9.6h.01M14.6 9.6h.01" />
+      <path d="M10.6 12.3c.8.8 2 .8 2.8 0" />
+      <path d="M8.2 20.8c0-2 1.6-3.2 3.8-3.2s3.8 1.2 3.8 3.2" />
+    </IcosIcon>
+  )
+}
+
+/** Pauta do dia: três horários, o próximo em destaque. */
+export function AgendaIcon(props: IcosIconProps) {
+  return (
+    <IcosIcon {...props}>
+      <rect x="3.5" y="3.5" width="17" height="17" rx="4" />
+      <path className={ACCENT} d="M7.8 8.6h.01M11.5 8.6h5" />
+      <path d="M7.8 12.4h.01M11.5 12.4h3.5" />
+      <path d="M7.8 16.2h.01M11.5 16.2h5" />
+    </IcosIcon>
+  )
+}
+
+/** Profissional de saúde: cabeça, ombros e a cruz no jaleco. */
+export function ProfissionaisIcon(props: IcosIconProps) {
+  return (
+    <IcosIcon {...props}>
+      <circle className={ACCENT_FILL} cx="12" cy="7.6" r="3.4" />
+      <path d="M4.5 20.5c0-3.7 3.1-6 7.5-6s7.5 2.3 7.5 6" />
+      <path className={ACCENT} d="M15.4 17.6h3M16.9 16.1v3" />
+    </IcosIcon>
+  )
+}
+
+/** Calendário mensal com argolas; um dia marcado. */
+export function CalendarioIcon(props: IcosIconProps) {
+  return (
+    <IcosIcon {...props}>
+      <rect x="3.5" y="5" width="17" height="15.5" rx="3.5" />
+      <path d="M8 3v4M16 3v4M3.5 10h17" />
+      <path d="M7.6 13.8h.01M11.4 13.8h.01M7.6 17.2h.01M11.4 17.2h.01" />
+      <rect className={ACCENT_FILL} x="14.2" y="12.6" width="3.6" height="3.6" rx="1.1" />
+    </IcosIcon>
+  )
+}
+
 export function LaboratorioIcon(props: IcosIconProps) {
   return (
     <IcosIcon {...props}>

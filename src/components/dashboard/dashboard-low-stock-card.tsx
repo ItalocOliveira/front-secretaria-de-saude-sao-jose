@@ -18,7 +18,11 @@ function stateFor(item: LowStockItemDto): ItensLocationState {
 }
 
 /** `lowStock` de `GET /notifications`: itens com `amount < min_amount`, menor quantidade primeiro. */
-export function DashboardLowStockCard({ lowStock }: { lowStock: NotificationsDto["lowStock"] | undefined }) {
+export function DashboardLowStockCard({
+  lowStock,
+}: {
+  lowStock: NonNullable<NotificationsDto["lowStock"]> | undefined
+}) {
   const items = lowStock?.items.slice(0, VISIBLE) ?? []
 
   return (

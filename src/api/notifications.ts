@@ -1,6 +1,7 @@
 import type { ApacStatus } from "@/lib/apac"
 import type { ItemType } from "@/lib/itens"
 import { request } from "@/api/client"
+import { sandboxVaccinationNotifications, isVaccinationSandbox } from "@/lib/vaccination-sandbox"
 
 /**
  * Contrato de `GET /notifications` — `.docs/att-backend/2026-11-12-notificacoes-e-estoque-minimo.md`.
@@ -70,18 +71,57 @@ export type SupportActionDto = {
  */
 export type SupportActivityDto = { count: number; days: number; items: SupportActionDto[] }
 
+/**
+ * Dose com data prevista que pede ação (`overdue`: antes de hoje; `today`: hoje). Sem CPF, CNS, alergia nem
+ * dados do responsável — para abrir, use `child_id` em `GET /vaccination/children/:id`.
+ */
+export type VaccinationAlertDoseDto = {
+  dose_id: string
+  child_id: string
+  child_name: string
+  vaccine: string
+  dose_label: string
+  /** `YYYY-MM-DD`. */
+  scheduled_date: string
+  /** `HH:mm`. */
+  scheduled_time: string | null
+}
+
+/**
+ * Grupo `vaccination` (comunicado 2026-12-16-modulo-vacinacao-infantil): só crianças em acompanhamento. `items`
+ * traz os 10 primeiros; `count` é o total real. Alertas calculados na hora, sem "lida".
+ */
+export type VaccinationNotificationsDto = {
+  /** Mais antigas primeiro. */
+  overdue: { count: number; items: VaccinationAlertDoseDto[] }
+  /** Por horário; sem horário por último. */
+  today: { count: number; items: VaccinationAlertDoseDto[] }
+  /** Todas as doses obrigatórias aplicadas, esperando o usuário aceitar a conclusão. */
+  pendingConclusion: { count: number; items: { child_id: string; child_name: string }[] }
+}
+
 export type NotificationsDto = {
-  /** Número do badge (`lowStock.count + urgentApacs.count`) — `support` não conta. */
+  /** Número do badge: soma só os grupos que o cargo enxerga — `support` não conta. */
   total: number
-  /** `items`: até 10, os de menor quantidade primeiro. `count` é o total. */
-  lowStock: { count: number; items: LowStockItemDto[] }
-  /** `items`: até 10, os mais antigos primeiro. `statuses`: status considerados "na fila". */
-  urgentApacs: { count: number; statuses: ApacStatus[]; items: UrgentApacDto[] }
+  /** `null` para `MEDICO`/`ENFERMEIRO`. `items`: até 10, os de menor quantidade primeiro. `count` é o total. */
+  lowStock: { count: number; items: LowStockItemDto[] } | null
+  /** `null` para `MEDICO`/`ENFERMEIRO`. `items`: até 10, os mais antigos primeiro. `statuses`: status "na fila". */
+  urgentApacs: { count: number; statuses: ApacStatus[]; items: UrgentApacDto[] } | null
+  /** `null` para `REGULADOR`/`SETOR_ADMINISTRATIVO` (e `undefined` numa API anterior à fase 6). */
+  vaccination?: VaccinationNotificationsDto | null
   /** Só `DEV`/`SECRETARIO`/`DIRETOR` recebem; os outros cargos, `null` (e `undefined` numa API anterior). */
   support?: SupportActivityDto | null
 }
 
 /** Sem body e sem query string. */
-export function getNotifications(signal?: AbortSignal) {
+export async function getNotifications(signal?: AbortSignal): Promise<NotificationsDto> {
+  // Modo de teste: o tester só enxerga os módulos em desenvolvimento (vacinação), calculados nos dados locais.
+  // Nem chama a API: ela não conhece o que ele fez aqui.
+  if (isVaccinationSandbox()) {
+    const vaccination = sandboxVaccinationNotifications()
+    const total = vaccination.overdue.count + vaccination.today.count + vaccination.pendingConclusion.count
+    return { total, lowStock: null, urgentApacs: null, support: null, vaccination }
+  }
+
   return request<NotificationsDto>("/notifications", { signal })
 }
