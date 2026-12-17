@@ -1,28 +1,24 @@
 import { useState } from "react"
-import { useLocation } from "react-router"
-import { BabyIcon, CalendarDaysIcon, CalendarRangeIcon, StethoscopeIcon } from "lucide-react"
+import { Outlet, useLocation } from "react-router"
 
 import { AppHeader } from "@/components/layout/app-header"
-import { AgendaTab } from "@/components/vaccination/agenda-tab"
 import { ChildDetailsDialog } from "@/components/vaccination/child-details-dialog"
-import { CalendarTab } from "@/components/vaccination/calendar-tab"
-import { ChildrenTab } from "@/components/vaccination/children-tab"
-import { ProfessionalsTab } from "@/components/vaccination/professionals-tab"
 import { SandboxNotice } from "@/components/vaccination/sandbox-notice"
 import { readVaccinationLocationState } from "@/lib/vaccination"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-
-type VaccinationTab = "criancas" | "agenda" | "profissionais" | "calendario"
+import { VACCINATION_BASE_PATH, VACCINATION_SECTIONS } from "@/lib/vaccination-sections"
 
 /**
- * Vacinação infantil (0 a 24 meses, calendário PNI): crianças e acompanhamento, agenda geral,
- * profissionais e calendário PNI do município. Contrato em `.docs/att-backend/2026-12-16-modulo-vacinacao-infantil.md`.
+ * Vacinação infantil (0 a 24 meses, calendário PNI). É o layout do módulo: cada seção (crianças,
+ * agenda, profissionais, calendário) é uma rota filha, escolhida pelo menu lateral. Só a seção da
+ * rota monta, então a agenda e a lista não buscam em segundo plano.
+ * Contrato em `.docs/att-backend/2026-12-16-modulo-vacinacao-infantil.md`.
  */
 export function VaccinationPage() {
-  const [tab, setTab] = useState<VaccinationTab>("criancas")
   const location = useLocation()
   const [openChildId, setOpenChildId] = useState<string | null>(null)
   const [handledKey, setHandledKey] = useState<string | null>(null)
+
+  const section = VACCINATION_SECTIONS.find((item) => location.pathname === `${VACCINATION_BASE_PATH}/${item.slug}`)
 
   // O sino manda `{ childId }` no `location.state`: abre a ficha uma vez por navegação (também com a página já aberta).
   if (handledKey !== location.key) {
@@ -33,7 +29,7 @@ export function VaccinationPage() {
 
   return (
     <>
-      <AppHeader section="Vacinação infantil" />
+      <AppHeader section="Vacinação infantil" page={section?.title} />
 
       <div className="flex flex-1 flex-col gap-6 p-4 md:p-7">
         <div className="flex flex-col gap-1">
@@ -45,40 +41,9 @@ export function VaccinationPage() {
 
         <SandboxNotice />
 
-        <Tabs value={tab} onValueChange={(value) => setTab(value as VaccinationTab)} className="gap-5">
-          <TabsList className="self-start">
-            <TabsTrigger value="criancas">
-              <BabyIcon data-icon="inline-start" />
-              Crianças
-            </TabsTrigger>
-            <TabsTrigger value="agenda">
-              <CalendarDaysIcon data-icon="inline-start" />
-              Agenda
-            </TabsTrigger>
-            <TabsTrigger value="profissionais">
-              <StethoscopeIcon data-icon="inline-start" />
-              Profissionais
-            </TabsTrigger>
-            <TabsTrigger value="calendario">
-              <CalendarRangeIcon data-icon="inline-start" />
-              Calendário
-            </TabsTrigger>
-          </TabsList>
-
-          {/* Só a aba ativa monta: a agenda e a lista não buscam em segundo plano. */}
-          <TabsContent value="criancas" className="min-w-0">
-            <ChildrenTab />
-          </TabsContent>
-          <TabsContent value="agenda" className="min-w-0">
-            <AgendaTab />
-          </TabsContent>
-          <TabsContent value="profissionais" className="min-w-0">
-            <ProfessionalsTab />
-          </TabsContent>
-          <TabsContent value="calendario" className="min-w-0">
-            <CalendarTab />
-          </TabsContent>
-        </Tabs>
+        <div className="min-w-0">
+          <Outlet />
+        </div>
       </div>
 
       <ChildDetailsDialog childId={openChildId} onOpenChange={(open) => (open ? null : setOpenChildId(null))} />

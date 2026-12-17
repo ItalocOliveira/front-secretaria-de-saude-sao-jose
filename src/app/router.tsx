@@ -25,6 +25,11 @@ import { NewUserPage } from "@/pages/new-user-page"
 import { ReportsPage } from "@/pages/reports-page"
 import { UsersPage } from "@/pages/users-page"
 import { VaccinationPage } from "@/pages/vaccination-page"
+import { AgendaTab } from "@/components/vaccination/agenda-tab"
+import { CalendarTab } from "@/components/vaccination/calendar-tab"
+import { ChildrenTab } from "@/components/vaccination/children-tab"
+import { ProfessionalsTab } from "@/components/vaccination/professionals-tab"
+import { VaccinationIndexRedirect } from "@/components/vaccination/vaccination-index-redirect"
 
 export const router = createBrowserRouter([
   {
@@ -62,7 +67,20 @@ export const router = createBrowserRouter([
               },
               {
                 element: <RequireRole allowed={VACCINATION_ROLES} />,
-                children: [{ path: "/vacinacao", element: <VaccinationPage />, errorElement: <RouteErrorBoundary /> }],
+                children: [
+                  {
+                    path: "/vacinacao",
+                    element: <VaccinationPage />,
+                    errorElement: <RouteErrorBoundary />,
+                    children: [
+                      { index: true, element: <VaccinationIndexRedirect /> },
+                      { path: "criancas", element: <ChildrenTab /> },
+                      { path: "agenda", element: <AgendaTab /> },
+                      { path: "profissionais", element: <ProfessionalsTab /> },
+                      { path: "calendario", element: <CalendarTab /> },
+                    ],
+                  },
+                ],
               },
               {
                 element: <RequireRole allowed={ITEM_ROLES} />,
