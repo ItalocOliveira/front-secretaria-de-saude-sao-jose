@@ -23,7 +23,6 @@ const ALL_ROLES: readonly UserRole[] = [
   "ENFERMEIRO",
   "DENTISTA",
   "RECEPCIONISTA",
-  "TESTER",
 ]
 
 /** Cargos com acesso a todos os endpoints (comunicado 2026-12-01-novos-cargos: inclui `SETOR_ADMINISTRATIVO`). */
@@ -37,18 +36,11 @@ const FULL_ACCESS_ROLES: readonly UserRole[] = [
 ]
 
 /**
- * `FULL_ACCESS_ROLES` + `TESTER` (comunicado 2026-12-17-cargo-tester-acesso-vacinacao): acessa APACs, ofícios,
- * almoxarifado, relatório, dashboard e notificações como os cargos de acesso total, mas **não** cria nem exclui
- * usuários e não vê a auditoria.
- */
-const FULL_ACCESS_WITH_TESTER_ROLES: readonly UserRole[] = [...FULL_ACCESS_ROLES, "TESTER"]
-
-/**
  * `FULL_ACCESS_ROLES` + `MEDICO`/`ENFERMEIRO`/`DENTISTA`: APACs (inclusive excluir), ofícios e almoxarifado. Os três
  * não têm dashboard, notificações, relatório, usuários nem auditoria (comunicados 2026-12-01-novos-cargos e
  * 2026-12-07-cargo-dentista).
  */
-const OPERATIONAL_ROLES: readonly UserRole[] = [...FULL_ACCESS_WITH_TESTER_ROLES, "MEDICO", "ENFERMEIRO", "DENTISTA"]
+const OPERATIONAL_ROLES: readonly UserRole[] = [...FULL_ACCESS_ROLES, "MEDICO", "ENFERMEIRO", "DENTISTA"]
 
 /** Roles com acesso à tela de APACs: `POST /apacs`, `GET /apacs` e `PATCH /apacs/:id`. */
 export const APAC_ROLES = ALL_ROLES
@@ -81,13 +73,13 @@ export const DOCUMENT_MANAGE_ROLES = OPERATIONAL_ROLES
 export const DOCUMENT_DELETE_ROLES = OPERATIONAL_ROLES
 
 /** Roles com acesso a `POST /reports/apacs` (relatórios). */
-export const REPORT_ROLES: readonly UserRole[] = [...FULL_ACCESS_WITH_TESTER_ROLES, "RECEPCIONISTA"]
+export const REPORT_ROLES: readonly UserRole[] = [...FULL_ACCESS_ROLES, "RECEPCIONISTA"]
 
 /**
  * Roles com acesso ao dashboard geral (decisão de produto): todos menos `RECEPCIONISTA`, `MEDICO`, `ENFERMEIRO` e `DENTISTA`. O dashboard
  * se apoia no `GET /notifications`, que já dá `403` para ela.
  */
-export const DASHBOARD_ROLES = FULL_ACCESS_WITH_TESTER_ROLES
+export const DASHBOARD_ROLES = FULL_ACCESS_ROLES
 
 /**
  * Roles com acesso a `GET /activity-logs` (auditoria do município — comunicados
@@ -101,7 +93,7 @@ export const AUDIT_ROLES: readonly UserRole[] = ["DEV", "SECRETARIO", "DIRETOR"]
  * (comunicado 2026-12-17-cargo-tester-acesso-vacinacao: só entravam nesta rota pela vacinação); o grupo `vaccination`
  * vem `null` para quem não acessa o módulo.
  */
-export const NOTIFICATION_ROLES: readonly UserRole[] = FULL_ACCESS_WITH_TESTER_ROLES
+export const NOTIFICATION_ROLES: readonly UserRole[] = [...FULL_ACCESS_ROLES, "TESTER"]
 
 /**
  * Módulo de vacinação infantil (comunicados 2026-12-16-modulo-vacinacao-infantil e
@@ -205,6 +197,10 @@ export function homeRouteFor(role: UserRole) {
     return "/apacs"
   }
 
+  if (canAccessVaccination(role)) {
+    return "/vacinacao"
+  }
+
   return canManageUsers(role) ? "/usuarios" : "/relatorios"
 }
 
@@ -261,8 +257,5 @@ export function resolveDestination(from: string | undefined, role: UserRole) {
  * demais a API responde `403` ("Seu cargo não pode criar usuários com o cargo DEV.").
  */
 export function creatableRolesFor(role: UserRole): readonly UserRole[] {
-  // `TESTER` não é oferecido: quem o cria é o painel admin (comunicado 2026-12-17-cargo-tester-acesso-vacinacao).
-  const assignable = ALL_ROLES.filter((candidate) => candidate !== "TESTER")
-
-  return role === "DEV" ? assignable : assignable.filter((candidate) => candidate !== "DEV")
+  return role === "DEV" ? ALL_ROLES : ALL_ROLES.filter((candidate) => candidate !== "DEV")
 }
