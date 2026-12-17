@@ -1,6 +1,6 @@
 # Perguntas frequentes do ICOS (respostas fixas)
 
-> Derivado de [contexto-rag-icos.md](contexto-rag-icos.md). Respostas curtas e prontas para o assistente (Dona Cogu) usar quase literalmente.
+> Derivado de [contexto-rag-icos.md](contexto-rag-icos.md). Respostas curtas e prontas para o assistente (Dona Iquinha) usar quase literalmente.
 > Cada item tem: **Pergunta**, **Variações** (outras formas de perguntar, úteis para a busca) e **Resposta**.
 > Regra geral: o assistente só orienta; nunca pede nem recebe CPF, CNS, senha ou nome de paciente. Quando a resposta depende do cargo, ele pergunta: "Qual é o seu perfil? Ele aparece no canto superior direito, ao lado do seu avatar."
 > Itens marcados com ⚠️ dependem de decisão ainda aberta (seção 18 do contexto).

@@ -13,7 +13,7 @@ import {
 import { cn } from "@/lib/utils"
 import { useAssistantChat, useAssistantFaq } from "@/hooks/use-assistant"
 import { AssistantMarkdown } from "@/components/assistant/assistant-markdown"
-import { DonaCogu } from "@/components/assistant/dona-cogu"
+import { DonaIquinha } from "@/components/assistant/dona-iquinha"
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
@@ -30,7 +30,7 @@ const PANEL_EXIT_MS = 200
 type View = { kind: "home" } | { kind: "faq"; id: number } | { kind: "chat" }
 
 /**
- * Botão flutuante da Dona Cogu + painel do assistente de ajuda. Fica no `AppShell`, então
+ * Botão flutuante da Dona Iquinha + painel do assistente de ajuda. Fica no `AppShell`, então
  * aparece em qualquer módulo. O FAQ é o caminho principal; o chat livre é o secundário.
  */
 export function AssistantWidget() {
@@ -68,11 +68,11 @@ export function AssistantWidget() {
         type="button"
         onClick={() => (open ? close() : openPanel())}
         aria-expanded={open}
-        aria-label={open ? "Fechar o assistente de ajuda" : "Abrir o assistente de ajuda (Dona Cogu)"}
-        title="Dona Cogu — ajuda"
+        aria-label={open ? "Fechar o assistente de ajuda" : "Abrir o assistente de ajuda (Dona Iquinha)"}
+        title="Dona Iquinha — ajuda"
         className={cn(
           // Em repouso o botão se achata numa pílula (mesma largura, altura menor); com o mouse em cima, ou com o foco
-          // do teclado, volta a ser o círculo com a Dona Cogu. Aberto, fica sempre circular (mostra o X).
+          // do teclado, volta a ser o círculo com a Dona Iquinha. Aberto, fica sempre circular (mostra o X).
           "group fixed right-4 bottom-4 z-40 flex w-16 items-center justify-center overflow-hidden rounded-full border bg-card shadow-lg outline-none focus-visible:ring-3 focus-visible:ring-ring/50 motion-safe:transition-[height,transform] motion-safe:duration-200 motion-safe:ease-out motion-safe:active:scale-95",
           open ? "h-16" : "h-9 hover:h-16 focus-visible:h-16"
         )}
@@ -80,7 +80,7 @@ export function AssistantWidget() {
         {open ? (
           <XIcon className="size-6 text-muted-foreground group-hover:rotate-90 group-focus-visible:rotate-90 motion-safe:transition-transform motion-safe:duration-200 motion-safe:ease-out" />
         ) : (
-          <DonaCogu className="size-7 group-hover:size-12 group-focus-visible:size-12 motion-safe:transition-[width,height] motion-safe:duration-200 motion-safe:ease-out" />
+          <DonaIquinha className="size-7 group-hover:size-12 group-focus-visible:size-12 motion-safe:transition-[width,height] motion-safe:duration-200 motion-safe:ease-out" />
         )}
       </button>
     </div>
@@ -124,14 +124,14 @@ function AssistantPanel({ onClose, closing }: { onClose: () => void; closing: bo
     >
       <header className="flex items-center gap-2 border-b px-3 py-2">
         {view.kind === "home" ? (
-          <DonaCogu className="size-9 shrink-0" />
+          <DonaIquinha className="size-9 shrink-0" />
         ) : (
           <Button variant="ghost" size="icon" aria-label="Voltar" onClick={() => setView({ kind: "home" })}>
             <ArrowLeftIcon />
           </Button>
         )}
         <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-semibold">Dona Cogu</p>
+          <p className="truncate text-sm font-semibold">Dona Iquinha</p>
           <p className="truncate text-xs text-muted-foreground">Assistente de ajuda do ICOS</p>
         </div>
         <Button variant="ghost" size="icon" aria-label="Fechar" onClick={onClose}>
@@ -194,7 +194,7 @@ function FaqHome({ items, loading, failed, onOpen, onChat }: FaqHomeProps) {
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex flex-col gap-2 p-3 pb-2">
-        <p className="text-sm">Oi! Eu sou a Dona Cogu. Escolha uma dúvida abaixo ou busque pelo assunto.</p>
+        <p className="text-sm">Oi! Eu sou a Dona Iquinha. Escolha uma dúvida abaixo ou busque pelo assunto.</p>
         <div className="relative">
           <SearchIcon className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
           <Input
@@ -389,7 +389,7 @@ function AssistantChat({ messages, setMessages, draft, setDraft }: AssistantChat
         {pending ? (
           <Bubble role="assistant" writing>
             <span className="flex items-center gap-2 text-muted-foreground">
-              <Spinner /> Dona Cogu está escrevendo…
+              <Spinner /> Dona Iquinha está escrevendo…
             </span>
           </Bubble>
         ) : null}
@@ -434,7 +434,7 @@ function AssistantChat({ messages, setMessages, draft, setDraft }: AssistantChat
 }
 
 /**
- * Balão do chat. As mensagens da Dona Cogu levam o mascote ao lado; enquanto ela escreve (`writing`) ele
+ * Balão do chat. As mensagens da Dona Iquinha levam o mascote ao lado; enquanto ela escreve (`writing`) ele
  * pulsa de leve (parado para quem reduz movimento).
  */
 function Bubble({
@@ -456,7 +456,7 @@ function Bubble({
 
   return (
     <div className="flex max-w-[95%] items-start gap-2 self-start">
-      <DonaCogu className={cn("size-8 shrink-0", writing && "motion-safe:animate-pulse")} />
+      <DonaIquinha className={cn("size-8 shrink-0", writing && "motion-safe:animate-pulse")} />
       <div className="min-w-0 rounded-xl bg-muted px-3 py-2 break-words">{children}</div>
     </div>
   )

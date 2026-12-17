@@ -1,7 +1,7 @@
 import { request } from "@/api/client"
 
 /**
- * Assistente de ajuda (Dona Cogu) — `.docs/att-backend/2026-12-17-assistente-de-ajuda.md`.
+ * Assistente de ajuda (Dona Iquinha) — `.docs/att-backend/2026-12-17-assistente-de-ajuda.md`.
  *
  * Não acessa dado nem endpoint do sistema: só explica como usar o ICOS. `GET /assistant/faq`
  * é fixo (sem LLM); `POST /assistant/chat` vai a um provedor externo, por isso o corpo leva

@@ -1,12 +1,12 @@
 import type { SVGProps } from "react"
 
 /**
- * Dona Cogu, mascote do ICOS (cogumelo de chapéu vermelho com a cruz, olhos azuis e rosas no pé).
+ * Dona Iquinha, mascote do ICOS (cogumelo de chapéu vermelho com a cruz, olhos azuis e rosas no pé).
  *
  * É ilustração de marca, não UI: as cores são fixas de propósito (não seguem o tema) e o
  * desenho foi aprovado em `mockups/mascote-cogumelo-temp.html` (Sugestão 3).
  */
-export function DonaCogu(props: SVGProps<SVGSVGElement>) {
+export function DonaIquinha(props: SVGProps<SVGSVGElement>) {
   return (
     <svg viewBox="0 0 120 120" aria-hidden="true" focusable="false" {...props}>
       <ellipse cx="60" cy="110" rx="44" ry="5" fill="#4ade80" />

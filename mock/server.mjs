@@ -1955,7 +1955,7 @@ const server = createServer(async (req, res) => {
 
   if (collection === "auth") return handleAuth(req, res, rest)
 
-  // Assistente de ajuda (Dona Cogu): `.docs/att-backend/2026-12-17-assistente-de-ajuda.md`.
+  // Assistente de ajuda (Dona Iquinha): `.docs/att-backend/2026-12-17-assistente-de-ajuda.md`.
   if (collection === "assistant") {
     const { user, error } = authenticate(req)
     if (error) return sendError(res, error)

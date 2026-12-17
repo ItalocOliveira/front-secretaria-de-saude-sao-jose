@@ -1,6 +1,6 @@
 # Base de conhecimento do assistente do ICOS (contexto RAG)
 
-> Documento para alimentar um assistente virtual de ajuda ao usuário do ICOS (a futura "Dona Cogu").
+> Documento para alimentar um assistente virtual de ajuda ao usuário do ICOS (a futura "Dona Iquinha").
 > Escrito em pt-BR, a partir do código do frontend (versão do sistema **2.1.0**) e dos comunicados do backend em `.docs/att-backend/`. Data de referência: **17/12/2026**.
 >
 > **Como está organizado (pensado para indexação):** cada `##` é um assunto e cada `###` é um trecho que se entende sozinho.
