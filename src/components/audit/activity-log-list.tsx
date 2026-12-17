@@ -6,6 +6,7 @@ import {
   HistoryIcon,
   LifeBuoyIcon,
   LogInIcon,
+  MessageCircleWarningIcon,
   PackageIcon,
   SyringeIcon,
   UserCogIcon,
@@ -22,6 +23,7 @@ const AREA_ICON: Record<ActivityArea, typeof HistoryIcon> = {
   oficios: FileSignatureIcon,
   almoxarifado: PackageIcon,
   vacinacao: SyringeIcon,
+  assistente: MessageCircleWarningIcon,
   suporte: LifeBuoyIcon,
 }
 
