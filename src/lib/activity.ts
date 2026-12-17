@@ -43,6 +43,8 @@ export const ACTIVITY_ACTION = {
   VACCINATION_CALENDAR_ENTRY_RESTORED: "VACCINATION_CALENDAR_ENTRY_RESTORED",
   VACCINATION_VACCINE_CREATED: "VACCINATION_VACCINE_CREATED",
   VACCINATION_VACCINE_UPDATED: "VACCINATION_VACCINE_UPDATED",
+  // Assistente de ajuda (comunicado 2026-12-17-assistente-de-ajuda): só o bloqueio fica registrado.
+  ASSISTANT_MESSAGE_BLOCKED: "ASSISTANT_MESSAGE_BLOCKED",
   PLATFORM_TENANT_CREATED: "PLATFORM_TENANT_CREATED",
   PLATFORM_USER_CREATED: "PLATFORM_USER_CREATED",
   PLATFORM_USER_UPDATED: "PLATFORM_USER_UPDATED",
@@ -56,7 +58,8 @@ export const ACTIVITY_ACTION = {
 export type ActivityAction = (typeof ACTIVITY_ACTION)[keyof typeof ACTIVITY_ACTION]
 
 /** Área de cada ação — decide o ícone e agrupa o filtro da tela de auditoria. */
-export type ActivityArea = "acesso" | "usuarios" | "apacs" | "oficios" | "almoxarifado" | "vacinacao" | "suporte"
+export type ActivityArea =
+  "acesso" | "usuarios" | "apacs" | "oficios" | "almoxarifado" | "vacinacao" | "assistente" | "suporte"
 
 export const ACTIVITY_AREA_LABEL: Record<ActivityArea, string> = {
   acesso: "Acesso",
@@ -65,6 +68,7 @@ export const ACTIVITY_AREA_LABEL: Record<ActivityArea, string> = {
   oficios: "Documentos",
   almoxarifado: "Almoxarifado",
   vacinacao: "Vacinação infantil",
+  assistente: "Assistente",
   suporte: "Suporte da plataforma",
 }
 
@@ -107,6 +111,7 @@ export const ACTIVITY_ACTION_META: Record<ActivityAction, { label: string; area:
   VACCINATION_CALENDAR_ENTRY_RESTORED: { label: "Restaurou dose ao padrão PNI", area: "vacinacao" },
   VACCINATION_VACCINE_CREATED: { label: "Cadastrou vacina", area: "vacinacao" },
   VACCINATION_VACCINE_UPDATED: { label: "Alterou vacina", area: "vacinacao" },
+  ASSISTANT_MESSAGE_BLOCKED: { label: "Mensagem bloqueada no assistente", area: "assistente" },
   PLATFORM_TENANT_CREATED: { label: "Cadastrou o município", area: "suporte" },
   PLATFORM_USER_CREATED: { label: "Criou usuário", area: "suporte" },
   PLATFORM_USER_UPDATED: { label: "Alterou usuário", area: "suporte" },
@@ -187,6 +192,22 @@ function calendarChanges(details: Record<string, unknown>) {
   if (typeof changes !== "object" || changes === null) return null
   const keys = Object.keys(changes)
   return keys.length === 0 ? null : `Campos: ${keys.map((key) => CALENDAR_FIELD_LABEL[key] ?? key).join(", ")}`
+}
+
+/** `details.reasons` do bloqueio do assistente: só as categorias, nunca o texto digitado. */
+const BLOCKED_REASON_LABEL: Record<string, string> = {
+  NUMERO: "número",
+  EMAIL: "e-mail",
+  DATA: "data",
+  NOME: "nome",
+  ENDERECO: "endereço",
+}
+
+function blockedReasons(details: Record<string, unknown>) {
+  const reasons = Array.isArray(details.reasons)
+    ? details.reasons.filter((r): r is string => typeof r === "string")
+    : []
+  return reasons.length === 0 ? null : `Motivo: ${reasons.map((r) => BLOCKED_REASON_LABEL[r] ?? r).join(", ")}`
 }
 
 export type ActivityDescription = {
@@ -356,6 +377,8 @@ export function describeActivity(log: ActivityLogDto): ActivityDescription {
       return { ...base, text: name === null ? "cadastrou uma vacina" : `cadastrou a vacina ${name}`, detail: null }
     case ACTIVITY_ACTION.VACCINATION_VACCINE_UPDATED:
       return { ...base, text: "alterou uma vacina do catálogo", detail: calendarChanges(details) }
+    case ACTIVITY_ACTION.ASSISTANT_MESSAGE_BLOCKED:
+      return { ...base, text: "teve uma mensagem bloqueada no assistente de ajuda", detail: blockedReasons(details) }
     default:
       return { ...base, text: log.action, detail: null }
   }
