@@ -185,10 +185,9 @@ export const LABORATORY_OVERBOOK_ROLES: readonly UserRole[] = ["COORDENADOR_LABO
 
 /**
  * Cargos que trabalham o laboratório em **modo de teste** (sem API, tudo no `sessionStorage`, `src/lib/laboratory-sandbox.ts`).
- * Temporário: o backend do laboratório ainda não está no ar, então todos os cargos do módulo usam os dados de exemplo.
- * Para ligar a API, esvazie a lista (`[]`).
+ * Vazia: todos usam a API. O modo de teste continua no código para uma nova trava de teste.
  */
-export const LABORATORY_SANDBOX_ROLES: readonly UserRole[] = LABORATORY_ROLES
+export const LABORATORY_SANDBOX_ROLES: readonly UserRole[] = []
 
 export function canAccessLaboratory(role: UserRole) {
   return LABORATORY_ROLES.includes(role)
