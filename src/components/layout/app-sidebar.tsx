@@ -55,6 +55,8 @@ type NavSubItem = {
   url: string
   /** Ausente = qualquer cargo que veja o módulo. */
   roles?: readonly UserRole[]
+  /** Outra rota que também deixa este item marcado (página aberta por um botão, fora do menu). */
+  activeAlias?: string
 }
 
 type NavItem = {
@@ -91,11 +93,14 @@ const NAV_ITEMS: NavItem[] = [
     icon: LaboratorioIcon,
     url: "/laboratorio",
     roles: LABORATORY_ROLES,
-    children: LABORATORY_SECTIONS.map((section) => ({
+    children: LABORATORY_SECTIONS.filter((section) => section.hidden !== true).map((section) => ({
       title: section.title,
       icon: section.icon,
       url: `/laboratorio/${section.slug}`,
       roles: section.roles,
+      activeAlias: LABORATORY_SECTIONS.find((other) => other.parent === section.slug)
+        ? `/laboratorio/${LABORATORY_SECTIONS.find((other) => other.parent === section.slug)?.slug}`
+        : undefined,
     })),
   },
   { title: "Almoxarifado", icon: AlmoxarifadoIcon, url: "/almoxarifado", roles: ITEM_ROLES },
@@ -166,7 +171,10 @@ function NavGroup({ item, url, pages }: { item: NavItem; url: string; pages: rea
           <SidebarMenuSub className="mt-1">
             {pages.map((child) => (
               <SidebarMenuSubItem key={child.url}>
-                <SidebarMenuSubButton isActive={pathname === child.url} render={<Link to={child.url} />}>
+                <SidebarMenuSubButton
+                  isActive={pathname === child.url || pathname === child.activeAlias}
+                  render={<Link to={child.url} />}
+                >
                   <child.icon />
                   <span>{child.title}</span>
                 </SidebarMenuSubButton>

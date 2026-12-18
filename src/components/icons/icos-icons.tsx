@@ -206,3 +206,35 @@ export function LaboratorioIcon(props: IcosIconProps) {
     </IcosIcon>
   )
 }
+
+/** Ficha de exame: prancheta com linhas e a presilha em destaque. */
+export function FichasIcon(props: IcosIconProps) {
+  return (
+    <IcosIcon {...props}>
+      <path d="M9 5H6.5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2H15M8 12h8M8 16h5" />
+      <rect className={ACCENT_FILL} x="9" y="2.5" width="6" height="4.5" rx="1.4" />
+    </IcosIcon>
+  )
+}
+
+/** Calendário com o horário marcado em destaque. */
+export function AgendamentosIcon(props: IcosIconProps) {
+  return (
+    <IcosIcon {...props}>
+      <rect x="3.5" y="5" width="17" height="15.5" rx="3.5" />
+      <path d="M8 3v4M16 3v4M3.5 10h17" />
+      <path className={ACCENT} d="m9.3 15 2 2 3.6-3.8" />
+    </IcosIcon>
+  )
+}
+
+/** Laudo com a lupa sobre o resultado. */
+export function ResultadosIcon(props: IcosIconProps) {
+  return (
+    <IcosIcon {...props}>
+      <path d="M18 10.5V5.5a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h5M8.5 8h6M8.5 11.5h3" />
+      <circle className={ACCENT_FILL} cx="16.2" cy="15.6" r="3.4" />
+      <path className={ACCENT} d="m18.8 18.2 2.4 2.4" />
+    </IcosIcon>
+  )
+}

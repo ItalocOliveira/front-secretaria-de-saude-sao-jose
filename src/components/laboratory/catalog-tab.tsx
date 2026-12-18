@@ -1,5 +1,6 @@
 import { useState } from "react"
-import { PlusIcon } from "lucide-react"
+import { Link } from "react-router"
+import { ArrowLeftIcon, PlusIcon } from "lucide-react"
 
 import { MAX_NAME_LENGTH } from "@/lib/field-limits"
 import { useCreateLabCatalogExam, useLabCatalog, useToggleLabCatalogExam } from "@/hooks/use-laboratory"
@@ -31,6 +32,10 @@ export function CatalogTab() {
 
   return (
     <div className="flex flex-col gap-4">
+      <Button className="self-start" variant="outline" nativeButton={false} render={<Link to="/laboratorio/fichas" />}>
+        <ArrowLeftIcon data-icon="inline-start" />
+        Voltar às fichas
+      </Button>
       <Card>
         <CardHeader>
           <CardTitle className="text-base font-semibold">Novo exame do município</CardTitle>

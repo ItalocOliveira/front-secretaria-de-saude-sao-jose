@@ -33,12 +33,11 @@ import { AgendaTab } from "@/components/vaccination/agenda-tab"
 import { CalendarTab } from "@/components/vaccination/calendar-tab"
 import { ChildrenTab } from "@/components/vaccination/children-tab"
 import { ProfessionalsTab } from "@/components/vaccination/professionals-tab"
-import { AssetsTab } from "@/components/laboratory/assets-tab"
 import { CatalogTab } from "@/components/laboratory/catalog-tab"
 import { LaboratoryAgendaTab } from "@/components/laboratory/agenda-tab"
 import { LaboratoryIndexRedirect } from "@/components/laboratory/laboratory-index-redirect"
 import { OrdersTab } from "@/components/laboratory/orders-tab"
-import { StockTab } from "@/components/laboratory/stock-tab"
+import { InventoryTab } from "@/components/laboratory/inventory-tab"
 import { VaccinationIndexRedirect } from "@/components/vaccination/vaccination-index-redirect"
 
 export const router = createBrowserRouter([
@@ -101,18 +100,16 @@ export const router = createBrowserRouter([
                     errorElement: <RouteErrorBoundary />,
                     children: [
                       { index: true, element: <LaboratoryIndexRedirect /> },
-                      { path: "fichas", element: <OrdersTab /> },
-                      { path: "agenda", element: <LaboratoryAgendaTab /> },
+                      { path: "fichas", element: <OrdersTab view="fichas" /> },
+                      { path: "agendamentos", element: <LaboratoryAgendaTab /> },
+                      { path: "resultados", element: <OrdersTab view="resultados" /> },
                       {
                         element: <RequireRole allowed={LABORATORY_CONFIG_ROLES} />,
-                        children: [{ path: "exames", element: <CatalogTab /> }],
+                        children: [{ path: "catalogo", element: <CatalogTab /> }],
                       },
                       {
                         element: <RequireRole allowed={LABORATORY_STOCK_ROLES} />,
-                        children: [
-                          { path: "estoque", element: <StockTab /> },
-                          { path: "equipamentos", element: <AssetsTab /> },
-                        ],
+                        children: [{ path: "almoxarifado", element: <InventoryTab /> }],
                       },
                     ],
                   },
