@@ -330,21 +330,11 @@ function buildSeed(): Store {
   // Um horário já passado (hoje 00:00) deixa o tester marcar "realizado"/"ausente" sem esperar.
   const past = slot("UNIDADE", `${day}T00:00`, 5)
   const slots: StoredSlot[] = [past]
-  // Agenda de exemplo: três dias já passados, hoje à tarde e as próximas duas semanas.
-  for (const offset of [-3, -2, -1]) {
-    const date = addDays(day, offset)
-    for (const time of ["08:00", "08:30", "09:00"]) slots.push(slot("UNIDADE", `${date}T${time}`, 2))
-    slots.push(slot("DOMICILIO", `${date}T14:00`, 3))
-  }
-  slots.push(slot("UNIDADE", `${day}T14:00`, 2), slot("DOMICILIO", `${day}T15:00`, 3))
-  for (let offset = 1; offset <= 14; offset++) {
+  for (const offset of [1, 2, 3]) {
     const date = addDays(day, offset)
     for (const time of ["08:00", "08:30", "09:00", "09:30"]) slots.push(slot("UNIDADE", `${date}T${time}`, 2))
-    if (offset % 2 === 1) slots.push(slot("DOMICILIO", `${date}T14:00`, 3))
+    slots.push(slot("DOMICILIO", `${date}T14:00`, 3))
   }
-  slots[slots.length - 1].blocked = true
-  const slotAt = (offset: number, time: string, location: LabLocation = "UNIDADE") =>
-    (slots.find((item) => item.startsAt === `${addDays(day, offset)}T${time}` && item.location === location) ?? past).id
 
   const order = (
     number: number,
@@ -352,111 +342,31 @@ function buildSeed(): Store {
     location: LabLocation,
     documentLabel: string,
     examNames: string[],
-    slotId: string | null,
-    state: LabOrderState = "ABERTO",
-    address: string | null = null
-  ): StoredOrder => {
-    const when = slots.find((item) => item.id === slotId)?.startsAt ?? null
-    const stamp =
-      state === "REALIZADO" && when !== null && when.slice(0, 10) === day
-        ? created
-        : `${addDays(day, -4)}T09:00:00.000Z`
-    return {
-      id: uuid(),
-      number,
-      state,
-      createdAt: slotId === null ? created : `${addDays(day, -5)}T10:00:00.000Z`,
-      updatedAt: stamp,
-      location,
-      name,
-      requester: doctors[number % doctors.length].name,
-      requesterId: doctors[number % doctors.length].id,
-      documentLabel,
-      phone: `8399${String(1000000 + number * 7919).slice(-7)}`,
-      address: location === "DOMICILIO" ? (address ?? "Rua das Flores, 10, Centro, São José dos Ramos") : null,
-      notes: number % 4 === 0 ? "Paciente em jejum de 12 horas." : null,
-      examIds: examNames.map((examName) => exams.find((exam) => exam.name === examName)?.id ?? ""),
-      slotId,
-      overbooked: false,
-      events: state === "ABERTO" ? [] : [{ action: state, created_at: stamp }],
-      history: [],
-    }
-  }
+    slotId: string | null
+  ): StoredOrder => ({
+    id: uuid(),
+    number,
+    state: "ABERTO",
+    createdAt: created,
+    updatedAt: created,
+    location,
+    name,
+    requester: doctors[0].name,
+    requesterId: doctors[0].id,
+    documentLabel,
+    phone: "83999990000",
+    address: location === "DOMICILIO" ? "Rua das Flores, 10, Centro, São José dos Ramos" : null,
+    notes: null,
+    examIds: examNames.map((examName) => exams.find((exam) => exam.name === examName)?.id ?? ""),
+    slotId,
+    overbooked: false,
+    events: [],
+    history: [],
+  })
   const orders = [
     order(1, "Maria da Silva", "UNIDADE", "CPF ••• 4725", ["Hemograma completo", "Glicemia de jejum"], past.id),
     order(2, "João Pereira", "DOMICILIO", "CNS ••• 1180", ["Colesterol total", "Triglicerídeos"], null),
     order(3, "Ana Souza", "UNIDADE", "CPF ••• 0914", ["TSH"], null),
-    order(4, "Carlos Eduardo Lima", "UNIDADE", "CPF ••• 3321", ["Ureia", "Creatinina"], slotAt(0, "14:00")),
-    order(
-      5,
-      "Francisca das Chagas",
-      "DOMICILIO",
-      "CNS ••• 7745",
-      ["Glicemia de jejum", "TSH"],
-      slotAt(0, "15:00", "DOMICILIO"),
-      "ABERTO",
-      "Sítio Boa Vista, s/n, Zona Rural"
-    ),
-    order(
-      6,
-      "Antônio Ferreira",
-      "DOMICILIO",
-      "CPF ••• 8812",
-      ["Hemograma completo"],
-      slotAt(1, "14:00", "DOMICILIO"),
-      "ABERTO",
-      "Rua José Américo, 233, Bairro Novo"
-    ),
-    order(
-      7,
-      "Luciana Barbosa",
-      "UNIDADE",
-      "CPF ••• 5568",
-      ["Urina tipo I", "Parasitológico de fezes"],
-      slotAt(1, "08:00")
-    ),
-    order(8, "Pedro Henrique Alves", "UNIDADE", "CNS ••• 2093", ["Vitamina D"], slotAt(2, "08:30")),
-    order(
-      9,
-      "Josefa Maria Nunes",
-      "DOMICILIO",
-      "CNS ••• 6640",
-      ["Colesterol total", "TGO (AST)", "TGP (ALT)"],
-      slotAt(3, "14:00", "DOMICILIO"),
-      "ABERTO",
-      "Rua Santa Luzia, 87, Centro"
-    ),
-    order(10, "Rita de Cássia Moura", "UNIDADE", "CPF ••• 1207", ["Beta-HCG"], slotAt(-2, "08:00"), "REALIZADO"),
-    order(
-      11,
-      "Marcos Vinícius Dias",
-      "UNIDADE",
-      "CPF ••• 9054",
-      ["Hemograma completo", "Ureia"],
-      slotAt(-2, "08:30"),
-      "REALIZADO"
-    ),
-    order(
-      12,
-      "Teresinha Cavalcanti",
-      "DOMICILIO",
-      "CNS ••• 3318",
-      ["Glicemia de jejum"],
-      slotAt(-1, "14:00", "DOMICILIO"),
-      "REALIZADO",
-      "Rua do Rosário, 12, Centro"
-    ),
-    order(13, "Gabriel Santos", "UNIDADE", "CPF ••• 4486", ["PSA total"], slotAt(-1, "08:00"), "AUSENTE"),
-    order(14, "Helena Rocha", "UNIDADE", "CPF ••• 7731", ["TSH", "Vitamina D"], slotAt(-3, "09:00"), "REALIZADO"),
-    order(15, "Raimundo Nonato", "UNIDADE", "CNS ••• 5102", ["Creatinina"], slotAt(4, "09:00"), "CANCELADO"),
-    order(
-      16,
-      "Sandra Regina Gomes",
-      "UNIDADE",
-      "CPF ••• 2269",
-      ["Hemograma completo", "Glicemia de jejum", "Colesterol total"],
-      null
-    ),
   ]
   orders[0].history.push({
     authorized_name: null,
@@ -465,97 +375,15 @@ function buildSeed(): Store {
     created_at: created,
     reason: null,
   })
-  // Pedidos de visita já feitos hoje: um realizado agora, para o indicador "Realizados hoje".
-  orders[3].state = "REALIZADO"
-  orders[3].updatedAt = created
-  orders[3].events.push({ action: "REALIZADO", created_at: created })
-  for (const item of orders) {
-    const placed = slots.find((entry) => entry.id === item.slotId)
-    if (placed !== undefined && item.history.length === 0) {
-      item.history.push({
-        authorized_name: null,
-        starts_at: placed.startsAt,
-        previous_at: null,
-        created_at: item.createdAt,
-        reason: null,
-      })
-    }
-  }
-
-  // Laudos de exemplo (só os registros: o arquivo PDF não existe no modo de teste, então não abre).
-  const report = (target: StoredOrder, examNames: string[], extra: Partial<StoredReport> = {}): StoredReport => ({
-    id: uuid(),
-    orderId: target.id,
-    examIds: examNames.map((examName) => exams.find((exam) => exam.name === examName)?.id ?? ""),
-    notes: null,
-    version: 1,
-    replacesId: null,
-    correctionReason: null,
-    confirmedAt: created,
-    loadedDigest: null,
-    releasedAt: null,
-    releasedName: null,
-    supersededAt: null,
-    rejectedAt: null,
-    rejectionReason: null,
-    ...extra,
-  })
-  const released = { loadedDigest: "0".repeat(64), releasedAt: created, releasedName: "Dra. Camila Torres" }
-  const original = report(orders[9], ["Beta-HCG"], { ...released, supersededAt: created })
-  const reports: StoredReport[] = [
-    report(orders[9], ["Beta-HCG"], {
-      ...released,
-      version: 2,
-      replacesId: original.id,
-      correctionReason: "Valor de referência corrigido.",
-    }),
-    original,
-    report(orders[10], ["Hemograma completo", "Ureia"], released),
-    report(orders[11], ["Glicemia de jejum"]),
-    report(orders[13], ["TSH"], released),
-  ]
 
   const stock: StoredStockItem[] = [
     { id: uuid(), name: "Tubo EDTA 4 mL", protocol_number: 1, unit: "caixa", shelf: "A1", minimum: 5 },
     { id: uuid(), name: "Reagente de glicose", protocol_number: 2, unit: "frasco", shelf: "B2", minimum: 4 },
-    { id: uuid(), name: "Ponteira 200 µL", protocol_number: 3, unit: "pacote", shelf: "A3", minimum: 10 },
-    { id: uuid(), name: "Lâmina para microscopia", protocol_number: 4, unit: "caixa", shelf: "C1", minimum: 6 },
-    { id: uuid(), name: "Reagente de colesterol", protocol_number: 5, unit: "frasco", shelf: "B3", minimum: 3 },
-    { id: uuid(), name: "Tira de urina", protocol_number: 6, unit: "frasco", shelf: "C2", minimum: 2 },
   ]
   const nextYear = addDays(day, 365)
   const lots: StoredLot[] = [
     { id: uuid(), item_id: stock[0].id, code: "EDTA-001", expiry: nextYear, amount: 12 },
     { id: uuid(), item_id: stock[1].id, code: "GLI-077", expiry: addDays(day, 120), amount: 3 },
-    { id: uuid(), item_id: stock[2].id, code: "PON-310", expiry: nextYear, amount: 40 },
-    { id: uuid(), item_id: stock[3].id, code: "LAM-052", expiry: addDays(day, 300), amount: 9 },
-    { id: uuid(), item_id: stock[4].id, code: "COL-204", expiry: addDays(day, 25), amount: 5 },
-    { id: uuid(), item_id: stock[5].id, code: "URI-118", expiry: addDays(day, 200), amount: 6 },
-  ]
-  const movement = (
-    itemIndex: number,
-    operation: "ENTRADA" | "SAIDA",
-    amount: number,
-    daysAgo: number,
-    note: string
-  ) => ({
-    id: uuid(),
-    item_id: stock[itemIndex].id,
-    name: stock[itemIndex].name,
-    lot: lots.find((lot) => lot.item_id === stock[itemIndex].id)?.code ?? "",
-    operation,
-    amount,
-    actor: TESTER_NAME,
-    destination: operation === "SAIDA" ? "Bancada" : null,
-    note,
-    created_at: `${addDays(day, -daysAgo)}T11:00:00.000Z`,
-  })
-  const movements: StoredMovement[] = [
-    movement(0, "ENTRADA", 20, 6, "Compra mensal"),
-    movement(0, "SAIDA", 8, 3, "Coletas da semana"),
-    movement(1, "ENTRADA", 5, 5, "Reposição"),
-    movement(1, "SAIDA", 2, 1, "Rotina de bioquímica"),
-    movement(2, "ENTRADA", 40, 2, "Compra mensal"),
   ]
   const asset: StoredAsset = {
     id: uuid(),
@@ -565,25 +393,6 @@ function buildSeed(): Store {
     supplies: [stock[0].id],
     services: [],
   }
-  const assets: StoredAsset[] = [
-    asset,
-    {
-      id: uuid(),
-      code: "BIO-02",
-      name: "Analisador bioquímico",
-      sector: "Bioquímica",
-      supplies: [stock[1].id, stock[4].id],
-      services: [],
-    },
-    {
-      id: uuid(),
-      code: "MIC-01",
-      name: "Microscópio binocular",
-      sector: "Parasitologia",
-      supplies: [stock[3].id],
-      services: [],
-    },
-  ]
 
   return {
     version: 1,
@@ -593,11 +402,11 @@ function buildSeed(): Store {
     exams,
     slots,
     orders,
-    reports,
+    reports: [],
     stock,
     lots,
-    movements,
-    assets,
+    movements: [],
+    assets: [asset],
   }
 }
 
