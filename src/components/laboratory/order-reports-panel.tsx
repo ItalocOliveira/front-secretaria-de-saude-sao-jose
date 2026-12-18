@@ -1,0 +1,478 @@
+import { useRef, useState } from "react"
+import { CornerUpLeftIcon, FileCheckIcon, FileSearchIcon, PencilLineIcon, UploadIcon } from "lucide-react"
+
+import type { LabOrderDetail, LabReportItem } from "@/api/laboratory"
+import {
+  LAB_MAX_PDF_BYTES,
+  LAB_MAX_REASON_LENGTH,
+  LAB_REPORT_SITUATION_BADGE,
+  LAB_REPORT_SITUATION_LABEL,
+  formatInstant,
+  reportSituation,
+} from "@/lib/laboratory"
+import { MAX_TEXT_LENGTH } from "@/lib/field-limits"
+import {
+  useCorrectLabReport,
+  useLabReports,
+  useOpenLabReport,
+  useRejectLabReport,
+  useReleaseLabReport,
+  useReloadOnConflict,
+  useSendLabReport,
+} from "@/hooks/use-laboratory"
+import { MutationError } from "@/components/laboratory/mutation-error"
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import { Checkbox } from "@/components/ui/checkbox"
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
+import { Field, FieldDescription, FieldLabel } from "@/components/ui/field"
+import { Input } from "@/components/ui/input"
+import { Skeleton } from "@/components/ui/skeleton"
+import { Spinner } from "@/components/ui/spinner"
+import { Textarea } from "@/components/ui/textarea"
+import { toast } from "@/components/ui/toast"
+
+/** Valida o arquivo antes de enviar (a API confere de novo e apaga o que recusa). */
+function checkPdf(file: File | null): string | null {
+  if (file === null) return "Escolha o arquivo PDF do laudo."
+  if (file.type !== "application/pdf") return "O arquivo precisa ser um PDF."
+  if (file.size > LAB_MAX_PDF_BYTES) return "O PDF passa de 20 MB. Envie um arquivo menor."
+  return null
+}
+
+function PdfField({
+  id,
+  onChange,
+  error,
+}: {
+  id: string
+  onChange: (file: File | null) => void
+  error: string | null
+}) {
+  const ref = useRef<HTMLInputElement>(null)
+  return (
+    <Field data-invalid={error !== null}>
+      <FieldLabel htmlFor={id}>Arquivo do laudo (PDF, até 20 MB)</FieldLabel>
+      <Input
+        id={id}
+        ref={ref}
+        type="file"
+        accept="application/pdf"
+        aria-invalid={error !== null}
+        onChange={(event) => onChange(event.target.files?.[0] ?? null)}
+      />
+      {error === null ? null : <FieldDescription className="text-destructive">{error}</FieldDescription>}
+    </Field>
+  )
+}
+
+function RejectDialog({
+  report,
+  open,
+  onOpenChange,
+}: {
+  report: LabReportItem
+  open: boolean
+  onOpenChange: (open: boolean) => void
+}) {
+  const [reason, setReason] = useState("")
+  const reject = useRejectLabReport()
+  const onConflict = useReloadOnConflict()
+
+  const close = () => {
+    reject.reset()
+    setReason("")
+    onOpenChange(false)
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={(next) => (next ? null : close())}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Devolver laudo</DialogTitle>
+          <DialogDescription>O laudo volta para quem enviou. A justificativa fica registrada.</DialogDescription>
+        </DialogHeader>
+        <MutationError error={reject.error} title="Não foi possível devolver" />
+        <Field>
+          <FieldLabel htmlFor={`lab-devolver-${report.id}`}>Justificativa</FieldLabel>
+          <Textarea
+            id={`lab-devolver-${report.id}`}
+            rows={3}
+            maxLength={LAB_MAX_REASON_LENGTH}
+            value={reason}
+            onChange={(event) => setReason(event.target.value)}
+          />
+        </Field>
+        <DialogFooter>
+          <DialogClose
+            render={
+              <Button variant="outline" onClick={close}>
+                Cancelar
+              </Button>
+            }
+          />
+          <Button
+            variant="destructive"
+            disabled={reject.isPending || reason.trim() === ""}
+            onClick={() =>
+              reject.mutate(
+                { id: report.id, reason: reason.trim() },
+                {
+                  onSuccess: () => {
+                    toast.add({ title: "Laudo devolvido" })
+                    close()
+                  },
+                  onError: onConflict,
+                }
+              )
+            }
+          >
+            {reject.isPending ? <Spinner data-icon="inline-start" /> : <CornerUpLeftIcon data-icon="inline-start" />}
+            Devolver laudo
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+function CorrectDialog({
+  order,
+  report,
+  open,
+  onOpenChange,
+}: {
+  order: LabOrderDetail
+  report: LabReportItem
+  open: boolean
+  onOpenChange: (open: boolean) => void
+}) {
+  const [reason, setReason] = useState("")
+  const [notes, setNotes] = useState("")
+  const [file, setFile] = useState<File | null>(null)
+  const [submitted, setSubmitted] = useState(false)
+  const correct = useCorrectLabReport()
+  const onConflict = useReloadOnConflict()
+  const fileError = submitted ? checkPdf(file) : null
+
+  const close = () => {
+    correct.reset()
+    setReason("")
+    setNotes("")
+    setFile(null)
+    setSubmitted(false)
+    onOpenChange(false)
+  }
+
+  const submit = () => {
+    setSubmitted(true)
+    if (checkPdf(file) !== null || reason.trim() === "" || file === null) return
+    correct.mutate(
+      {
+        orderId: order.id,
+        previous: report.id,
+        reason: reason.trim(),
+        notes: notes.trim() === "" ? null : notes.trim(),
+        file,
+      },
+      {
+        onSuccess: () => {
+          toast.add({ title: "Retificação enviada", description: "A nova versão vale quando for liberada." })
+          close()
+        },
+        onError: onConflict,
+      }
+    )
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={(next) => (next ? null : close())}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Retificar laudo (versão {report.version + 1})</DialogTitle>
+          <DialogDescription>A nova versão só substitui a atual depois de conferida e liberada.</DialogDescription>
+        </DialogHeader>
+        <MutationError error={correct.error} title="Não foi possível enviar a retificação" />
+        <Field data-invalid={submitted && reason.trim() === ""}>
+          <FieldLabel htmlFor={`lab-retificar-${report.id}`}>Motivo da retificação</FieldLabel>
+          <Textarea
+            id={`lab-retificar-${report.id}`}
+            rows={2}
+            maxLength={LAB_MAX_REASON_LENGTH}
+            value={reason}
+            onChange={(event) => setReason(event.target.value)}
+          />
+        </Field>
+        <PdfField id={`lab-retificar-pdf-${report.id}`} onChange={setFile} error={fileError} />
+        <Field>
+          <FieldLabel htmlFor={`lab-retificar-obs-${report.id}`}>Observação</FieldLabel>
+          <Textarea
+            id={`lab-retificar-obs-${report.id}`}
+            rows={2}
+            maxLength={MAX_TEXT_LENGTH}
+            value={notes}
+            onChange={(event) => setNotes(event.target.value)}
+          />
+          <FieldDescription>Opcional.</FieldDescription>
+        </Field>
+        <DialogFooter>
+          <DialogClose
+            render={
+              <Button variant="outline" onClick={close}>
+                Cancelar
+              </Button>
+            }
+          />
+          <Button disabled={correct.isPending} onClick={submit}>
+            {correct.isPending ? <Spinner data-icon="inline-start" /> : <UploadIcon data-icon="inline-start" />}
+            Enviar retificação
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+function ReportCard({
+  order,
+  report,
+  checked,
+  onChecked,
+}: {
+  order: LabOrderDetail
+  report: LabReportItem
+  checked: boolean
+  onChecked: (id: string) => void
+}) {
+  const open = useOpenLabReport()
+  const release = useReleaseLabReport()
+  const onConflict = useReloadOnConflict()
+  const [rejecting, setRejecting] = useState(false)
+  const [correcting, setCorrecting] = useState(false)
+  const situation = reportSituation(report)
+  const names = report.exam_ids.map(
+    (id) => order.selections.find((selection) => selection.exam_id === id)?.name ?? "Exame removido"
+  )
+
+  return (
+    <li className="flex flex-col gap-2 rounded-lg border p-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-sm font-medium">Versão {report.version}</span>
+        <Badge variant={LAB_REPORT_SITUATION_BADGE[situation]}>{LAB_REPORT_SITUATION_LABEL[situation]}</Badge>
+        <span className="text-[0.8125rem] text-muted-foreground tabular-nums">
+          Confirmado em {formatInstant(report.confirmed_at)}
+        </span>
+      </div>
+      <div className="flex flex-wrap gap-1.5">
+        {names.map((name) => (
+          <Badge key={name} variant="outline">
+            {name}
+          </Badge>
+        ))}
+      </div>
+      {report.released_at === null ? null : (
+        <p className="text-sm text-muted-foreground">
+          Liberado por {report.released_name ?? "—"} em {formatInstant(report.released_at)}.
+        </p>
+      )}
+      {report.correction_reason === null ? null : (
+        <p className="text-sm">Motivo da retificação: {report.correction_reason}</p>
+      )}
+      {report.rejection_reason === null ? null : <p className="text-sm">Devolvido: {report.rejection_reason}</p>}
+      {report.notes === null ? null : <p className="text-sm text-muted-foreground">Observação: {report.notes}</p>}
+
+      <MutationError error={open.error ?? release.error} title="Não foi possível concluir" />
+
+      <div className="flex flex-wrap gap-2">
+        {situation === "SUBSTITUIDO" ? null : (
+          <Button
+            size="sm"
+            variant="outline"
+            disabled={open.isPending}
+            onClick={() => open.mutate(report.id, { onSuccess: () => onChecked(report.id), onError: onConflict })}
+          >
+            {open.isPending ? <Spinner data-icon="inline-start" /> : <FileSearchIcon data-icon="inline-start" />}
+            {situation === "AGUARDANDO_REVISAO" ? "Abrir PDF e conferir" : "Abrir PDF"}
+          </Button>
+        )}
+        {situation === "AGUARDANDO_REVISAO" ? (
+          <>
+            <Button
+              size="sm"
+              disabled={!checked || release.isPending}
+              title={checked ? undefined : "Abra o PDF e confira o conteúdo antes de liberar"}
+              onClick={() =>
+                release.mutate(report.id, {
+                  onSuccess: () => toast.add({ title: "Laudo liberado" }),
+                  onError: onConflict,
+                })
+              }
+            >
+              {release.isPending ? <Spinner data-icon="inline-start" /> : <FileCheckIcon data-icon="inline-start" />}
+              Liberar laudo
+            </Button>
+            <Button size="sm" variant="outline" onClick={() => setRejecting(true)}>
+              <CornerUpLeftIcon data-icon="inline-start" />
+              Devolver
+            </Button>
+          </>
+        ) : null}
+        {situation === "LIBERADO" ? (
+          <Button size="sm" variant="outline" onClick={() => setCorrecting(true)}>
+            <PencilLineIcon data-icon="inline-start" />
+            Retificar
+          </Button>
+        ) : null}
+      </div>
+
+      <RejectDialog report={report} open={rejecting} onOpenChange={setRejecting} />
+      <CorrectDialog order={order} report={report} open={correcting} onOpenChange={setCorrecting} />
+    </li>
+  )
+}
+
+function SendReportForm({ order, pendingExamIds }: { order: LabOrderDetail; pendingExamIds: string[] }) {
+  const [exams, setExams] = useState<string[]>([])
+  const [notes, setNotes] = useState("")
+  const [file, setFile] = useState<File | null>(null)
+  const [fileKey, setFileKey] = useState(0)
+  const [submitted, setSubmitted] = useState(false)
+  const send = useSendLabReport()
+  const onConflict = useReloadOnConflict()
+  const fileError = submitted ? checkPdf(file) : null
+  const noExams = submitted && exams.length === 0
+
+  const submit = () => {
+    setSubmitted(true)
+    if (checkPdf(file) !== null || exams.length === 0 || file === null) return
+    send.mutate(
+      { orderId: order.id, exams, notes: notes.trim() === "" ? null : notes.trim(), file },
+      {
+        onSuccess: () => {
+          toast.add({ title: "Laudo enviado", description: "Agora ele aguarda a conferência de quem vai liberar." })
+          setExams([])
+          setNotes("")
+          setFile(null)
+          setFileKey((key) => key + 1)
+          setSubmitted(false)
+        },
+        onError: onConflict,
+      }
+    )
+  }
+
+  return (
+    <section className="flex flex-col gap-3 rounded-lg border p-3">
+      <h3 className="text-sm font-medium">Enviar laudo</h3>
+      <MutationError error={send.error} title="Não foi possível enviar o laudo" />
+      <Field data-invalid={noExams}>
+        <FieldLabel>Exames cobertos por este PDF</FieldLabel>
+        <div className="grid grid-cols-1 gap-1.5 sm:grid-cols-2">
+          {order.selections
+            .filter((selection) => pendingExamIds.includes(selection.exam_id))
+            .map((selection) => (
+              <label key={selection.exam_id} className="flex items-center gap-2 text-sm">
+                <Checkbox
+                  checked={exams.includes(selection.exam_id)}
+                  onCheckedChange={(checked) =>
+                    setExams(checked ? [...exams, selection.exam_id] : exams.filter((id) => id !== selection.exam_id))
+                  }
+                />
+                {selection.name}
+              </label>
+            ))}
+        </div>
+        {noExams ? (
+          <FieldDescription className="text-destructive">Selecione ao menos um exame.</FieldDescription>
+        ) : null}
+      </Field>
+      <PdfField key={fileKey} id="lab-laudo-pdf" onChange={setFile} error={fileError} />
+      <Field>
+        <FieldLabel htmlFor="lab-laudo-obs">Observação</FieldLabel>
+        <Textarea
+          id="lab-laudo-obs"
+          rows={2}
+          maxLength={MAX_TEXT_LENGTH}
+          value={notes}
+          onChange={(event) => setNotes(event.target.value)}
+        />
+        <FieldDescription>Opcional.</FieldDescription>
+      </Field>
+      <div>
+        <Button size="sm" disabled={send.isPending} onClick={submit}>
+          {send.isPending ? <Spinner data-icon="inline-start" /> : <UploadIcon data-icon="inline-start" />}
+          Enviar laudo
+        </Button>
+      </div>
+    </section>
+  )
+}
+
+/**
+ * Laudos de um pedido, passo a passo: enviar o PDF (envio + confirmação), conferir o conteúdo (abre o PDF, calcula o
+ * SHA-256 e avisa a API), liberar ou devolver, e retificar um laudo já liberado (versão nova, que só substitui a atual
+ * quando liberada). Nada aqui abre o PDF sem clique.
+ */
+export function OrderReportsPanel({ order }: { order: LabOrderDetail }) {
+  const { data: reports, isPending, error } = useLabReports(order.id)
+  const [checked, setChecked] = useState<string[]>([])
+
+  const blocked = order.state === "CANCELADO" || order.state === "AUSENTE"
+  const covered = new Set(
+    (reports ?? [])
+      .filter((report) => report.rejected_at === null && report.superseded_at === null)
+      .flatMap((report) => report.exam_ids)
+  )
+  const pendingExamIds = order.selections.map((selection) => selection.exam_id).filter((id) => !covered.has(id))
+
+  return (
+    <div className="flex flex-col gap-4">
+      {error === null ? null : (
+        <Alert variant="destructive">
+          <AlertTitle>Não foi possível carregar os laudos</AlertTitle>
+          <AlertDescription>{error.message}</AlertDescription>
+        </Alert>
+      )}
+      {isPending ? <Skeleton className="h-24 w-full" /> : null}
+
+      {reports === undefined || reports.length === 0 ? (
+        isPending ? null : (
+          <p className="text-sm text-muted-foreground">Nenhum laudo enviado ainda.</p>
+        )
+      ) : (
+        <ul className="flex flex-col gap-3">
+          {reports.map((report) => (
+            <ReportCard
+              key={report.id}
+              order={order}
+              report={report}
+              checked={checked.includes(report.id)}
+              onChecked={(id) => setChecked((current) => [...current, id])}
+            />
+          ))}
+        </ul>
+      )}
+
+      {blocked ? (
+        <p className="text-sm text-muted-foreground">
+          Pedido cancelado ou ausente não aceita laudo. Reabra o pedido para enviar.
+        </p>
+      ) : pendingExamIds.length > 0 ? (
+        <SendReportForm order={order} pendingExamIds={pendingExamIds} />
+      ) : reports !== undefined ? (
+        <p className="text-sm text-muted-foreground">
+          Todos os exames do pedido já têm laudo vigente. Para corrigir, use Retificar.
+        </p>
+      ) : null}
+    </div>
+  )
+}

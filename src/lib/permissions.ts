@@ -131,6 +131,22 @@ export function canCorrectVaccination(role: UserRole) {
   return VACCINATION_CORRECT_ROLES.includes(role)
 }
 
+/**
+ * Módulo de laboratório (comunicado 2026-12-17-modulo-laboratorio). **Trava de teste:** a API liberou o módulo só
+ * para o `TESTER` e ele roda em modo de teste (nada vai para a API, tudo no `sessionStorage` —
+ * `src/lib/laboratory-sandbox.ts`). No lançamento, acrescente os cargos de acesso total e os cinco cargos do
+ * laboratório aqui, esvazie `LABORATORY_SANDBOX_ROLES` e ative as listas por grupo (Config, Laudos, Estoque,
+ * Liberar e Encaixe) do comunicado — no modo de teste o `TESTER` faz tudo.
+ */
+export const LABORATORY_ROLES: readonly UserRole[] = ["TESTER"]
+
+/** Cargos do laboratório que trabalham em modo de teste (sem API). Esvazie no lançamento. */
+export const LABORATORY_SANDBOX_ROLES: readonly UserRole[] = ["TESTER"]
+
+export function canAccessLaboratory(role: UserRole) {
+  return LABORATORY_ROLES.includes(role)
+}
+
 export function canAccessApacs(role: UserRole) {
   return APAC_ROLES.includes(role)
 }
@@ -202,6 +218,10 @@ export function homeRouteFor(role: UserRole) {
     return "/vacinacao"
   }
 
+  if (canAccessLaboratory(role)) {
+    return "/laboratorio"
+  }
+
   return canManageUsers(role) ? "/usuarios" : "/relatorios"
 }
 
@@ -232,6 +252,10 @@ export function resolveDestination(from: string | undefined, role: UserRole) {
 
   if (from.startsWith("/vacinacao")) {
     return canAccessVaccination(role) ? from : home
+  }
+
+  if (from.startsWith("/laboratorio")) {
+    return canAccessLaboratory(role) ? from : home
   }
 
   if (from.startsWith("/usuarios")) {

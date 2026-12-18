@@ -1,0 +1,402 @@
+import { useState } from "react"
+import { CheckIcon } from "lucide-react"
+
+import type { CreateLabOrderPayload, LabExam } from "@/api/laboratory"
+import { MAX_NAME_LENGTH, MAX_TEXT_LENGTH } from "@/lib/field-limits"
+import { LAB_LOCATION_LABEL, type LabLocation } from "@/lib/laboratory"
+import { isValidCpf, onlyDigits } from "@/lib/utils"
+import { formatPhone } from "@/lib/vaccination"
+import { useCreateLabOrder, useLabDoctors, useLabExams, useLabSlots } from "@/hooks/use-laboratory"
+import { SlotPicker } from "@/components/laboratory/slot-picker"
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
+import { Button } from "@/components/ui/button"
+import { Checkbox } from "@/components/ui/checkbox"
+import { Dialog, DialogClose, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field"
+import { Input } from "@/components/ui/input"
+import { NativeSelect } from "@/components/ui/native-select"
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
+import { Spinner } from "@/components/ui/spinner"
+import { Textarea } from "@/components/ui/textarea"
+import { toast } from "@/components/ui/toast"
+
+const OTHER_DOCTOR = "__outro__"
+
+type FormValues = {
+  name: string
+  document: string
+  doctorId: string
+  requester: string
+  location: LabLocation
+  street: string
+  number: string
+  district: string
+  city: string
+  reference: string
+  phone: string
+  slotId: string
+  exams: string[]
+  notes: string
+}
+
+const EMPTY: FormValues = {
+  name: "",
+  document: "",
+  doctorId: "",
+  requester: "",
+  location: "UNIDADE",
+  street: "",
+  number: "",
+  district: "",
+  city: "",
+  reference: "",
+  phone: "",
+  slotId: "",
+  exams: [],
+  notes: "",
+}
+
+type Errors = Partial<Record<"name" | "document" | "requester" | "visit" | "exams", string>>
+
+function validate(values: FormValues): Errors {
+  const errors: Errors = {}
+  if (values.name.trim() === "") errors.name = "Informe o nome do paciente."
+
+  if (values.document.length === 11) {
+    if (!isValidCpf(values.document)) errors.document = "CPF inválido."
+  } else if (values.document.length !== 15) {
+    errors.document = "Informe um CPF (11 dígitos) ou um CNS (15 dígitos)."
+  }
+
+  if ((values.doctorId === "" || values.doctorId === OTHER_DOCTOR) && values.requester.trim() === "") {
+    errors.requester = "Informe o solicitante."
+  }
+
+  if (
+    values.location === "DOMICILIO" &&
+    [values.street, values.number, values.district, values.city].some((part) => part.trim() === "")
+  ) {
+    errors.visit = "Informe rua, número, bairro e cidade da visita."
+  }
+
+  if (values.exams.length === 0) errors.exams = "Selecione ao menos um exame."
+  return errors
+}
+
+function groupByCategory(exams: LabExam[]) {
+  const groups = new Map<string, LabExam[]>()
+  for (const exam of exams) groups.set(exam.category, [...(groups.get(exam.category) ?? []), exam])
+  return [...groups.entries()].sort(([a], [b]) => a.localeCompare(b))
+}
+
+/**
+ * Cadastro de ficha de exames. CPF/CNS são conferidos e, no modo de teste, descartados. O horário é opcional: sem ele a
+ * ficha fica "aguardando agendamento".
+ */
+export function OrderFormDialog({
+  open,
+  onOpenChange,
+  onSaved,
+}: {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  onSaved?: (id: string) => void
+}) {
+  const [values, setValues] = useState<FormValues>(EMPTY)
+  const [submitted, setSubmitted] = useState(false)
+  const create = useCreateLabOrder()
+  const doctors = useLabDoctors()
+  const exams = useLabExams()
+  const slots = useLabSlots()
+
+  const errors = submitted ? validate(values) : {}
+  const patch = (partial: Partial<FormValues>) => setValues({ ...values, ...partial })
+  const availableSlots = (slots.data ?? []).filter(
+    (slot) => slot.location === values.location && !slot.blocked && slot.remaining > 0
+  )
+  const needsRequesterText = values.doctorId === "" || values.doctorId === OTHER_DOCTOR
+
+  const close = () => {
+    create.reset()
+    setValues(EMPTY)
+    setSubmitted(false)
+    onOpenChange(false)
+  }
+
+  const submit = () => {
+    setSubmitted(true)
+    if (Object.keys(validate(values)).length > 0) return
+
+    const domicile = values.location === "DOMICILIO"
+    const payload: CreateLabOrderPayload = {
+      name: values.name.trim(),
+      document: values.document,
+      requester: needsRequesterText ? values.requester.trim() : null,
+      requesterId: needsRequesterText ? null : values.doctorId,
+      location: values.location,
+      visit: domicile
+        ? {
+            street: values.street.trim(),
+            number: values.number.trim(),
+            district: values.district.trim(),
+            city: values.city.trim(),
+            reference: values.reference.trim() === "" ? null : values.reference.trim(),
+          }
+        : null,
+      phone: onlyDigits(values.phone) === "" ? null : onlyDigits(values.phone),
+      notes: values.notes.trim() === "" ? null : values.notes.trim(),
+      address: null,
+      slotId: values.slotId === "" ? null : values.slotId,
+      exams: values.exams,
+    }
+
+    create.mutate(payload, {
+      onSuccess: ({ id, number }) => {
+        toast.add({ title: "Ficha cadastrada", description: `Ficha #${number}` })
+        onSaved?.(id)
+        close()
+      },
+    })
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={(next) => (next ? null : close())}>
+      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-2xl">
+        <DialogHeader>
+          <DialogTitle>Nova ficha de exames</DialogTitle>
+        </DialogHeader>
+
+        <div className="flex flex-col gap-5">
+          {create.error === null ? null : (
+            <Alert variant="destructive">
+              <AlertTitle>Não foi possível salvar</AlertTitle>
+              <AlertDescription>{create.error.message}</AlertDescription>
+            </Alert>
+          )}
+
+          <FieldGroup className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <Field className="sm:col-span-2" data-invalid={errors.name !== undefined}>
+              <FieldLabel htmlFor="lab-nome">Nome completo do paciente</FieldLabel>
+              <Input
+                id="lab-nome"
+                maxLength={MAX_NAME_LENGTH}
+                autoComplete="off"
+                aria-invalid={errors.name !== undefined}
+                value={values.name}
+                onChange={(event) => patch({ name: event.target.value })}
+              />
+              {errors.name === undefined ? null : (
+                <FieldDescription className="text-destructive">{errors.name}</FieldDescription>
+              )}
+            </Field>
+
+            <Field data-invalid={errors.document !== undefined}>
+              <FieldLabel htmlFor="lab-documento">CPF ou CNS</FieldLabel>
+              <Input
+                id="lab-documento"
+                inputMode="numeric"
+                placeholder="Somente números"
+                maxLength={15}
+                aria-invalid={errors.document !== undefined}
+                value={values.document}
+                onChange={(event) => patch({ document: onlyDigits(event.target.value, 15) })}
+              />
+              <FieldDescription className={errors.document === undefined ? undefined : "text-destructive"}>
+                {errors.document ?? "11 dígitos (CPF) ou 15 (CNS)."}
+              </FieldDescription>
+            </Field>
+
+            <Field>
+              <FieldLabel htmlFor="lab-telefone">Telefone</FieldLabel>
+              <Input
+                id="lab-telefone"
+                type="tel"
+                inputMode="tel"
+                placeholder="(00) 00000-0000"
+                maxLength={15}
+                value={formatPhone(values.phone)}
+                onChange={(event) => patch({ phone: onlyDigits(event.target.value, 11) })}
+              />
+              <FieldDescription>Opcional.</FieldDescription>
+            </Field>
+
+            <Field data-invalid={errors.requester !== undefined}>
+              <FieldLabel htmlFor="lab-solicitante">Médico solicitante</FieldLabel>
+              <NativeSelect
+                id="lab-solicitante"
+                className="w-full"
+                value={values.doctorId}
+                onChange={(event) => patch({ doctorId: event.target.value })}
+              >
+                <option value="">Selecione…</option>
+                {(doctors.data ?? []).map((doctor) => (
+                  <option key={doctor.id} value={doctor.id}>
+                    {doctor.name}
+                  </option>
+                ))}
+                <option value={OTHER_DOCTOR}>Outro (digitar o nome)</option>
+              </NativeSelect>
+            </Field>
+
+            {needsRequesterText ? (
+              <Field data-invalid={errors.requester !== undefined}>
+                <FieldLabel htmlFor="lab-solicitante-nome">Nome do solicitante</FieldLabel>
+                <Input
+                  id="lab-solicitante-nome"
+                  maxLength={MAX_NAME_LENGTH}
+                  aria-invalid={errors.requester !== undefined}
+                  value={values.requester}
+                  onChange={(event) => patch({ requester: event.target.value })}
+                />
+                {errors.requester === undefined ? null : (
+                  <FieldDescription className="text-destructive">{errors.requester}</FieldDescription>
+                )}
+              </Field>
+            ) : null}
+
+            <Field className="sm:col-span-2">
+              <FieldLabel id="lab-local-label">Local do atendimento</FieldLabel>
+              <RadioGroup
+                aria-labelledby="lab-local-label"
+                className="flex flex-row items-center gap-5"
+                value={values.location}
+                onValueChange={(location) => patch({ location: location as LabLocation, slotId: "" })}
+              >
+                {(Object.keys(LAB_LOCATION_LABEL) as LabLocation[]).map((location) => (
+                  <label key={location} className="flex items-center gap-2 text-sm">
+                    <RadioGroupItem value={location} />
+                    {LAB_LOCATION_LABEL[location]}
+                  </label>
+                ))}
+              </RadioGroup>
+            </Field>
+
+            {values.location === "DOMICILIO" ? (
+              <>
+                <Field className="sm:col-span-2" data-invalid={errors.visit !== undefined}>
+                  <FieldLabel htmlFor="lab-rua">Rua</FieldLabel>
+                  <Input
+                    id="lab-rua"
+                    aria-invalid={errors.visit !== undefined}
+                    value={values.street}
+                    onChange={(event) => patch({ street: event.target.value })}
+                  />
+                </Field>
+                <Field data-invalid={errors.visit !== undefined}>
+                  <FieldLabel htmlFor="lab-numero">Número</FieldLabel>
+                  <Input
+                    id="lab-numero"
+                    aria-invalid={errors.visit !== undefined}
+                    value={values.number}
+                    onChange={(event) => patch({ number: event.target.value })}
+                  />
+                </Field>
+                <Field data-invalid={errors.visit !== undefined}>
+                  <FieldLabel htmlFor="lab-bairro">Bairro</FieldLabel>
+                  <Input
+                    id="lab-bairro"
+                    aria-invalid={errors.visit !== undefined}
+                    value={values.district}
+                    onChange={(event) => patch({ district: event.target.value })}
+                  />
+                </Field>
+                <Field data-invalid={errors.visit !== undefined}>
+                  <FieldLabel htmlFor="lab-cidade">Cidade</FieldLabel>
+                  <Input
+                    id="lab-cidade"
+                    aria-invalid={errors.visit !== undefined}
+                    value={values.city}
+                    onChange={(event) => patch({ city: event.target.value })}
+                  />
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor="lab-referencia">Ponto de referência</FieldLabel>
+                  <Input
+                    id="lab-referencia"
+                    value={values.reference}
+                    onChange={(event) => patch({ reference: event.target.value })}
+                  />
+                  <FieldDescription>Opcional.</FieldDescription>
+                </Field>
+                {errors.visit === undefined ? null : (
+                  <FieldDescription className="text-destructive sm:col-span-2">{errors.visit}</FieldDescription>
+                )}
+              </>
+            ) : null}
+
+            <Field className="sm:col-span-2">
+              <FieldLabel htmlFor="lab-horario">Horário</FieldLabel>
+              <SlotPicker
+                id="lab-horario"
+                slots={availableSlots}
+                value={values.slotId}
+                onChange={(slotId) => patch({ slotId })}
+              />
+              <FieldDescription>
+                Escolha o dia e depois o horário. Só aparecem horários futuros, livres e do mesmo local.
+              </FieldDescription>
+            </Field>
+
+            <Field className="sm:col-span-2" data-invalid={errors.exams !== undefined}>
+              <FieldLabel>Exames</FieldLabel>
+              <div className="flex flex-col gap-3 rounded-lg border p-3">
+                {exams.isPending ? <Spinner /> : null}
+                {groupByCategory(exams.data ?? []).map(([category, items]) => (
+                  <div key={category} className="flex flex-col gap-1.5">
+                    <span className="text-xs font-medium text-muted-foreground">{category}</span>
+                    <div className="grid grid-cols-1 gap-x-4 gap-y-1.5 sm:grid-cols-2">
+                      {items.map((exam) => (
+                        <label key={exam.id} className="flex items-center gap-2 text-sm">
+                          <Checkbox
+                            checked={values.exams.includes(exam.id)}
+                            onCheckedChange={(checked) =>
+                              patch({
+                                exams: checked
+                                  ? [...values.exams, exam.id]
+                                  : values.exams.filter((id) => id !== exam.id),
+                              })
+                            }
+                          />
+                          {exam.name}
+                        </label>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+              {errors.exams === undefined ? null : (
+                <FieldDescription className="text-destructive">{errors.exams}</FieldDescription>
+              )}
+            </Field>
+
+            <Field className="sm:col-span-2">
+              <FieldLabel htmlFor="lab-anotacao">Anotação interna</FieldLabel>
+              <Textarea
+                id="lab-anotacao"
+                rows={2}
+                maxLength={MAX_TEXT_LENGTH}
+                value={values.notes}
+                onChange={(event) => patch({ notes: event.target.value })}
+              />
+              <FieldDescription>Opcional. Só a equipe vê.</FieldDescription>
+            </Field>
+          </FieldGroup>
+        </div>
+
+        <DialogFooter>
+          <DialogClose
+            render={
+              <Button variant="outline" onClick={close} disabled={create.isPending}>
+                Cancelar
+              </Button>
+            }
+          />
+          <Button onClick={submit} disabled={create.isPending}>
+            {create.isPending ? <Spinner data-icon="inline-start" /> : <CheckIcon data-icon="inline-start" />}
+            Cadastrar ficha
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}

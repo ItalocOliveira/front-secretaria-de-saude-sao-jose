@@ -8,6 +8,7 @@ import {
   DashboardIcon,
   DocumentosIcon,
   EmailIcon,
+  LaboratorioIcon,
   RelatoriosIcon,
   VacinacaoIcon,
   WhatsappIcon,
@@ -20,9 +21,11 @@ import {
   DOCUMENT_ROLES,
   homeRouteFor,
   ITEM_ROLES,
+  LABORATORY_ROLES,
   REPORT_ROLES,
   VACCINATION_ROLES,
 } from "@/lib/permissions"
+import { LABORATORY_SECTIONS } from "@/lib/laboratory-sections"
 import { VACCINATION_SECTIONS } from "@/lib/vaccination-sections"
 import { useSession } from "@/hooks/use-session"
 import { useTenantName } from "@/hooks/use-tenant"
@@ -79,6 +82,17 @@ const NAV_ITEMS: NavItem[] = [
       title: section.title,
       icon: section.icon,
       url: `/vacinacao/${section.slug}`,
+    })),
+  },
+  {
+    title: "Laboratório",
+    icon: LaboratorioIcon,
+    url: "/laboratorio",
+    roles: LABORATORY_ROLES,
+    children: LABORATORY_SECTIONS.map((section) => ({
+      title: section.title,
+      icon: section.icon,
+      url: `/laboratorio/${section.slug}`,
     })),
   },
   { title: "Almoxarifado", icon: AlmoxarifadoIcon, url: "/almoxarifado", roles: ITEM_ROLES },

@@ -6,6 +6,7 @@ import {
   DASHBOARD_ROLES,
   DOCUMENT_ROLES,
   ITEM_ROLES,
+  LABORATORY_ROLES,
   REPORT_ROLES,
   USER_MANAGEMENT_ROLES,
   VACCINATION_ROLES,
@@ -20,6 +21,7 @@ import { AuditPage } from "@/pages/audit-page"
 import { DashboardPage } from "@/pages/dashboard-page"
 import { DocumentsPage } from "@/pages/documents-page"
 import { ItensPage } from "@/pages/itens-page"
+import { LaboratoryPage } from "@/pages/laboratory-page"
 import { LoginPage } from "@/pages/login-page"
 import { NewUserPage } from "@/pages/new-user-page"
 import { ReportsPage } from "@/pages/reports-page"
@@ -29,6 +31,12 @@ import { AgendaTab } from "@/components/vaccination/agenda-tab"
 import { CalendarTab } from "@/components/vaccination/calendar-tab"
 import { ChildrenTab } from "@/components/vaccination/children-tab"
 import { ProfessionalsTab } from "@/components/vaccination/professionals-tab"
+import { AssetsTab } from "@/components/laboratory/assets-tab"
+import { CatalogTab } from "@/components/laboratory/catalog-tab"
+import { LaboratoryAgendaTab } from "@/components/laboratory/agenda-tab"
+import { LaboratoryIndexRedirect } from "@/components/laboratory/laboratory-index-redirect"
+import { OrdersTab } from "@/components/laboratory/orders-tab"
+import { StockTab } from "@/components/laboratory/stock-tab"
 import { VaccinationIndexRedirect } from "@/components/vaccination/vaccination-index-redirect"
 
 export const router = createBrowserRouter([
@@ -78,6 +86,24 @@ export const router = createBrowserRouter([
                       { path: "agenda", element: <AgendaTab /> },
                       { path: "profissionais", element: <ProfessionalsTab /> },
                       { path: "calendario", element: <CalendarTab /> },
+                    ],
+                  },
+                ],
+              },
+              {
+                element: <RequireRole allowed={LABORATORY_ROLES} />,
+                children: [
+                  {
+                    path: "/laboratorio",
+                    element: <LaboratoryPage />,
+                    errorElement: <RouteErrorBoundary />,
+                    children: [
+                      { index: true, element: <LaboratoryIndexRedirect /> },
+                      { path: "fichas", element: <OrdersTab /> },
+                      { path: "agenda", element: <LaboratoryAgendaTab /> },
+                      { path: "exames", element: <CatalogTab /> },
+                      { path: "estoque", element: <StockTab /> },
+                      { path: "equipamentos", element: <AssetsTab /> },
                     ],
                   },
                 ],

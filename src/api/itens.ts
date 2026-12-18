@@ -118,10 +118,10 @@ export function listItens(params: ListParams<ItemStatus>, signal?: AbortSignal) 
 export type InventoryItem = Pick<ItemDto, "id" | "name" | "type" | "status" | "amount" | "min_amount">
 
 /**
- * Todos os itens do almoxarifado, para o inventário completo do relatório. `GET /itens` só
- * entrega 100 por página: busca a primeira para saber o total e as demais em paralelo.
+ * Todos os itens (com `movements`), em todas as páginas. `GET /itens` só entrega 100 por página:
+ * busca a primeira para saber o total e as demais em paralelo.
  */
-export async function listAllItens(signal?: AbortSignal): Promise<InventoryItem[]> {
+async function listEveryItem(signal?: AbortSignal): Promise<ItemDto[]> {
   const pageSize = MAX_PAGE_SIZE
   const first = await listItens({ page: 1, pageSize }, signal)
   const rest = await Promise.all(
@@ -131,13 +131,33 @@ export async function listAllItens(signal?: AbortSignal): Promise<InventoryItem[
   )
 
   // Um item cadastrado entre uma página e outra pode aparecer duas vezes: deduplica pelo id.
-  const byId = new Map<string, InventoryItem>()
+  const byId = new Map<string, ItemDto>()
   for (const page of [first, ...rest]) {
-    for (const { id, name, type, status, amount, min_amount } of page.data) {
-      byId.set(id, { id, name, type, status, amount, min_amount })
+    for (const item of page.data) {
+      byId.set(item.id, item)
     }
   }
   return [...byId.values()]
+}
+
+/** Todos os itens do almoxarifado, para o inventário completo do relatório. */
+export async function listAllItens(signal?: AbortSignal): Promise<InventoryItem[]> {
+  const items = await listEveryItem(signal)
+  return items.map(({ id, name, type, status, amount, min_amount }) => ({ id, name, type, status, amount, min_amount }))
+}
+
+/** Uma movimentação com o produto a que pertence (o histórico geral mistura todos). */
+export type ItemMovementRow = ItemMovementDto & { itemName: string; itemType: ItemType }
+
+/**
+ * Histórico geral do almoxarifado, do mais recente para o mais antigo. A API não tem endpoint
+ * próprio: o extrato vem dentro de cada item, então junta o de todos eles.
+ */
+export async function listAllItemMovements(signal?: AbortSignal): Promise<ItemMovementRow[]> {
+  const items = await listEveryItem(signal)
+  return items
+    .flatMap((item) => item.movements.map((movement) => ({ ...movement, itemName: item.name, itemType: item.type })))
+    .sort((a, b) => new Date(b.dateTime).getTime() - new Date(a.dateTime).getTime())
 }
 
 export function createItem(payload: CreateItemPayload) {

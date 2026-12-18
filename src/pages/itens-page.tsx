@@ -18,9 +18,11 @@ import { useApacsReport } from "@/hooks/use-reports"
 import { BrandLoader } from "@/components/brand-loader"
 import { AppHeader } from "@/components/layout/app-header"
 import { ItemCreateDialog } from "@/components/itens/item-create-dialog"
+import { ItensHistoryCard } from "@/components/itens/itens-history-card"
 import { ItensFilters } from "@/components/itens/itens-filters"
 import { ItensStats } from "@/components/itens/itens-stats"
 import { ItensTableCard } from "@/components/itens/itens-table-card"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 
 const NO_ITENS: never[] = []
 /** Linhas compactas: cabem mais produtos por página do que antes (10, com foto). */
@@ -35,6 +37,7 @@ export function ItensPage() {
   const [initial, setInitial] = useState(() => readItensLocationState(location.state))
   const [filters, setFilters] = useState<ItensFiltersValue>({ ...EMPTY_ITENS_FILTERS, search: initial.search })
   const [page, setPage] = useState(1)
+  const [tab, setTab] = useState("produtos")
 
   // Nova navegação para cá (ex.: clique no sino já estando no almoxarifado): recomeça com o
   // estado que veio nela. Ajuste durante o render, sem `useEffect`.
@@ -44,6 +47,7 @@ export function ItensPage() {
     setInitial(next)
     setFilters({ ...EMPTY_ITENS_FILTERS, search: next.search })
     setPage(1)
+    setTab("produtos")
   }
 
   // Cada tecla viraria um `GET /itens`: a busca só vai para a API depois de uma pausa.
@@ -85,30 +89,39 @@ export function ItensPage() {
         {isPending && error === null ? (
           <BrandLoader label="Carregando almoxarifado…" />
         ) : (
-          <>
-            {showStats ? <ItensStats inventory={report.data?.inventory} isPending={report.isPending} /> : null}
+          <Tabs value={tab} onValueChange={(value) => setTab(String(value))}>
+            <TabsList>
+              <TabsTrigger value="produtos">Produtos</TabsTrigger>
+              <TabsTrigger value="historico">Histórico</TabsTrigger>
+            </TabsList>
+            <TabsContent value="produtos" className="flex flex-col gap-6 pt-2">
+              {showStats ? <ItensStats inventory={report.data?.inventory} isPending={report.isPending} /> : null}
 
-            <ItensTableCard
-              // Remonta a cada navegação: o detalhe pedido pelo sino abre assim que o item chegar.
-              key={locationKey}
-              defaultSelectedId={initial.itemId}
-              itens={data?.data ?? NO_ITENS}
-              pagination={data?.pagination}
-              onPageChange={setPage}
-              isPending={isPending}
-              isFetching={isFetching}
-              onRefresh={() => {
-                void refetch()
-                if (showStats) {
-                  void report.refetch()
-                }
-              }}
-              error={error}
-              isSearching={debouncedSearch.trim() !== "" || filters.status !== ALL}
-              period={period}
-              toolbar={<ItensFilters value={filters} onValueChange={changeFilters} />}
-            />
-          </>
+              <ItensTableCard
+                // Remonta a cada navegação: o detalhe pedido pelo sino abre assim que o item chegar.
+                key={locationKey}
+                defaultSelectedId={initial.itemId}
+                itens={data?.data ?? NO_ITENS}
+                pagination={data?.pagination}
+                onPageChange={setPage}
+                isPending={isPending}
+                isFetching={isFetching}
+                onRefresh={() => {
+                  void refetch()
+                  if (showStats) {
+                    void report.refetch()
+                  }
+                }}
+                error={error}
+                isSearching={debouncedSearch.trim() !== "" || filters.status !== ALL}
+                period={period}
+                toolbar={<ItensFilters value={filters} onValueChange={changeFilters} />}
+              />
+            </TabsContent>
+            <TabsContent value="historico" className="pt-2">
+              <ItensHistoryCard />
+            </TabsContent>
+          </Tabs>
         )}
       </div>
     </>

@@ -195,3 +195,14 @@ export function CalendarioIcon(props: IcosIconProps) {
     </IcosIcon>
   )
 }
+
+/** Frasco de laboratório com o líquido em destaque. */
+export function LaboratorioIcon(props: IcosIconProps) {
+  return (
+    <IcosIcon {...props}>
+      <path d="M9.5 3h5M10.5 3v5.6L5 18.2A2.2 2.2 0 0 0 6.9 21.5h10.2A2.2 2.2 0 0 0 19 18.2l-5.5-9.6V3" />
+      <path className={ACCENT_FILL} d="M7.6 15.2h8.8l2 3.4a1.2 1.2 0 0 1-1 1.8H6.6a1.2 1.2 0 0 1-1-1.8z" />
+      <path className={ACCENT} d="M11 12.2h.01M13.4 13.2h.01" />
+    </IcosIcon>
+  )
+}
