@@ -19,6 +19,7 @@ import {
   getLabOrder,
   getLabStock,
   getLabStockHistory,
+  getLabStockTotals,
   getLabSummary,
   linkLabAssetSupply,
   listLabDoctors,
@@ -111,6 +112,10 @@ export function useLabStockHistory(params: LabStockHistoryParams) {
     placeholderData: keepPreviousData,
   })
 }
+
+/** Entradas e saídas (em unidades) desde o dia `from`. Sob a chave do módulo: toda movimentação o refaz. */
+export const useLabStockTotals = (from: string) =>
+  useQuery({ queryKey: key("stock-totals", from), queryFn: ({ signal }) => getLabStockTotals(from, signal) })
 
 /** Refaz tudo do módulo (fichas, agenda, laudos, estoque...) depois de uma mudança. */
 export function useInvalidateLab() {

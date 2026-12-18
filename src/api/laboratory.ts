@@ -16,7 +16,7 @@ import type {
  * Módulo de laboratório — contrato em `.docs/att-backend/2026-12-17-modulo-laboratorio.md`. Os nomes dos campos
  * seguem a API como ela vem (mistura de `snake_case` e camelCase), sem conversão.
  *
- * Enquanto o módulo é só do `TESTER`, tudo roda em **modo de teste**: `call()` responde com o armazenamento local
+ * Se um cargo estiver em `LABORATORY_SANDBOX_ROLES` (hoje nenhum), `call()` responde com o armazenamento local
  * (`sessionStorage`) e nada chega à API. O detalhe da ficha traz CPF/CNS inteiro e cada abertura é auditada na API
  * real — por isso nada aqui pré-carrega o detalhe nem o link do PDF.
  */
@@ -400,7 +400,14 @@ export type LabStockMovePayload = {
 
 export const moveLabStock = (payload: LabStockMovePayload) => post<{ id: string }>("/laboratory/stock/move", payload)
 
-export type LabStockHistoryParams = { page?: number; pageSize?: number; item?: string | null }
+export type LabStockHistoryParams = {
+  page?: number
+  pageSize?: number
+  item?: string | null
+  /** Dia inicial e final (`YYYY-MM-DD`, inclusive); cada um vale sozinho. */
+  from?: string | null
+  to?: string | null
+}
 
 export const getLabStockHistory = (params: LabStockHistoryParams, signal?: AbortSignal) =>
   call<Paginated<LabStockMovement>>("/laboratory/stock/history", {
@@ -408,6 +415,20 @@ export const getLabStockHistory = (params: LabStockHistoryParams, signal?: Abort
     body: { from: null, to: null, ...params },
     signal,
   })
+
+/** Unidades que entraram e saíram desde `from`, somando todas as páginas do histórico (a página sozinha daria total errado). */
+export async function getLabStockTotals(from: string, signal?: AbortSignal) {
+  const pageSize = 100
+  const totals = { entries: 0, outputs: 0 }
+  for (let page = 1, totalPages = 1; page <= totalPages; page += 1) {
+    const result = await getLabStockHistory({ page, pageSize, from }, signal)
+    totalPages = result.pagination.totalPages
+    for (const movement of result.data) {
+      totals[movement.operation === "ENTRADA" ? "entries" : "outputs"] += movement.amount
+    }
+  }
+  return totals
+}
 
 // ---------------------------------------------------------------------------
 // Equipamentos

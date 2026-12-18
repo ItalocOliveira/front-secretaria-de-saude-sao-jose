@@ -53,6 +53,8 @@ type NavSubItem = {
   title: string
   icon: ComponentType
   url: string
+  /** Ausente = qualquer cargo que veja o módulo. */
+  roles?: readonly UserRole[]
 }
 
 type NavItem = {
@@ -93,6 +95,7 @@ const NAV_ITEMS: NavItem[] = [
       title: section.title,
       icon: section.icon,
       url: `/laboratorio/${section.slug}`,
+      roles: section.roles,
     })),
   },
   { title: "Almoxarifado", icon: AlmoxarifadoIcon, url: "/almoxarifado", roles: ITEM_ROLES },
@@ -182,9 +185,13 @@ function NavMenu({ items }: { items: NavItem[] }) {
 
   // Esconde o que o perfil não alcança. A API continua barrando com 403; isto só
   // evita oferecer um caminho que termina em "acesso negado".
-  const visibleItems = items.filter(
-    (item) => item.roles === undefined || (claims !== null && item.roles.includes(claims.role))
-  )
+  const allowed = (roles: readonly UserRole[] | undefined) =>
+    roles === undefined || (claims !== null && roles.includes(claims.role))
+  const visibleItems = items
+    .filter((item) => allowed(item.roles))
+    .map((item) =>
+      item.children === undefined ? item : { ...item, children: item.children.filter((page) => allowed(page.roles)) }
+    )
 
   return (
     <SidebarMenu className="gap-2 group-data-[collapsible=icon]:gap-1">

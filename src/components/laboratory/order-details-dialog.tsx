@@ -40,6 +40,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Spinner } from "@/components/ui/spinner"
+import { useLabAccess } from "@/hooks/use-laboratory-access"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Textarea } from "@/components/ui/textarea"
 import { toast } from "@/components/ui/toast"
@@ -243,12 +244,13 @@ function StatusSection({ order }: { order: LabOrderDetail }) {
 }
 
 function OrderBody({ order }: { order: LabOrderDetail }) {
+  const { reports: canSeeReports } = useLabAccess()
   return (
     <Tabs defaultValue="ficha">
       <TabsList>
         <TabsTrigger value="ficha">Ficha</TabsTrigger>
         <TabsTrigger value="agenda">Agenda</TabsTrigger>
-        <TabsTrigger value="laudos">Laudos</TabsTrigger>
+        {canSeeReports ? <TabsTrigger value="laudos">Laudos</TabsTrigger> : null}
       </TabsList>
 
       <TabsContent value="ficha" className="flex flex-col gap-5 pt-3">
@@ -282,9 +284,11 @@ function OrderBody({ order }: { order: LabOrderDetail }) {
         <OrderSchedulePanel order={order} />
       </TabsContent>
 
-      <TabsContent value="laudos" className="pt-3">
-        <OrderReportsPanel order={order} />
-      </TabsContent>
+      {canSeeReports ? (
+        <TabsContent value="laudos" className="pt-3">
+          <OrderReportsPanel order={order} />
+        </TabsContent>
+      ) : null}
     </Tabs>
   )
 }

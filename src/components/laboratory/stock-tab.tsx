@@ -20,6 +20,8 @@ import {
 } from "@/hooks/use-laboratory"
 import { ListPagination } from "@/components/list-pagination"
 import { MutationError } from "@/components/laboratory/mutation-error"
+import { useLabAccess } from "@/hooks/use-laboratory-access"
+import { StockStats } from "@/components/laboratory/stock-stats"
 import { LabStockItemDialog } from "@/components/laboratory/stock-item-dialog"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
@@ -294,6 +296,7 @@ function ItemsList() {
   const [editing, setEditing] = useState<LabStockItem | "new" | null>(null)
   const [moving, setMoving] = useState<{ item: LabStockItem; operation: LabStockOperation } | null>(null)
   const [viewingId, setViewingId] = useState<string | null>(null)
+  const { config: canConfig } = useLabAccess()
   const today = nowInFortaleza().slice(0, 10)
   // Derivado da lista atual: o diálogo aberto acompanha o saldo depois de cada movimentação.
   const viewing = data?.find((item) => item.id === viewingId) ?? null
@@ -302,12 +305,14 @@ function ItemsList() {
     <Card className="gap-0 pb-0">
       <CardHeader className="pb-3.5">
         <CardTitle className="text-base font-semibold">Insumos</CardTitle>
-        <CardAction>
-          <Button size="sm" onClick={() => setEditing("new")}>
-            <PlusIcon data-icon="inline-start" />
-            Novo insumo
-          </Button>
-        </CardAction>
+        {canConfig ? (
+          <CardAction>
+            <Button size="sm" onClick={() => setEditing("new")}>
+              <PlusIcon data-icon="inline-start" />
+              Novo insumo
+            </Button>
+          </CardAction>
+        ) : null}
       </CardHeader>
       <CardContent className="px-0">
         {error === null ? null : (
@@ -382,14 +387,16 @@ function ItemsList() {
                           >
                             <EyeIcon />
                           </Button>
-                          <Button
-                            size="icon-sm"
-                            variant="ghost"
-                            aria-label={`Editar ${item.name}`}
-                            onClick={() => setEditing(item)}
-                          >
-                            <PencilIcon />
-                          </Button>
+                          {canConfig ? (
+                            <Button
+                              size="icon-sm"
+                              variant="ghost"
+                              aria-label={`Editar ${item.name}`}
+                              onClick={() => setEditing(item)}
+                            >
+                              <PencilIcon />
+                            </Button>
+                          ) : null}
                         </div>
                       </TableCell>
                     </TableRow>
@@ -408,10 +415,14 @@ function ItemsList() {
           setViewingId(null)
           setMoving({ item, operation })
         }}
-        onEdit={(item) => {
-          setViewingId(null)
-          setEditing(item)
-        }}
+        onEdit={
+          canConfig
+            ? (item) => {
+                setViewingId(null)
+                setEditing(item)
+              }
+            : undefined
+        }
       />
       <ItemDialog
         key={editing === null || editing === "new" ? "new" : editing.id}
@@ -514,17 +525,20 @@ function HistoryList() {
 /** Estoque do laboratório (independente do almoxarifado): insumos com saldo por lote e histórico de movimentações. */
 export function StockTab() {
   return (
-    <Tabs defaultValue="insumos">
-      <TabsList>
-        <TabsTrigger value="insumos">Insumos</TabsTrigger>
-        <TabsTrigger value="historico">Histórico</TabsTrigger>
-      </TabsList>
-      <TabsContent value="insumos" className="pt-3">
-        <ItemsList />
-      </TabsContent>
-      <TabsContent value="historico" className="pt-3">
-        <HistoryList />
-      </TabsContent>
-    </Tabs>
+    <div className="flex flex-col gap-4">
+      <StockStats />
+      <Tabs defaultValue="insumos">
+        <TabsList>
+          <TabsTrigger value="insumos">Insumos</TabsTrigger>
+          <TabsTrigger value="historico">Histórico</TabsTrigger>
+        </TabsList>
+        <TabsContent value="insumos" className="pt-3">
+          <ItemsList />
+        </TabsContent>
+        <TabsContent value="historico" className="pt-3">
+          <HistoryList />
+        </TabsContent>
+      </Tabs>
+    </div>
   )
 }

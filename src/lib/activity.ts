@@ -43,6 +43,13 @@ export const ACTIVITY_ACTION = {
   VACCINATION_CALENDAR_ENTRY_RESTORED: "VACCINATION_CALENDAR_ENTRY_RESTORED",
   VACCINATION_VACCINE_CREATED: "VACCINATION_VACCINE_CREATED",
   VACCINATION_VACCINE_UPDATED: "VACCINATION_VACCINE_UPDATED",
+  // Laboratório (comunicado 2026-12-17-modulo-laboratorio): o comunicado cita estas "por exemplo"; as demais `LAB_*`
+  // aparecem na lista com o código cru até serem mapeadas aqui.
+  LAB_ORDER_CREATED: "LAB_ORDER_CREATED",
+  LAB_ORDER_VIEWED: "LAB_ORDER_VIEWED",
+  LAB_REPORT_RELEASED: "LAB_REPORT_RELEASED",
+  LAB_REPORT_VIEWED: "LAB_REPORT_VIEWED",
+  LAB_STOCK_MOVEMENT: "LAB_STOCK_MOVEMENT",
   // Assistente de ajuda (comunicado 2026-12-17-assistente-de-ajuda): só o bloqueio fica registrado.
   ASSISTANT_MESSAGE_BLOCKED: "ASSISTANT_MESSAGE_BLOCKED",
   PLATFORM_TENANT_CREATED: "PLATFORM_TENANT_CREATED",
@@ -59,7 +66,7 @@ export type ActivityAction = (typeof ACTIVITY_ACTION)[keyof typeof ACTIVITY_ACTI
 
 /** Área de cada ação — decide o ícone e agrupa o filtro da tela de auditoria. */
 export type ActivityArea =
-  "acesso" | "usuarios" | "apacs" | "oficios" | "almoxarifado" | "vacinacao" | "assistente" | "suporte"
+  "acesso" | "usuarios" | "apacs" | "oficios" | "almoxarifado" | "vacinacao" | "laboratorio" | "assistente" | "suporte"
 
 export const ACTIVITY_AREA_LABEL: Record<ActivityArea, string> = {
   acesso: "Acesso",
@@ -68,6 +75,7 @@ export const ACTIVITY_AREA_LABEL: Record<ActivityArea, string> = {
   oficios: "Documentos",
   almoxarifado: "Almoxarifado",
   vacinacao: "Vacinação infantil",
+  laboratorio: "Laboratório",
   assistente: "Assistente",
   suporte: "Suporte da plataforma",
 }
@@ -111,6 +119,11 @@ export const ACTIVITY_ACTION_META: Record<ActivityAction, { label: string; area:
   VACCINATION_CALENDAR_ENTRY_RESTORED: { label: "Restaurou dose ao padrão PNI", area: "vacinacao" },
   VACCINATION_VACCINE_CREATED: { label: "Cadastrou vacina", area: "vacinacao" },
   VACCINATION_VACCINE_UPDATED: { label: "Alterou vacina", area: "vacinacao" },
+  LAB_ORDER_CREATED: { label: "Cadastrou ficha de exames", area: "laboratorio" },
+  LAB_ORDER_VIEWED: { label: "Abriu a ficha de exames", area: "laboratorio" },
+  LAB_REPORT_RELEASED: { label: "Liberou laudo", area: "laboratorio" },
+  LAB_REPORT_VIEWED: { label: "Abriu PDF de laudo", area: "laboratorio" },
+  LAB_STOCK_MOVEMENT: { label: "Movimentou estoque do laboratório", area: "laboratorio" },
   ASSISTANT_MESSAGE_BLOCKED: { label: "Mensagem bloqueada no assistente", area: "assistente" },
   PLATFORM_TENANT_CREATED: { label: "Cadastrou o município", area: "suporte" },
   PLATFORM_USER_CREATED: { label: "Criou usuário", area: "suporte" },

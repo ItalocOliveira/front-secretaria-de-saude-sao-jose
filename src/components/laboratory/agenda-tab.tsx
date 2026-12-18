@@ -21,6 +21,7 @@ import {
 import { MutationError } from "@/components/laboratory/mutation-error"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
+import { useLabAccess } from "@/hooks/use-laboratory-access"
 import { Button } from "@/components/ui/button"
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Dialog, DialogClose, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
@@ -284,6 +285,7 @@ function BatchDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (ope
 
 function SlotRow({ slot }: { slot: LabCalendarSlot }) {
   const block = useBlockLabSlot()
+  const { config: canConfig } = useLabAccess()
   const onConflict = useReloadOnConflict()
   const used = slot._count.orders
 
@@ -304,26 +306,28 @@ function SlotRow({ slot }: { slot: LabCalendarSlot }) {
         )}
       </TableCell>
       <TableCell className="pr-5 text-right">
-        <Button
-          size="sm"
-          variant="ghost"
-          disabled={block.isPending}
-          onClick={() =>
-            block.mutate(
-              { id: slot.id, blocked: !slot.blocked },
-              {
-                onSuccess: () => toast.add({ title: slot.blocked ? "Horário liberado" : "Horário bloqueado" }),
-                onError: (error) => {
-                  onConflict(error)
-                  toast.add({ title: "Não foi possível alterar", description: error.message })
-                },
-              }
-            )
-          }
-        >
-          {slot.blocked ? <CircleCheckIcon data-icon="inline-start" /> : <BanIcon data-icon="inline-start" />}
-          {slot.blocked ? "Desbloquear" : "Bloquear"}
-        </Button>
+        {canConfig ? (
+          <Button
+            size="sm"
+            variant="ghost"
+            disabled={block.isPending}
+            onClick={() =>
+              block.mutate(
+                { id: slot.id, blocked: !slot.blocked },
+                {
+                  onSuccess: () => toast.add({ title: slot.blocked ? "Horário liberado" : "Horário bloqueado" }),
+                  onError: (error) => {
+                    onConflict(error)
+                    toast.add({ title: "Não foi possível alterar", description: error.message })
+                  },
+                }
+              )
+            }
+          >
+            {slot.blocked ? <CircleCheckIcon data-icon="inline-start" /> : <BanIcon data-icon="inline-start" />}
+            {slot.blocked ? "Desbloquear" : "Bloquear"}
+          </Button>
+        ) : null}
       </TableCell>
     </TableRow>
   )
@@ -331,6 +335,7 @@ function SlotRow({ slot }: { slot: LabCalendarSlot }) {
 
 /** Agenda de coleta: horários do mês por dia, criação avulsa ou em lote e bloqueio (só sem pedidos). */
 export function LaboratoryAgendaTab() {
+  const { config: canConfig } = useLabAccess()
   const [month, setMonth] = useState(() => nowInFortaleza().slice(0, 7))
   const [creating, setCreating] = useState(false)
   const [batching, setBatching] = useState(false)
@@ -360,16 +365,18 @@ export function LaboratoryAgendaTab() {
             <ChevronRightIcon />
           </Button>
         </CardTitle>
-        <CardAction className="flex items-center gap-2">
-          <Button size="sm" variant="outline" onClick={() => setBatching(true)}>
-            <RowsIcon data-icon="inline-start" />
-            Em lote
-          </Button>
-          <Button size="sm" onClick={() => setCreating(true)}>
-            <PlusIcon data-icon="inline-start" />
-            Novo horário
-          </Button>
-        </CardAction>
+        {canConfig ? (
+          <CardAction className="flex items-center gap-2">
+            <Button size="sm" variant="outline" onClick={() => setBatching(true)}>
+              <RowsIcon data-icon="inline-start" />
+              Em lote
+            </Button>
+            <Button size="sm" onClick={() => setCreating(true)}>
+              <PlusIcon data-icon="inline-start" />
+              Novo horário
+            </Button>
+          </CardAction>
+        ) : null}
       </CardHeader>
 
       <CardContent className="px-0">
