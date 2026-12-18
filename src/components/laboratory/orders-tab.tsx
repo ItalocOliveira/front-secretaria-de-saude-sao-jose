@@ -1,5 +1,15 @@
 import { useState } from "react"
-import { InboxIcon, PlusIcon, RefreshCwIcon, SearchIcon, StickyNoteIcon, XIcon } from "lucide-react"
+import { Link, useNavigate } from "react-router"
+import {
+  CalendarDaysIcon,
+  InboxIcon,
+  PlusIcon,
+  RefreshCwIcon,
+  SearchIcon,
+  SlidersHorizontalIcon,
+  StickyNoteIcon,
+  XIcon,
+} from "lucide-react"
 
 import { MAX_SEARCH_LENGTH } from "@/api/pagination"
 import {
@@ -7,8 +17,6 @@ import {
   LAB_RESULT_LABEL,
   LAB_RESULT_LIST,
   LAB_REVIEW_BADGE,
-  LAB_REVIEW_FILTER_LABEL,
-  LAB_REVIEW_FILTER_LIST,
   LAB_REVIEW_LABEL,
   LAB_STATE_BADGE,
   LAB_STATE_LABEL,
@@ -20,9 +28,12 @@ import {
   type LabReviewFilter,
   type LabSearchMode,
 } from "@/lib/laboratory"
+import { LABORATORY_BASE_PATH } from "@/lib/laboratory-sections"
 import { cn } from "@/lib/utils"
 import { useDebouncedValue } from "@/hooks/use-debounced-value"
+import { useLabAccess } from "@/hooks/use-laboratory-access"
 import { useLabSearch, useLabSummary } from "@/hooks/use-laboratory"
+import { LabMetrics } from "@/components/laboratory/lab-metrics"
 import { ListPagination } from "@/components/list-pagination"
 import { OrderDetailsDialog } from "@/components/laboratory/order-details-dialog"
 import { OrderFormDialog } from "@/components/laboratory/order-form-dialog"
@@ -41,94 +52,130 @@ const PAGE_SIZE = 10
 const SKELETON_ROWS = 5
 const NO_ROWS: never[] = []
 
-const MODE_LABEL: Record<LabSearchMode, string> = {
-  all: "Todas as fichas",
-  agenda: "Com horário (agenda)",
-  waiting: "Aguardando agendamento",
-  results: "Foco em laudos",
-}
+type View = "fichas" | "resultados"
 
 type Filters = {
   search: string
-  mode: LabSearchMode
   state: LabOrderState | ""
   result: LabResult | ""
-  review: LabReviewFilter | ""
   location: LabLocation | ""
 }
 
-const EMPTY_FILTERS: Filters = { search: "", mode: "all", state: "", result: "", review: "", location: "" }
+const EMPTY_FILTERS: Filters = { search: "", state: "", result: "", location: "" }
 
-function SummaryCard({ label, value }: { label: string; value: number | undefined }) {
-  return (
-    <Card size="sm">
-      <CardContent className="flex flex-col gap-0.5">
-        <span className="text-xs text-muted-foreground">{label}</span>
-        {value === undefined ? (
-          <Skeleton className="h-7 w-10" />
-        ) : (
-          <span className="text-2xl font-semibold tabular-nums">{value}</span>
-        )}
-      </CardContent>
-    </Card>
-  )
-}
+/** Indicadores de cada página; `target` leva à agenda em vez de filtrar a lista. */
+const FICHAS_METRICS = [
+  { key: "all", label: "Fichas cadastradas", field: "all" },
+  { key: "waiting", label: "Aguardando agendamento", field: "waiting" },
+  { key: "scheduled", label: "Agendamentos de hoje", field: "scheduled", target: true },
+  { key: "visits", label: "Visitas domiciliares hoje", field: "visits", target: true },
+  { key: "done", label: "Realizados hoje", field: "done", target: true },
+] as const
+
+const RESULTADOS_METRICS = [
+  { key: "all", label: "Total de pedidos", field: "all" },
+  { key: "missing", label: "Aguardando PDF", field: "missing" },
+  { key: "pending", label: "Aguardando revisão", field: "pending" },
+  { key: "released", label: "Com liberação", field: "released" },
+  { key: "corrected", label: "Retificados", field: "corrected" },
+] as const
 
 /**
- * Aba "Fichas": resumo do dia, busca (nome ou número da ficha) com filtros por modo, situação, resultado e revisão do
- * laudo, tabela paginada pela API e cadastro de ficha. A linha abre a ficha — e só então o detalhe é pedido (na API real
- * cada abertura fica na auditoria).
+ * Páginas "Fichas" e "Resultados de exames": indicadores clicáveis, busca (nome ou número da ficha), filtros e tabela
+ * paginada pela API. "Fichas" lista os pedidos e cadastra; "Resultados de exames" foca nos laudos (`mode: results`) e
+ * filtra pela revisão. A linha abre a ficha — e só então o detalhe é pedido (na API real cada abertura fica na auditoria).
  */
-export function OrdersTab() {
+export function OrdersTab({ view = "fichas" }: { view?: View }) {
+  const results = view === "resultados"
+  const navigate = useNavigate()
+  const { config: canConfig } = useLabAccess()
   const [filters, setFilters] = useState<Filters>(EMPTY_FILTERS)
+  const [metric, setMetric] = useState("all")
+  const [showFilters, setShowFilters] = useState(false)
   const [page, setPage] = useState(1)
   const [openId, setOpenId] = useState<string | null>(null)
   const [creating, setCreating] = useState(false)
   const query = useDebouncedValue(filters.search)
 
   const summary = useLabSummary()
+  const mode: LabSearchMode = results ? "results" : metric === "waiting" ? "waiting" : "all"
+  const review = results && metric !== "all" ? (metric as LabReviewFilter) : null
   const { data, isPending, isFetching, error, refetch } = useLabSearch({
     query,
-    mode: filters.mode,
+    mode,
     page,
     pageSize: PAGE_SIZE,
-    state: filters.state === "" ? null : filters.state,
+    state: filters.state === "" || mode === "waiting" ? null : filters.state,
     result: filters.result === "" ? null : filters.result,
-    review: filters.review === "" ? null : filters.review,
+    review,
     location: filters.location === "" ? null : filters.location,
   })
 
   const rows = data?.data ?? NO_ROWS
   const pagination = data?.pagination
-  const dirty = JSON.stringify(filters) !== JSON.stringify(EMPTY_FILTERS)
+  const activeCount = [filters.state, filters.result].filter((value) => value !== "").length
+  const dirty = JSON.stringify(filters) !== JSON.stringify(EMPTY_FILTERS) || metric !== "all"
 
   const patch = (partial: Partial<Filters>) => {
     setFilters({ ...filters, ...partial })
     setPage(1)
   }
 
+  const metrics = (results ? RESULTADOS_METRICS : FICHAS_METRICS).map((item) => ({
+    key: item.key,
+    label: item.label,
+    value: summary.data?.[item.field],
+  }))
+
+  const selectMetric = (key: string) => {
+    if (!results && FICHAS_METRICS.some((item) => item.key === key && "target" in item)) {
+      void navigate(`${LABORATORY_BASE_PATH}/agendamentos`)
+      return
+    }
+    setFilters(EMPTY_FILTERS)
+    setMetric(key)
+    setPage(1)
+  }
+
   return (
     <div className="flex flex-col gap-4">
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
-        <SummaryCard label="Fichas" value={summary.data?.all} />
-        <SummaryCard label="Aguardando agendamento" value={summary.data?.waiting} />
-        <SummaryCard label="Agendadas hoje" value={summary.data?.scheduled} />
-        <SummaryCard label="Visitas hoje" value={summary.data?.visits} />
-        <SummaryCard label="Realizadas hoje" value={summary.data?.done} />
-        <SummaryCard label="Laudos a revisar" value={summary.data?.pending} />
+      <div className="flex flex-wrap justify-end gap-2">
+        {!results && canConfig ? (
+          <Button variant="ghost" nativeButton={false} render={<Link to={`${LABORATORY_BASE_PATH}/catalogo`} />}>
+            Catálogo
+          </Button>
+        ) : null}
+        {results ? null : (
+          <>
+            <Button
+              variant="outline"
+              nativeButton={false}
+              render={<Link to={`${LABORATORY_BASE_PATH}/agendamentos`} />}
+            >
+              <CalendarDaysIcon data-icon="inline-start" />
+              Agendamentos
+            </Button>
+            <Button onClick={() => setCreating(true)}>
+              <PlusIcon data-icon="inline-start" />
+              Nova ficha
+            </Button>
+          </>
+        )}
       </div>
+
+      <LabMetrics items={metrics} active={metric} onSelect={selectMetric} />
 
       <Card className="gap-0 pb-0">
         <CardHeader className="pb-3.5">
           <CardTitle className="flex items-center gap-2 text-base font-semibold">
-            Fichas
+            {results ? "Resultados" : "Fichas de pacientes"}
             {pagination === undefined ? null : (
-              <Badge variant="outline" className="tabular-nums">
+              <Badge variant="secondary" className="tabular-nums">
                 {pagination.total}
               </Badge>
             )}
           </CardTitle>
-          <CardAction className="flex items-center gap-1">
+          <CardAction>
             <Tooltip>
               <TooltipTrigger
                 render={
@@ -137,7 +184,10 @@ export function OrdersTab() {
                     size="icon-sm"
                     aria-label="Atualizar lista"
                     disabled={isFetching}
-                    onClick={() => void refetch()}
+                    onClick={() => {
+                      void refetch()
+                      void summary.refetch()
+                    }}
                   >
                     <RefreshCwIcon className={cn(isFetching && "animate-spin")} />
                   </Button>
@@ -145,14 +195,10 @@ export function OrdersTab() {
               />
               <TooltipContent>Atualizar</TooltipContent>
             </Tooltip>
-            <Button size="sm" onClick={() => setCreating(true)}>
-              <PlusIcon data-icon="inline-start" />
-              Nova ficha
-            </Button>
           </CardAction>
         </CardHeader>
 
-        <div className="flex flex-wrap items-center gap-2.5 border-b px-4 pb-4">
+        <div className="flex flex-wrap items-center gap-2.5 px-4 pb-4">
           <InputGroup className="min-w-0 flex-[1_1_240px]">
             <InputGroupAddon>
               <SearchIcon />
@@ -175,62 +221,11 @@ export function OrdersTab() {
           </InputGroup>
 
           <NativeSelect
-            aria-label="Modo da lista"
-            value={filters.mode}
-            onChange={(event) => patch({ mode: event.target.value as LabSearchMode })}
-          >
-            {(Object.keys(MODE_LABEL) as LabSearchMode[]).map((mode) => (
-              <option key={mode} value={mode}>
-                {MODE_LABEL[mode]}
-              </option>
-            ))}
-          </NativeSelect>
-
-          <NativeSelect
-            aria-label="Filtrar pela situação do pedido"
-            value={filters.state}
-            onChange={(event) => patch({ state: event.target.value as LabOrderState | "" })}
-          >
-            <option value="">Situação: todas</option>
-            {LAB_STATE_LIST.map((state) => (
-              <option key={state} value={state}>
-                {LAB_STATE_LABEL[state]}
-              </option>
-            ))}
-          </NativeSelect>
-
-          <NativeSelect
-            aria-label="Filtrar pelo resultado"
-            value={filters.result}
-            onChange={(event) => patch({ result: event.target.value as LabResult | "" })}
-          >
-            <option value="">Resultado: todos</option>
-            {LAB_RESULT_LIST.map((result) => (
-              <option key={result} value={result}>
-                {LAB_RESULT_LABEL[result]}
-              </option>
-            ))}
-          </NativeSelect>
-
-          <NativeSelect
-            aria-label="Filtrar pela revisão do laudo"
-            value={filters.review}
-            onChange={(event) => patch({ review: event.target.value as LabReviewFilter | "" })}
-          >
-            <option value="">Laudo: todos</option>
-            {LAB_REVIEW_FILTER_LIST.map((review) => (
-              <option key={review} value={review}>
-                {LAB_REVIEW_FILTER_LABEL[review]}
-              </option>
-            ))}
-          </NativeSelect>
-
-          <NativeSelect
             aria-label="Filtrar pelo local"
             value={filters.location}
             onChange={(event) => patch({ location: event.target.value as LabLocation | "" })}
           >
-            <option value="">Local: todos</option>
+            <option value="">Todos os locais</option>
             {(Object.keys(LAB_LOCATION_LABEL) as LabLocation[]).map((location) => (
               <option key={location} value={location}>
                 {LAB_LOCATION_LABEL[location]}
@@ -238,20 +233,58 @@ export function OrdersTab() {
             ))}
           </NativeSelect>
 
-          {dirty ? (
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => {
-                setFilters(EMPTY_FILTERS)
-                setPage(1)
-              }}
-            >
-              <XIcon data-icon="inline-start" />
-              Limpar
-            </Button>
-          ) : null}
+          <Button variant="outline" aria-expanded={showFilters} onClick={() => setShowFilters(!showFilters)}>
+            <SlidersHorizontalIcon data-icon="inline-start" />
+            Filtros{activeCount > 0 ? ` (${activeCount})` : ""}
+          </Button>
         </div>
+
+        {showFilters ? (
+          <div className="flex flex-wrap items-center gap-2.5 border-y bg-muted/25 px-4 py-3">
+            {mode === "waiting" ? null : (
+              <NativeSelect
+                aria-label="Filtrar pela situação do pedido"
+                value={filters.state}
+                onChange={(event) => patch({ state: event.target.value as LabOrderState | "" })}
+              >
+                <option value="">Todas as situações</option>
+                {LAB_STATE_LIST.map((state) => (
+                  <option key={state} value={state}>
+                    {LAB_STATE_LABEL[state]}
+                  </option>
+                ))}
+              </NativeSelect>
+            )}
+            <NativeSelect
+              aria-label="Filtrar pelo resultado"
+              value={filters.result}
+              onChange={(event) => patch({ result: event.target.value as LabResult | "" })}
+            >
+              <option value="">Todos os resultados</option>
+              {LAB_RESULT_LIST.map((result) => (
+                <option key={result} value={result}>
+                  {LAB_RESULT_LABEL[result]}
+                </option>
+              ))}
+            </NativeSelect>
+            {dirty ? (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  setFilters(EMPTY_FILTERS)
+                  setMetric("all")
+                  setPage(1)
+                }}
+              >
+                <XIcon data-icon="inline-start" />
+                Limpar filtros
+              </Button>
+            ) : null}
+          </div>
+        ) : (
+          <div className="border-b" />
+        )}
 
         <CardContent className="px-0">
           {error !== null ? (
@@ -284,7 +317,7 @@ export function OrdersTab() {
                     : "Cadastre a primeira ficha para começar."}
                 </EmptyDescription>
               </EmptyHeader>
-              {dirty ? null : (
+              {dirty || results ? null : (
                 <EmptyContent>
                   <Button onClick={() => setCreating(true)}>
                     <PlusIcon data-icon="inline-start" />
