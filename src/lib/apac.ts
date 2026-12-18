@@ -284,6 +284,12 @@ export const USER_ROLE = {
   ENFERMEIRO: "ENFERMEIRO",
   DENTISTA: "DENTISTA",
   TESTER: "TESTER",
+  // Cargos do laboratório (comunicado 2026-12-17-modulo-laboratorio).
+  BIOQUIMICO: "BIOQUIMICO",
+  BIOMEDICO: "BIOMEDICO",
+  TECNICO_LABORATORIO: "TECNICO_LABORATORIO",
+  AUXILIAR_LABORATORIO: "AUXILIAR_LABORATORIO",
+  COORDENADOR_LABORATORIO: "COORDENADOR_LABORATORIO",
 } as const
 
 export type UserRole = (typeof USER_ROLE)[keyof typeof USER_ROLE]
@@ -564,6 +570,11 @@ export const USER_ROLE_LABEL: Record<UserRole, string> = {
   ENFERMEIRO: "Enfermeiro(a)",
   DENTISTA: "Dentista",
   TESTER: "Tester",
+  BIOQUIMICO: "Bioquímico(a)",
+  BIOMEDICO: "Biomédico(a)",
+  TECNICO_LABORATORIO: "Técnico(a) de laboratório",
+  AUXILIAR_LABORATORIO: "Auxiliar de laboratório",
+  COORDENADOR_LABORATORIO: "Coordenador(a) do laboratório",
 }
 
 export const APAC_STATUS_LIST = Object.values(APAC_STATUS)

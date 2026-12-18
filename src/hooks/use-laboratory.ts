@@ -1,0 +1,183 @@
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
+
+import { ApiError } from "@/api/client"
+import {
+  blockLabSlot,
+  bookLabOrder,
+  changeLabStatus,
+  correctLabReport,
+  createLabAsset,
+  createLabCatalogExam,
+  createLabOrder,
+  createLabSchedule,
+  createLabSlot,
+  createLabStockItem,
+  finishLabAssetRepair,
+  getLabAssets,
+  getLabCalendar,
+  getLabCatalog,
+  getLabOrder,
+  getLabStock,
+  getLabStockHistory,
+  getLabSummary,
+  linkLabAssetSupply,
+  listLabDoctors,
+  listLabExams,
+  listLabOrders,
+  listLabReports,
+  listLabSlots,
+  markLabReportLoaded,
+  moveLabStock,
+  openLabReport,
+  overbookLabOrder,
+  rejectLabReport,
+  releaseLabReport,
+  saveLabNotes,
+  saveLabSelection,
+  searchLabOrders,
+  sendLabReport,
+  startLabAssetRepair,
+  toggleLabCatalogExam,
+  updateLabStockItem,
+  type LabOrderListParams,
+  type LabSearchParams,
+  type LabStockHistoryParams,
+} from "@/api/laboratory"
+
+export const LABORATORY_QUERY_KEY = ["laboratory"] as const
+const key = (...parts: unknown[]) => [...LABORATORY_QUERY_KEY, ...parts] as const
+
+export const useLabDoctors = () =>
+  useQuery({ queryKey: key("doctors"), queryFn: ({ signal }) => listLabDoctors(signal) })
+export const useLabExams = () => useQuery({ queryKey: key("exams"), queryFn: ({ signal }) => listLabExams(signal) })
+export const useLabSummary = () =>
+  useQuery({ queryKey: key("summary"), queryFn: ({ signal }) => getLabSummary(signal) })
+export const useLabSlots = () => useQuery({ queryKey: key("slots"), queryFn: ({ signal }) => listLabSlots(signal) })
+
+export function useLabSearch(params: LabSearchParams) {
+  return useQuery({
+    queryKey: key("search", params),
+    queryFn: ({ signal }) => searchLabOrders(params, signal),
+    placeholderData: keepPreviousData,
+  })
+}
+
+export function useLabOrders(params: LabOrderListParams) {
+  return useQuery({
+    queryKey: key("orders", params),
+    queryFn: ({ signal }) => listLabOrders(params, signal),
+    placeholderData: keepPreviousData,
+  })
+}
+
+/** `id: null` não busca. Cada abertura fica registrada na auditoria da API — não refaz sozinho. */
+export function useLabOrder(id: string | null) {
+  return useQuery({
+    queryKey: key("order", id),
+    queryFn: ({ signal }) => getLabOrder(id as string, signal),
+    enabled: id !== null,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+    staleTime: Infinity,
+  })
+}
+
+export function useLabReports(orderId: string | null) {
+  return useQuery({
+    queryKey: key("reports", orderId),
+    queryFn: ({ signal }) => listLabReports(orderId as string, signal),
+    enabled: orderId !== null,
+    refetchOnWindowFocus: false,
+  })
+}
+
+export function useLabCalendar(month: string) {
+  return useQuery({
+    queryKey: key("calendar", month),
+    queryFn: ({ signal }) => getLabCalendar(month, signal),
+    placeholderData: keepPreviousData,
+  })
+}
+
+export const useLabCatalog = () =>
+  useQuery({ queryKey: key("catalog"), queryFn: ({ signal }) => getLabCatalog(signal) })
+export const useLabStock = () => useQuery({ queryKey: key("stock"), queryFn: ({ signal }) => getLabStock(signal) })
+export const useLabAssets = () => useQuery({ queryKey: key("assets"), queryFn: ({ signal }) => getLabAssets(signal) })
+
+export function useLabStockHistory(params: LabStockHistoryParams) {
+  return useQuery({
+    queryKey: key("stock-history", params),
+    queryFn: ({ signal }) => getLabStockHistory(params, signal),
+    placeholderData: keepPreviousData,
+  })
+}
+
+/** Refaz tudo do módulo (fichas, agenda, laudos, estoque...) depois de uma mudança. */
+export function useInvalidateLab() {
+  const queryClient = useQueryClient()
+  return () => queryClient.invalidateQueries({ queryKey: LABORATORY_QUERY_KEY })
+}
+
+/** Recarrega o módulo quando a API responde `409` (algo mudou desde a leitura): a regra é reler e mostrar o atual. */
+export function useReloadOnConflict() {
+  const reload = useInvalidateLab()
+  return (error: Error) => {
+    if (error instanceof ApiError && error.status === 409) void reload()
+  }
+}
+
+function useLabMutation<TVariables, TData>(mutationFn: (variables: TVariables) => Promise<TData>) {
+  const invalidate = useInvalidateLab()
+  return useMutation({ mutationFn, onSuccess: invalidate })
+}
+
+export const useCreateLabOrder = () => useLabMutation(createLabOrder)
+export const useSaveLabNotes = () => useLabMutation(saveLabNotes)
+export const useSaveLabSelection = () => useLabMutation(saveLabSelection)
+export const useCreateLabSlot = () => useLabMutation(createLabSlot)
+export const useCreateLabSchedule = () => useLabMutation(createLabSchedule)
+export const useBlockLabSlot = () => useLabMutation(blockLabSlot)
+export const useBookLabOrder = () => useLabMutation(bookLabOrder)
+export const useOverbookLabOrder = () => useLabMutation(overbookLabOrder)
+export const useChangeLabStatus = () => useLabMutation(changeLabStatus)
+export const useSendLabReport = () => useLabMutation(sendLabReport)
+export const useCorrectLabReport = () => useLabMutation(correctLabReport)
+export const useReleaseLabReport = () => useLabMutation(releaseLabReport)
+export const useRejectLabReport = () => useLabMutation(rejectLabReport)
+export const useCreateLabCatalogExam = () => useLabMutation(createLabCatalogExam)
+export const useToggleLabCatalogExam = () => useLabMutation(toggleLabCatalogExam)
+export const useCreateLabStockItem = () => useLabMutation(createLabStockItem)
+export const useUpdateLabStockItem = () => useLabMutation(updateLabStockItem)
+export const useMoveLabStock = () => useLabMutation(moveLabStock)
+export const useCreateLabAsset = () => useLabMutation(createLabAsset)
+export const useLinkLabAssetSupply = () => useLabMutation(linkLabAssetSupply)
+export const useStartLabAssetRepair = () => useLabMutation(startLabAssetRepair)
+export const useFinishLabAssetRepair = () => useLabMutation(finishLabAssetRepair)
+
+/**
+ * Abrir o PDF para conferir: pede o link, **baixa os bytes**, calcula o SHA-256 e avisa a API (`loaded`) — sem isso a
+ * liberação é recusada. A aba abre no próprio clique (senão o navegador bloqueia o pop-up depois do `await`).
+ * Devolve o digest para a tela mostrar.
+ */
+export function useOpenLabReport() {
+  const invalidate = useInvalidateLab()
+  return useMutation({
+    mutationFn: async (id: string) => {
+      const tab = window.open("", "_blank")
+      try {
+        const { url } = await openLabReport(id)
+        const response = await fetch(url)
+        if (!response.ok) throw new Error("Não foi possível abrir o PDF do laudo.")
+        const { sha256Hex } = await import("@/lib/laboratory")
+        const digest = await sha256Hex(await response.arrayBuffer())
+        await markLabReportLoaded({ id, digest })
+        if (tab !== null) tab.location.href = url
+        return digest
+      } catch (error) {
+        tab?.close()
+        throw error
+      }
+    },
+    onSuccess: invalidate,
+  })
+}

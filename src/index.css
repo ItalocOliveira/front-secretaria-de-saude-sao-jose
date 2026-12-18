@@ -259,6 +259,13 @@
   html {
     @apply font-sans;
   }
+  /* Controles nativos (popup do <select>, barras de rolagem) seguem o tema. */
+  :root {
+    color-scheme: light;
+  }
+  .dark {
+    color-scheme: dark;
+  }
 }
 
 /* Tema claro: campos de texto/seleção com fundo acinzentado (baixa visão).

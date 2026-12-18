@@ -13,7 +13,7 @@ só conhece o texto de `contexto-rag-icos.md`. Não consegue dizer "sua APAC est
 
 Há **dois caminhos**, e o front deve **oferecer o primeiro primeiro**:
 
-1. **FAQ pronto** (`GET /assistant/faq`): 90 perguntas e respostas fixas, sem LLM, sem custo, sem risco de privacidade.
+1. **FAQ pronto** (`GET /assistant/faq`): 100 perguntas e respostas fixas, sem LLM, sem custo, sem risco de privacidade.
 2. **Chat em texto livre** (`POST /assistant/chat`): vai a um LLM externo (OpenAI). É o caminho secundário.
 
 Os dois exigem login e aceitam **todos os cargos**. O header `X-Tenant` é opcional, como nas demais rotas autenticadas.

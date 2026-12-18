@@ -8,6 +8,7 @@ import {
   createItemMovement,
   requestMovementUploadUrl,
   deleteItem,
+  listAllItemMovements,
   listAllItens,
   listItens,
   updateItem,
@@ -49,6 +50,14 @@ export function useAllItens(enabled: boolean) {
     queryKey: [...ITENS_QUERY_KEY, "all"],
     queryFn: ({ signal }) => listAllItens(signal),
     enabled,
+  })
+}
+
+/** Histórico geral de movimentações. Sob `ITENS_QUERY_KEY`: qualquer mutação de item o refaz. */
+export function useAllItemMovements() {
+  return useQuery({
+    queryKey: [...ITENS_QUERY_KEY, "movements"],
+    queryFn: ({ signal }) => listAllItemMovements(signal),
   })
 }
 
