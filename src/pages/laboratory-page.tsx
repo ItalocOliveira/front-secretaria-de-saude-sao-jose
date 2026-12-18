@@ -7,7 +7,7 @@ import { LABORATORY_BASE_PATH, LABORATORY_SECTIONS } from "@/lib/laboratory-sect
 /**
  * Laboratório: fichas de exames, agenda de coleta, laudos em PDF, catálogo, estoque e equipamentos. É o layout do
  * módulo: cada seção é uma rota filha, escolhida pelo menu lateral (só a da rota monta, então nada busca em segundo plano).
- * Contrato em `.docs/att-backend/2026-12-17-modulo-laboratorio.md`; hoje só o `TESTER`, em modo de teste.
+ * Contrato em `.docs/att-backend/2026-12-17-modulo-laboratorio.md`; cada cargo vê só os grupos de rotas que a API libera (`src/lib/permissions.ts`).
  */
 export function LaboratoryPage() {
   const { pathname } = useLocation()

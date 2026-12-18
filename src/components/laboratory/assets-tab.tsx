@@ -15,6 +15,7 @@ import {
 import { MutationError } from "@/components/laboratory/mutation-error"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
+import { useLabAccess } from "@/hooks/use-laboratory-access"
 import { Button } from "@/components/ui/button"
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -202,6 +203,7 @@ function AssetCard({ asset, onRepair }: { asset: LabAsset; onRepair: (asset: Lab
   const stock = useLabStock()
   const link = useLinkLabAssetSupply()
   const finish = useFinishLabAssetRepair()
+  const { reports: canWrite } = useLabAccess()
   const open = asset.services.find((service) => service.finished === null)
   const linked = new Set(asset.supplies.map((supply) => supply.item_id))
 
@@ -218,25 +220,27 @@ function AssetCard({ asset, onRepair }: { asset: LabAsset; onRepair: (asset: Lab
           )}
         </CardTitle>
         <CardDescription>Setor: {asset.sector}</CardDescription>
-        <CardAction>
-          {open === undefined ? (
-            <Button size="sm" variant="outline" onClick={() => onRepair(asset)}>
-              <WrenchIcon data-icon="inline-start" />
-              Registrar manutenção
-            </Button>
-          ) : (
-            <Button
-              size="sm"
-              disabled={finish.isPending}
-              onClick={() =>
-                finish.mutate(open.id, { onSuccess: () => toast.add({ title: "Equipamento de volta à operação" }) })
-              }
-            >
-              {finish.isPending ? <Spinner data-icon="inline-start" /> : null}
-              Encerrar manutenção
-            </Button>
-          )}
-        </CardAction>
+        {canWrite ? (
+          <CardAction>
+            {open === undefined ? (
+              <Button size="sm" variant="outline" onClick={() => onRepair(asset)}>
+                <WrenchIcon data-icon="inline-start" />
+                Registrar manutenção
+              </Button>
+            ) : (
+              <Button
+                size="sm"
+                disabled={finish.isPending}
+                onClick={() =>
+                  finish.mutate(open.id, { onSuccess: () => toast.add({ title: "Equipamento de volta à operação" }) })
+                }
+              >
+                {finish.isPending ? <Spinner data-icon="inline-start" /> : null}
+                Encerrar manutenção
+              </Button>
+            )}
+          </CardAction>
+        ) : null}
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
         <MutationError error={link.error ?? finish.error} title="Não foi possível concluir" />
@@ -251,7 +255,7 @@ function AssetCard({ asset, onRepair }: { asset: LabAsset; onRepair: (asset: Lab
                 <label key={item.id} className="flex items-center gap-2 text-sm">
                   <Checkbox
                     checked={linked.has(item.id)}
-                    disabled={link.isPending}
+                    disabled={!canWrite || link.isPending}
                     onCheckedChange={(checked) => link.mutate({ id: asset.id, itemId: item.id, linked: checked })}
                   />
                   {item.name}
@@ -292,15 +296,18 @@ export function AssetsTab() {
   const { data, isPending, error } = useLabAssets()
   const [creating, setCreating] = useState(false)
   const [repairing, setRepairing] = useState<LabAsset | null>(null)
+  const { reports: canWrite } = useLabAccess()
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex justify-end">
-        <Button size="sm" onClick={() => setCreating(true)}>
-          <PlusIcon data-icon="inline-start" />
-          Novo equipamento
-        </Button>
-      </div>
+      {canWrite ? (
+        <div className="flex justify-end">
+          <Button size="sm" onClick={() => setCreating(true)}>
+            <PlusIcon data-icon="inline-start" />
+            Novo equipamento
+          </Button>
+        </div>
+      ) : null}
 
       {error === null ? null : (
         <Alert variant="destructive">

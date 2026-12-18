@@ -25,6 +25,18 @@ const ALL_ROLES: readonly UserRole[] = [
   "RECEPCIONISTA",
 ]
 
+/**
+ * Cargos do laboratório (comunicado 2026-12-17-modulo-laboratorio). Ficam **fora** de `ALL_ROLES`, que alimenta as
+ * listas de APACs e ofícios: eles só acessam o laboratório. Podem ser atribuídos em `POST /users`.
+ */
+const LABORATORY_STAFF_ROLES: readonly UserRole[] = [
+  "COORDENADOR_LABORATORIO",
+  "BIOQUIMICO",
+  "BIOMEDICO",
+  "TECNICO_LABORATORIO",
+  "AUXILIAR_LABORATORIO",
+]
+
 /** Cargos com acesso a todos os endpoints (comunicado 2026-12-01-novos-cargos: inclui `SETOR_ADMINISTRATIVO`). */
 const FULL_ACCESS_ROLES: readonly UserRole[] = [
   "DEV",
@@ -89,39 +101,41 @@ export const DASHBOARD_ROLES = FULL_ACCESS_ROLES
 export const AUDIT_ROLES: readonly UserRole[] = ["DEV", "SECRETARIO", "DIRETOR"]
 
 /**
- * Roles com acesso a `GET /notifications` (sino do header). `MEDICO` e `ENFERMEIRO` voltaram a receber `403`
- * (comunicado 2026-12-17-cargo-tester-acesso-vacinacao: só entravam nesta rota pela vacinação); o grupo `vaccination`
- * vem `null` para quem não acessa o módulo.
+ * Roles com acesso a `GET /notifications` (sino do header). `MEDICO` e `ENFERMEIRO` entram pela vacinação (comunicado
+ * 2026-12-16-modulo-vacinacao-infantil): cada grupo vem `null` para quem não o enxerga — `lowStock`/`urgentApacs`
+ * para eles, `vaccination` para `REGULADOR` e `SETOR_ADMINISTRATIVO`.
  */
-export const NOTIFICATION_ROLES: readonly UserRole[] = [...FULL_ACCESS_ROLES, "TESTER"]
+export const NOTIFICATION_ROLES: readonly UserRole[] = [...FULL_ACCESS_ROLES, "MEDICO", "ENFERMEIRO"]
 
 /**
- * Módulo de vacinação infantil (comunicados 2026-12-16-modulo-vacinacao-infantil e
- * 2026-12-17-cargo-tester-acesso-vacinacao). **Trava de teste:** enquanto o módulo não for lançado só o `TESTER`
- * e o `DEV` acessam; os demais recebem `403`. O `DEV` usa a API de verdade (lê o calendário, mas não o edita); o
- * `TESTER` usa o modo de teste local. No lançamento, acrescente aqui `DIRETOR`, `SECRETARIO`, `COORDENADOR`,
- * `MEDICO` e `ENFERMEIRO` (e `MEDICO`/`ENFERMEIRO` em `NOTIFICATION_ROLES`) — a API avisa em `.docs/att-backend/`.
+ * Módulo de vacinação infantil (comunicado 2026-12-16-modulo-vacinacao-infantil): crianças, doses, agenda e
+ * profissionais, mais a leitura do calendário. `DEV` fica por ser cargo de suporte com acesso total. Os demais
+ * (`RECEPCIONISTA`, `REGULADOR`, `SETOR_ADMINISTRATIVO`, `DENTISTA`) recebem `403`.
  */
-export const VACCINATION_ROLES: readonly UserRole[] = ["TESTER", "DEV"]
+export const VACCINATION_ROLES: readonly UserRole[] = [
+  "DEV",
+  "DIRETOR",
+  "SECRETARIO",
+  "COORDENADOR",
+  "MEDICO",
+  "ENFERMEIRO",
+]
 
 /**
- * Cargos que usam o módulo em **modo de teste**: nada vai para a API nem para o banco, tudo fica no `sessionStorage`
- * do navegador (`src/lib/vaccination-sandbox.ts`). No lançamento, esvazie esta lista junto de `VACCINATION_ROLES`.
+ * Cargos da vacinação em **modo de teste**: nada vai para a API, tudo fica no `sessionStorage`
+ * (`src/lib/vaccination-sandbox.ts`). Vazia desde o lançamento; o modo de teste continua no código para uma nova trava.
  */
-export const VACCINATION_SANDBOX_ROLES: readonly UserRole[] = ["TESTER"]
+export const VACCINATION_SANDBOX_ROLES: readonly UserRole[] = []
 
-/** Quem **corrige** uma aplicação já registrada (com motivo obrigatório). */
-/**
- * Quem edita o calendário PNI e o catálogo de vacinas do município; os demais cargos do módulo só consultam
- * (`403` no `POST`/`PATCH`).
- */
-export const VACCINATION_CALENDAR_EDIT_ROLES: readonly UserRole[] = ["DIRETOR", "COORDENADOR", "SECRETARIO", "TESTER"]
+/** Quem edita o calendário PNI e o catálogo de vacinas do município; os demais só consultam (`403` no `POST`/`PATCH`). */
+export const VACCINATION_CALENDAR_EDIT_ROLES: readonly UserRole[] = ["DIRETOR", "COORDENADOR", "SECRETARIO"]
 
 export function canEditVaccinationCalendar(role: UserRole) {
   return VACCINATION_CALENDAR_EDIT_ROLES.includes(role)
 }
 
-export const VACCINATION_CORRECT_ROLES: readonly UserRole[] = ["DEV", "DIRETOR", "SECRETARIO", "COORDENADOR", "TESTER"]
+/** Quem **corrige** uma aplicação já registrada (com motivo obrigatório). */
+export const VACCINATION_CORRECT_ROLES: readonly UserRole[] = ["DEV", "DIRETOR", "SECRETARIO", "COORDENADOR"]
 
 export function canAccessVaccination(role: UserRole) {
   return VACCINATION_ROLES.includes(role)
@@ -132,16 +146,48 @@ export function canCorrectVaccination(role: UserRole) {
 }
 
 /**
- * Módulo de laboratório (comunicado 2026-12-17-modulo-laboratorio). **Trava de teste:** a API liberou o módulo só
- * para o `TESTER` e ele roda em modo de teste (nada vai para a API, tudo no `sessionStorage` —
- * `src/lib/laboratory-sandbox.ts`). No lançamento, acrescente os cargos de acesso total e os cinco cargos do
- * laboratório aqui, esvazie `LABORATORY_SANDBOX_ROLES` e ative as listas por grupo (Config, Laudos, Estoque,
- * Liberar e Encaixe) do comunicado — no modo de teste o `TESTER` faz tudo.
+ * Módulo de laboratório (comunicado 2026-12-17-modulo-laboratorio). Grupos de rotas da API; o cargo é lido do banco,
+ * então a lista daqui só esconde o que o perfil não alcança (a API responde `403`). Cargos de acesso total
+ * (`FULL_ACCESS_ROLES`) entram em todos os grupos, **menos** Liberar e Encaixe.
  */
-export const LABORATORY_ROLES: readonly UserRole[] = ["TESTER"]
+const LABORATORY_FULL_ACCESS_ROLES: readonly UserRole[] = FULL_ACCESS_ROLES
 
-/** Cargos do laboratório que trabalham em modo de teste (sem API). Esvazie no lançamento. */
-export const LABORATORY_SANDBOX_ROLES: readonly UserRole[] = ["TESTER"]
+/** **Ficha**: fichas, agenda, busca, anotação, exames do pedido, situação e médicos. Quem entra no módulo. */
+export const LABORATORY_ROLES: readonly UserRole[] = [
+  ...LABORATORY_FULL_ACCESS_ROLES,
+  "COORDENADOR_LABORATORIO",
+  "RECEPCIONISTA",
+  "BIOQUIMICO",
+  "BIOMEDICO",
+  "TECNICO_LABORATORIO",
+  "AUXILIAR_LABORATORIO",
+]
+
+/** **Config**: criar e bloquear horários, catálogo de exames, cadastrar insumo e ajustar limites. */
+export const LABORATORY_CONFIG_ROLES: readonly UserRole[] = [...LABORATORY_FULL_ACCESS_ROLES, "COORDENADOR_LABORATORIO"]
+
+/** **Laudos**: enviar, confirmar, listar e abrir laudo; cadastro, manutenção e insumos dos equipamentos. */
+export const LABORATORY_REPORT_ROLES: readonly UserRole[] = [
+  ...LABORATORY_CONFIG_ROLES,
+  "BIOQUIMICO",
+  "BIOMEDICO",
+  "TECNICO_LABORATORIO",
+]
+
+/** **Estoque**: ler o estoque e os equipamentos, movimentar e ver o histórico. */
+export const LABORATORY_STOCK_ROLES: readonly UserRole[] = [...LABORATORY_REPORT_ROLES, "AUXILIAR_LABORATORIO"]
+
+/** **Liberar**: liberar, devolver e retificar laudo. Fora do acesso total. */
+export const LABORATORY_RELEASE_ROLES: readonly UserRole[] = ["BIOQUIMICO", "BIOMEDICO", "COORDENADOR_LABORATORIO"]
+
+/** **Encaixe**: autorizar encaixe em horário lotado. Fora do acesso total. */
+export const LABORATORY_OVERBOOK_ROLES: readonly UserRole[] = ["COORDENADOR_LABORATORIO"]
+
+/**
+ * Cargos que trabalham o laboratório em **modo de teste** (sem API, tudo no `sessionStorage`, `src/lib/laboratory-sandbox.ts`).
+ * Vazia desde o lançamento: todos usam a API. O modo de teste continua no código para uma nova trava de teste.
+ */
+export const LABORATORY_SANDBOX_ROLES: readonly UserRole[] = []
 
 export function canAccessLaboratory(role: UserRole) {
   return LABORATORY_ROLES.includes(role)
@@ -282,5 +328,6 @@ export function resolveDestination(from: string | undefined, role: UserRole) {
  * demais a API responde `403` ("Seu cargo não pode criar usuários com o cargo DEV.").
  */
 export function creatableRolesFor(role: UserRole): readonly UserRole[] {
-  return role === "DEV" ? ALL_ROLES : ALL_ROLES.filter((candidate) => candidate !== "DEV")
+  const roles = [...ALL_ROLES, ...LABORATORY_STAFF_ROLES]
+  return role === "DEV" ? roles : roles.filter((candidate) => candidate !== "DEV")
 }

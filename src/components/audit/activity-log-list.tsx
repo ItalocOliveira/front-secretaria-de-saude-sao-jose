@@ -2,6 +2,7 @@ import { formatDistanceToNowStrict } from "date-fns"
 import { ptBR } from "date-fns/locale"
 import {
   FileTextIcon,
+  FlaskConicalIcon,
   FileSignatureIcon,
   HistoryIcon,
   LifeBuoyIcon,
@@ -23,6 +24,7 @@ const AREA_ICON: Record<ActivityArea, typeof HistoryIcon> = {
   oficios: FileSignatureIcon,
   almoxarifado: PackageIcon,
   vacinacao: SyringeIcon,
+  laboratorio: FlaskConicalIcon,
   assistente: MessageCircleWarningIcon,
   suporte: LifeBuoyIcon,
 }

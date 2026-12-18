@@ -179,7 +179,8 @@ export function LabStockItemDialog({
   item: LabStockItem | null
   onOpenChange: (open: boolean) => void
   onMove: (item: LabStockItem, operation: LabStockOperation) => void
-  onEdit: (item: LabStockItem) => void
+  /** Ausente quando o cargo não ajusta insumos (grupo Config). */
+  onEdit?: (item: LabStockItem) => void
 }) {
   return (
     <Dialog open={item !== null} onOpenChange={onOpenChange}>
@@ -195,7 +196,7 @@ export function LabStockItemDialog({
         {item === null ? null : <Body key={item.id} item={item} onMove={(operation) => onMove(item, operation)} />}
         <DialogFooter>
           <DialogClose render={<Button variant="outline">Fechar</Button>} />
-          {item === null ? null : (
+          {item === null || onEdit === undefined ? null : (
             <Button variant="outline" onClick={() => onEdit(item)}>
               <PencilIcon data-icon="inline-start" />
               Editar

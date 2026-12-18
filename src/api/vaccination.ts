@@ -145,7 +145,7 @@ function camelize(value: unknown): unknown {
 }
 
 async function call<T>(path: string, options: RequestOptions = {}): Promise<T> {
-  // Modo de teste (`TESTER`): responde com o armazenamento local, sem chamar a API nem gravar auditoria.
+  // Modo de teste (`VACCINATION_SANDBOX_ROLES`, hoje vazia): responde com o armazenamento local, sem chamar a API nem gravar auditoria.
   if (isVaccinationSandbox()) {
     return camelize(vaccinationSandboxCall(path, options)) as T
   }

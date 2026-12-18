@@ -115,7 +115,7 @@ export type NotificationsDto = {
 
 /** Sem body e sem query string. */
 export async function getNotifications(signal?: AbortSignal): Promise<NotificationsDto> {
-  // Modo de teste: o tester só enxerga os módulos em desenvolvimento (vacinação), calculados nos dados locais.
+  // Modo de teste (`VACCINATION_SANDBOX_ROLES`, hoje vazia): o sino da vacinação sai dos dados locais.
   // Nem chama a API: ela não conhece o que ele fez aqui.
   if (isVaccinationSandbox()) {
     const vaccination = sandboxVaccinationNotifications()

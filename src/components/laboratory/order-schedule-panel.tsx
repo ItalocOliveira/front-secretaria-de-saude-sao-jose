@@ -7,6 +7,7 @@ import { useBookLabOrder, useLabSlots, useOverbookLabOrder, useReloadOnConflict 
 import { SlotPicker } from "@/components/laboratory/slot-picker"
 import { MutationError } from "@/components/laboratory/mutation-error"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
+import { useLabAccess } from "@/hooks/use-laboratory-access"
 import { Button } from "@/components/ui/button"
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field"
 import { Spinner } from "@/components/ui/spinner"
@@ -22,6 +23,7 @@ export function OrderSchedulePanel({ order }: { order: LabOrderDetail }) {
   const slots = useLabSlots()
   const book = useBookLabOrder()
   const overbook = useOverbookLabOrder()
+  const { overbook: canOverbook } = useLabAccess()
   const onConflict = useReloadOnConflict()
   const [slotId, setSlotId] = useState("")
   const [reason, setReason] = useState("")
@@ -74,7 +76,13 @@ export function OrderSchedulePanel({ order }: { order: LabOrderDetail }) {
           <MutationError error={book.error ?? overbook.error} title="Não foi possível agendar" />
           <Field>
             <FieldLabel htmlFor="lab-agendar-horario">Horário</FieldLabel>
-            <SlotPicker id="lab-agendar-horario" slots={candidates} value={slotId} onChange={setSlotId} allowFull />
+            <SlotPicker
+              id="lab-agendar-horario"
+              slots={candidates}
+              value={slotId}
+              onChange={setSlotId}
+              allowFull={canOverbook}
+            />
             <FieldDescription>Só horários futuros, não bloqueados e do mesmo local da ficha.</FieldDescription>
           </Field>
 
