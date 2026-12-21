@@ -11,6 +11,7 @@ import {
   PackageIcon,
   SyringeIcon,
   UserCogIcon,
+  UserRoundIcon,
 } from "lucide-react"
 
 import type { ActivityLogDto, ActivityLogUser } from "@/api/activity-logs"
@@ -20,6 +21,7 @@ import { Item, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemTitle } f
 const AREA_ICON: Record<ActivityArea, typeof HistoryIcon> = {
   acesso: LogInIcon,
   usuarios: UserCogIcon,
+  perfil: UserRoundIcon,
   apacs: FileTextIcon,
   oficios: FileSignatureIcon,
   almoxarifado: PackageIcon,

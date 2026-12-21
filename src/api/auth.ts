@@ -22,6 +22,16 @@ export type AuthenticatedUser = {
   cpf: string
   role: UserRole
   name?: string
+  /**
+   * Perfil (`.docs/att-backend/2026-12-20-perfil-do-usuario.md`) — opcionais por segurança contra um deploy
+   * anterior da API. `avatarUrl` é um link de **1 hora** (nunca vai para storage); `null` = sem foto, mostre as
+   * iniciais. `nameChangeAvailableAt` (ISO 8601) no futuro = nome travado até lá; `null` = pode trocar agora.
+   */
+  tenantId?: string
+  tenant?: { name: string; slug: string }
+  avatarUrl?: string | null
+  createdAt?: string
+  nameChangeAvailableAt?: string | null
 }
 
 /**

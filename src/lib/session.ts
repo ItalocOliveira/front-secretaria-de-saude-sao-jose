@@ -18,6 +18,11 @@ import { USER_ROLE, type UserRole } from "@/lib/apac"
 
 /** Versionado: se o formato mudar, a chave antiga é simplesmente ignorada. */
 const STORAGE_KEY = "sjr.auth.token.v1"
+/**
+ * Identifica o *login* (não o token): nasce quando o token é guardado sem sessão anterior e sobrevive à troca
+ * de token da mesma sessão (troca de senha) — a abertura de boas-vindas aparece uma vez por login, não por token.
+ */
+const LOGIN_ID_KEY = "sjr.auth.login.v1"
 
 /**
  * Claims que expomos ao app.
@@ -41,12 +46,16 @@ function readStorage() {
   }
 }
 
-function writeStorage(token: string | null) {
+function writeStorage(token: string | null, loginId: string | null) {
   try {
     if (token === null) {
       window.sessionStorage.removeItem(STORAGE_KEY)
+      window.sessionStorage.removeItem(LOGIN_ID_KEY)
     } else {
       window.sessionStorage.setItem(STORAGE_KEY, token)
+      if (loginId !== null) {
+        window.sessionStorage.setItem(LOGIN_ID_KEY, loginId)
+      }
     }
   } catch {
     // Sem storage a sessão vive só em memória: degrada, não quebra.
@@ -100,14 +109,23 @@ function readInitialToken() {
 
   const claims = decodeToken(stored)
   if (claims === null || isExpired(claims)) {
-    writeStorage(null)
+    writeStorage(null, null)
     return null
   }
 
   return stored
 }
 
+function readLoginId() {
+  try {
+    return window.sessionStorage.getItem(LOGIN_ID_KEY)
+  } catch {
+    return null
+  }
+}
+
 let token = readInitialToken()
+let loginId = token === null ? null : readLoginId()
 let expiryTimer: ReturnType<typeof setTimeout> | undefined
 
 const listeners = new Set<() => void>()
@@ -143,9 +161,16 @@ export function getToken() {
   return token
 }
 
+/** Id do login atual (estável na troca de token da mesma sessão); `null` sem sessão ou em sessão anterior a ele. */
+export function getLoginId() {
+  return loginId
+}
+
 export function setToken(next: string) {
+  // Token novo com sessão aberta = renovação (troca de senha): mantém o login. Sem sessão = login novo.
+  loginId = token === null ? crypto.randomUUID() : (loginId ?? crypto.randomUUID())
   token = next
-  writeStorage(next)
+  writeStorage(next, loginId)
   scheduleExpiry(decodeToken(next))
   notify()
 }
@@ -156,7 +181,8 @@ export function clearToken() {
   }
 
   token = null
-  writeStorage(null)
+  loginId = null
+  writeStorage(null, null)
   scheduleExpiry(null)
   notify()
 }

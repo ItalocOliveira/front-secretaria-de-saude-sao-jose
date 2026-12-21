@@ -6,6 +6,8 @@ export type UserDto = {
   id: string
   name: string
   role: UserRole
+  /** Link da foto (1 h) ou `null`/ausente = sem foto — mostre as iniciais. */
+  avatarUrl?: string | null
   created_at?: string
   updated_at?: string
 }

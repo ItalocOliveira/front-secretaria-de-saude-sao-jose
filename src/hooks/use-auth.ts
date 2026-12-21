@@ -8,6 +8,9 @@ import { clearKeepingTenant } from "@/hooks/use-tenant"
 
 export const AUTH_ME_QUERY_KEY = ["auth", "me"] as const
 
+/** O `avatarUrl` do `/auth/me` vale 1 h: renova antes de o link expirar. */
+const ME_REFRESH_MS = 45 * 60 * 1000
+
 export function useLogin() {
   const queryClient = useQueryClient()
 
@@ -31,7 +34,7 @@ export function useSignOut() {
   }, [queryClient])
 }
 
-/** Perfil do usuário autenticado (`name` pode faltar em deploy antigo da API). */
+/** Perfil do usuário autenticado (`name` e os campos de perfil podem faltar em deploy antigo da API). */
 export function useAuthenticatedUser() {
   const { isAuthenticated } = useSession()
 
@@ -39,5 +42,6 @@ export function useAuthenticatedUser() {
     queryKey: AUTH_ME_QUERY_KEY,
     queryFn: ({ signal }) => getAuthenticatedUser(signal),
     enabled: isAuthenticated,
+    refetchInterval: ME_REFRESH_MS,
   })
 }

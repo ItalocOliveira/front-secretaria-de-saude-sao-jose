@@ -26,6 +26,7 @@ import { ItensPage } from "@/pages/itens-page"
 import { LaboratoryPage } from "@/pages/laboratory-page"
 import { LoginPage } from "@/pages/login-page"
 import { NewUserPage } from "@/pages/new-user-page"
+import { ProfilePage } from "@/pages/profile-page"
 import { ReportsPage } from "@/pages/reports-page"
 import { UsersPage } from "@/pages/users-page"
 import { VaccinationPage } from "@/pages/vaccination-page"
@@ -55,6 +56,10 @@ export const router = createBrowserRouter([
             children: [
               // Cada área tem seu boundary: o erro renderiza dentro do `Outlet`,
               // então sidebar e navegação continuam de pé.
+              // Perfil do próprio usuário: qualquer cargo, sem guarda de role e sem item na sidebar
+              // (o acesso é pelo `UserMenu`, no canto superior direito).
+              { path: "/perfil", element: <ProfilePage />, errorElement: <RouteErrorBoundary /> },
+              { path: "/perfil/atividade", element: <ProfilePage />, errorElement: <RouteErrorBoundary /> },
               {
                 element: <RequireRole allowed={DASHBOARD_ROLES} />,
                 children: [{ path: "/dashboard", element: <DashboardPage />, errorElement: <RouteErrorBoundary /> }],

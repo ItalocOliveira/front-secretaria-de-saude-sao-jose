@@ -2,14 +2,8 @@ import { useState } from "react"
 import { HistoryIcon, RefreshCwIcon, XIcon } from "lucide-react"
 
 import type { ActivityLogUser } from "@/api/activity-logs"
-import {
-  ACTIVITY_ACTION_LIST,
-  ACTIVITY_ACTION_META,
-  ACTIVITY_AREA_LABEL,
-  isActivityAction,
-  type ActivityArea,
-} from "@/lib/activity"
 import { useActivityLogs } from "@/hooks/use-activity-logs"
+import { ACTIVITY_ALL, ActivityActionSelect } from "@/components/audit/activity-action-select"
 import { ActivityLogList } from "@/components/audit/activity-log-list"
 import { BrandLoader } from "@/components/brand-loader"
 import { AppHeader } from "@/components/layout/app-header"
@@ -19,36 +13,9 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardAction, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
-import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectLabel,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
 
 const PAGE_SIZE = 20
-const ALL = "__all__"
-
-/** Ações agrupadas por área para o filtro, na ordem de `ACTIVITY_ACTION_META`. */
-const AREAS = Object.keys(ACTIVITY_AREA_LABEL) as ActivityArea[]
-const ACTIONS_BY_AREA = AREAS.map((area) => ({
-  area,
-  actions: ACTIVITY_ACTION_LIST.filter((action) => ACTIVITY_ACTION_META[action].area === area),
-}))
-
-function actionLabel(action: string) {
-  if (action === ALL) {
-    return "Todas as ações"
-  }
-  if (!isActivityAction(action)) {
-    return action
-  }
-  const { label, area } = ACTIVITY_ACTION_META[action]
-  return area === "suporte" ? `${label} (suporte)` : label
-}
+const ALL = ACTIVITY_ALL
 
 /**
  * Registro de atividade do município (`GET /activity-logs`), mais recentes primeiro — só
@@ -116,26 +83,7 @@ export function AuditPage() {
 
           <CardContent className="flex flex-col gap-4">
             <div className="flex flex-wrap items-center gap-2.5">
-              <Select value={action} onValueChange={changeAction}>
-                <SelectTrigger aria-label="Ação" className="w-full sm:w-64">
-                  <SelectValue>{(value: string) => actionLabel(value)}</SelectValue>
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectGroup>
-                    <SelectItem value={ALL}>Todas as ações</SelectItem>
-                  </SelectGroup>
-                  {ACTIONS_BY_AREA.map(({ area, actions }) => (
-                    <SelectGroup key={area}>
-                      <SelectLabel>{ACTIVITY_AREA_LABEL[area]}</SelectLabel>
-                      {actions.map((item) => (
-                        <SelectItem key={item} value={item}>
-                          {ACTIVITY_ACTION_META[item].label}
-                        </SelectItem>
-                      ))}
-                    </SelectGroup>
-                  ))}
-                </SelectContent>
-              </Select>
+              <ActivityActionSelect value={action} onValueChange={changeAction} />
 
               {user === null ? (
                 <span className="text-sm text-muted-foreground">

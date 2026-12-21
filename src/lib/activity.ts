@@ -52,6 +52,10 @@ export const ACTIVITY_ACTION = {
   LAB_STOCK_MOVEMENT: "LAB_STOCK_MOVEMENT",
   // Assistente de ajuda (comunicado 2026-12-17-assistente-de-ajuda): só o bloqueio fica registrado.
   ASSISTANT_MESSAGE_BLOCKED: "ASSISTANT_MESSAGE_BLOCKED",
+  // Perfil do usuário (comunicado 2026-12-20-perfil-do-usuario).
+  PROFILE_NAME_UPDATED: "PROFILE_NAME_UPDATED",
+  PROFILE_AVATAR_UPDATED: "PROFILE_AVATAR_UPDATED",
+  PROFILE_PASSWORD_CHANGED: "PROFILE_PASSWORD_CHANGED",
   PLATFORM_TENANT_CREATED: "PLATFORM_TENANT_CREATED",
   PLATFORM_USER_CREATED: "PLATFORM_USER_CREATED",
   PLATFORM_USER_UPDATED: "PLATFORM_USER_UPDATED",
@@ -66,11 +70,21 @@ export type ActivityAction = (typeof ACTIVITY_ACTION)[keyof typeof ACTIVITY_ACTI
 
 /** Área de cada ação — decide o ícone e agrupa o filtro da tela de auditoria. */
 export type ActivityArea =
-  "acesso" | "usuarios" | "apacs" | "oficios" | "almoxarifado" | "vacinacao" | "laboratorio" | "assistente" | "suporte"
+  | "acesso"
+  | "usuarios"
+  | "perfil"
+  | "apacs"
+  | "oficios"
+  | "almoxarifado"
+  | "vacinacao"
+  | "laboratorio"
+  | "assistente"
+  | "suporte"
 
 export const ACTIVITY_AREA_LABEL: Record<ActivityArea, string> = {
   acesso: "Acesso",
   usuarios: "Usuários",
+  perfil: "Perfil",
   apacs: "APACs",
   oficios: "Documentos",
   almoxarifado: "Almoxarifado",
@@ -86,6 +100,9 @@ export const ACTIVITY_ACTION_META: Record<ActivityAction, { label: string; area:
   LOGIN_FAILED: { label: "Tentativa de acesso falhou", area: "acesso" },
   USER_CREATED: { label: "Criou usuário", area: "usuarios" },
   USER_DELETED: { label: "Excluiu usuário", area: "usuarios" },
+  PROFILE_NAME_UPDATED: { label: "Trocou o nome", area: "perfil" },
+  PROFILE_AVATAR_UPDATED: { label: "Trocou a foto", area: "perfil" },
+  PROFILE_PASSWORD_CHANGED: { label: "Trocou a senha", area: "perfil" },
   APAC_CREATED: { label: "Cadastrou APAC", area: "apacs" },
   APAC_UPDATED: { label: "Editou APAC", area: "apacs" },
   APAC_DELETED: { label: "Excluiu APAC", area: "apacs" },
@@ -295,6 +312,23 @@ export function describeActivity(log: ActivityLogDto): ActivityDescription {
         ...base,
         text: name === null ? "excluiu um usuário" : `excluiu o usuário ${name}`,
         detail: createdRole === null ? null : `Cargo: ${createdRole}`,
+      }
+    case ACTIVITY_ACTION.PROFILE_NAME_UPDATED: {
+      const from = text(details.from)
+      const to = text(details.to)
+      return {
+        ...base,
+        text: "trocou o próprio nome",
+        detail: from !== null && to !== null ? `De ${from} para ${to}` : null,
+      }
+    }
+    case ACTIVITY_ACTION.PROFILE_AVATAR_UPDATED:
+      return { ...base, text: "trocou a própria foto", detail: null }
+    case ACTIVITY_ACTION.PROFILE_PASSWORD_CHANGED:
+      return {
+        ...base,
+        text: "trocou a própria senha",
+        detail: details.sessionsRevoked === true ? "As outras sessões foram encerradas" : null,
       }
     case ACTIVITY_ACTION.APAC_CREATED:
       return { ...base, text: "cadastrou uma APAC", detail: null }
