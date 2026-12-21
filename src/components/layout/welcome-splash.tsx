@@ -36,12 +36,13 @@ function writeSeenMarker(marker: string) {
  * e, se as telas ainda estiverem buscando dados, vira o carregador em onda. Na saída, a marca
  * desliza até o "ICOS" da sidebar (`data-icos-brand`). Desenho aprovado na prévia de 05/12.
  *
- * Uma vez por login: o marcador `id:exp` muda a cada token, então F5 não repete e um novo
+ * Uma vez por login: o marcador `id:login` muda a cada login, então F5 e a troca de senha não repetem e um novo
  * login repete. Clique ou qualquer tecla pula.
  */
 export function WelcomeSplash() {
-  const { claims } = useSession()
-  const marker = claims === null ? null : `${claims.id}:${claims.exp}`
+  const { claims, loginId } = useSession()
+  // Por login, não por token: trocar a senha renova o token da mesma sessão e não repete a abertura.
+  const marker = claims === null ? null : `${claims.id}:${loginId ?? claims.exp}`
   const [seenMarker, setSeenMarker] = useState(readSeenMarker)
 
   const finish = useCallback(() => {

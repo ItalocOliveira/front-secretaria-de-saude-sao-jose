@@ -17,6 +17,7 @@ import { Badge } from "@/components/ui/badge"
 import { buttonVariants } from "@/components/ui/variants/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from "@/components/ui/empty"
+import { UserAvatar } from "@/components/user-avatar"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 
@@ -105,7 +106,12 @@ export function UsersPage() {
                     {users.map((user) => (
                       <TableRow key={user.id}>
                         {/* O CPF chega criptografado da API e é dado pessoal — não vai para a tela. */}
-                        <TableCell className="font-medium">{user.name}</TableCell>
+                        <TableCell className="font-medium">
+                          <span className="flex items-center gap-2.5">
+                            <UserAvatar name={user.name} src={user.avatarUrl} className="size-7 text-xs" />
+                            {user.name}
+                          </span>
+                        </TableCell>
                         <TableCell>
                           <Badge variant="secondary">{USER_ROLE_LABEL[user.role]}</Badge>
                         </TableCell>

@@ -85,7 +85,6 @@ export function ApacFormReviewStep({
           { label: "CNS", value: values.cns || NOT_PROVIDED },
           { label: "CPF", value: values.cpf ? formatCpf(values.cpf) : NOT_PROVIDED },
           { label: "Data de nascimento", value: values.birthDate || NOT_PROVIDED },
-          { label: "Município", value: values.municipality || NOT_PROVIDED },
         ]}
       />
 

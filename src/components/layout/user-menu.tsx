@@ -1,11 +1,12 @@
 import { useNavigate } from "react-router"
-import { ChevronDownIcon, LogOutIcon, MonitorIcon, MoonIcon, SunIcon } from "lucide-react"
+import { ChevronDownIcon, HistoryIcon, LogOutIcon, MonitorIcon, MoonIcon, SunIcon, UserRoundIcon } from "lucide-react"
 
 import { USER_ROLE_LABEL } from "@/lib/apac"
-import { useSignOut } from "@/hooks/use-auth"
+import { firstName } from "@/lib/names"
+import { useAuthenticatedUser, useSignOut } from "@/hooks/use-auth"
 import { useSession } from "@/hooks/use-session"
+import { UserAvatar } from "@/components/user-avatar"
 import { useTheme } from "@/components/theme-provider"
-import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
@@ -31,10 +32,12 @@ export function UserMenu() {
   const { theme, setTheme } = useTheme()
   const { claims } = useSession()
 
-  // A API não devolve o nome do usuário: nem `GET /auth/me` nem o payload do JWT
-  // trazem esse campo (ver lacunas em `.docs/integracao-api.md`). Até lá o perfil é
-  // a única identidade exibível — o CPF é dado sensível e não entra na tela.
+  const { data: me } = useAuthenticatedUser()
+
+  // O JWT não traz o nome: ele vem do `GET /auth/me` (com a foto). Enquanto não chega — ou numa API
+  // antiga sem o campo —, o cargo é a identidade exibível; o CPF é dado sensível e não entra na tela.
   const roleLabel = claims === null ? "Sessão" : USER_ROLE_LABEL[claims.role]
+  const displayName = me?.name === undefined ? roleLabel : firstName(me.name)
 
   const handleSignOut = () => {
     signOut()
@@ -46,12 +49,17 @@ export function UserMenu() {
       <DropdownMenuTrigger
         render={
           <Button variant="ghost" size="lg" className="gap-2 px-1.5">
-            <Avatar className="size-7">
-              <AvatarFallback>{roleLabel.charAt(0)}</AvatarFallback>
-            </Avatar>
+            <UserAvatar
+              className="size-7"
+              name={me?.name ?? ""}
+              src={me?.avatarUrl}
+              fallback={me?.name === undefined ? roleLabel.charAt(0) : undefined}
+            />
             <span className="hidden flex-col items-start gap-0.5 leading-none sm:flex">
-              <span className="text-sm font-medium">{roleLabel}</span>
-              <span className="text-xs text-muted-foreground">Sessão ativa</span>
+              <span className="text-sm font-medium">{displayName}</span>
+              <span className="text-xs text-muted-foreground">
+                {me?.name === undefined ? "Sessão ativa" : roleLabel}
+              </span>
             </span>
             <ChevronDownIcon data-icon="inline-end" />
           </Button>
@@ -63,10 +71,18 @@ export function UserMenu() {
         <DropdownMenuGroup>
           <DropdownMenuLabel>
             <span className="flex flex-col gap-0.5">
-              <span>{roleLabel}</span>
+              <span>{displayName}</span>
               <span className="text-xs font-normal text-muted-foreground">O token expira em até 1 hora</span>
             </span>
           </DropdownMenuLabel>
+          <DropdownMenuItem onClick={() => navigate("/perfil")}>
+            <UserRoundIcon />
+            Meu perfil
+          </DropdownMenuItem>
+          <DropdownMenuItem onClick={() => navigate("/perfil/atividade")}>
+            <HistoryIcon />
+            Minha atividade
+          </DropdownMenuItem>
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
         <DropdownMenuRadioGroup value={theme} onValueChange={(value) => setTheme(value as typeof theme)}>

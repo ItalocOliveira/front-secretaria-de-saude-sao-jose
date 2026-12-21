@@ -471,6 +471,12 @@ function authenticate(req) {
   if (!payload) return { error: unauthorized("Token inválido ou expirado.") }
   if (isSuspendedTenant(req)) return { error: unauthorized(SUSPENDED_MESSAGE) }
 
+  // Troca de senha encerra as outras sessões (`2026-12-20-perfil-do-usuario`): token com versão velha cai.
+  const record = db.data.users.find((item) => item.id === payload.id)
+  if ((payload.tv ?? 0) !== (record?.token_version ?? 0)) {
+    return { error: unauthorized("Sessão encerrada. Entre novamente.") }
+  }
+
   return { user: { id: payload.id, cpf: payload.cpf, role: payload.role } }
 }
 
@@ -531,6 +537,7 @@ async function login(req, res) {
     id: user.id,
     cpf: user.cpf_hash,
     role: user.role,
+    tv: user.token_version ?? 0,
     iat,
     exp: iat + TOKEN_TTL_SECONDS,
   })
@@ -595,7 +602,15 @@ async function handleAuth(req, res, segments) {
   if (action === "me" && segments.length === 1 && req.method === "GET") {
     // A API passou a devolver também o `name` (05/12/2026); o token não traz o nome, então vem do cadastro.
     const record = db.data.users.find((item) => item.id === user.id)
-    return send(res, 200, { ...toPublicUser(user), ...(record?.name ? { name: record.name } : {}) })
+    return send(res, 200, {
+      ...toPublicUser(user),
+      ...(record?.name ? { name: record.name } : {}),
+      tenantId: "mock-tenant",
+      tenant: TENANTS.find((item) => item.slug === String(req.headers["x-tenant"] ?? "").toLowerCase()) ?? TENANTS[0],
+      avatarUrl: avatarUrlOf(record),
+      createdAt: record?.created_at ?? new Date().toISOString(),
+      nameChangeAvailableAt: nameChangeAvailableAt(record),
+    })
   }
 
   if (action === "admin" && segments.length === 1 && req.method === "GET") {
@@ -1080,6 +1095,145 @@ async function deleteDocument(res, id) {
 }
 
 // ---------------------------------------------------------------------------
+// /profile — espelha `.docs/att-backend/2026-12-20-perfil-do-usuario.md`
+// ---------------------------------------------------------------------------
+
+const NAME_CHANGE_WINDOW_MS = 72 * 60 * 60 * 1000
+const AVATAR_MIME = new Set(["image/jpeg", "image/png", "image/webp"])
+const AVATAR_MAX_BYTES = 2 * 1024 * 1024
+/** Chaves de foto pedidas e ainda não confirmadas: `key` -> { userId, contentType }. */
+const pendingAvatars = new Map()
+
+function avatarUrlOf(user) {
+  return user?.avatar_file
+    ? `http://${HOST}:${PORT}/mock-uploads/${user.avatar_file}?exp=${Date.now() + DOWNLOAD_TTL_MS}`
+    : null
+}
+
+/** `null` = pode trocar agora; senão o instante (ISO) em que volta a poder. */
+function nameChangeAvailableAt(user) {
+  if (!user?.name_changed_at) return null
+  const at = new Date(user.name_changed_at).getTime() + NAME_CHANGE_WINDOW_MS
+  return at > Date.now() ? new Date(at).toISOString() : null
+}
+
+async function handleProfile(req, res, segments, actor, searchParams) {
+  const record = db.data.users.find((item) => item.id === actor.id)
+  if (!record) return send(res, 404, { message: "Usuário não encontrado." })
+  const [first, second] = segments
+  const bad = (message) => send(res, 400, { statusCode: 400, error: "Bad Request", message })
+
+  // PATCH /profile — nome (uma troca a cada 72 h).
+  if (segments.length === 0 && req.method === "PATCH") {
+    const body = await readJsonBody(req)
+    if (!body) return send(res, 400, { message: "Corpo da requisição deve ser um objeto JSON." })
+    const name = String(body.name ?? "").trim().replace(/\s+/g, " ").toLocaleUpperCase("pt-BR")
+    if (name.length < 2 || name.length > 100) return send(res, 400, { statusCode: 400, error: "Bad Request", message: "body/name must NOT have fewer than 2 characters" })
+
+    if (name === record.name) return bad("O nome informado é igual ao atual.")
+    const until = nameChangeAvailableAt(record)
+    if (until) {
+      const when = new Date(until).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }).replace(", ", " às ")
+      res.setHeader("retry-after", Math.ceil((new Date(until).getTime() - Date.now()) / 1000))
+      return send(res, 429, { statusCode: 429, error: "Too Many Requests", message: `Você poderá alterar o nome novamente em ${when}.` })
+    }
+
+    const from = record.name
+    record.name = name
+    record.name_changed_at = new Date().toISOString()
+    record.updated_at = record.name_changed_at
+    await db.write()
+    recordActivity("PROFILE_NAME_UPDATED", record, { details: { from, to: name } })
+    return send(res, 200, { name, nameChangeAvailableAt: nameChangeAvailableAt(record) })
+  }
+
+  // POST /profile/avatar/(upload-url|confirm)
+  if (first === "avatar" && segments.length === 2 && req.method === "POST") {
+    const body = await readJsonBody(req)
+    if (!body) return send(res, 400, { message: "Corpo da requisição deve ser um objeto JSON." })
+
+    if (second === "upload-url") {
+      if (!AVATAR_MIME.has(body.contentType)) return bad("body/contentType must be equal to one of the allowed values")
+      const key = `avatars-${record.id}-${randomUUID()}`
+      pendingAvatars.set(key, { userId: record.id, contentType: body.contentType })
+      return send(res, 200, {
+        uploadUrl: `http://${HOST}:${PORT}/mock-uploads/${key}?exp=${Date.now() + UPLOAD_TTL_MS}`,
+        key,
+      })
+    }
+
+    if (second === "confirm") {
+      const pending = typeof body.key === "string" ? pendingAvatars.get(body.key) : undefined
+      if (!pending || pending.userId !== record.id) return bad("Chave de foto inválida.")
+      const path = join(UPLOADS_DIR, body.key)
+      if (!existsSync(path)) {
+        return send(res, 409, { error: "Arquivo não encontrado. Envie a foto antes de confirmar." })
+      }
+      const size = (await readFile(path)).length
+      const storedType = existsSync(contentTypePath(body.key)) ? (await readFile(contentTypePath(body.key), "utf8")).trim() : ""
+      if (size > AVATAR_MAX_BYTES || storedType !== pending.contentType) {
+        rmSync(path, { force: true })
+        pendingAvatars.delete(body.key)
+        return bad("A foto precisa ser PNG, JPEG ou WEBP com até 2 MB.")
+      }
+
+      // A foto anterior é apagada depois que a nova ficou gravada.
+      const previous = record.avatar_file
+      record.avatar_file = body.key
+      await db.write()
+      pendingAvatars.delete(body.key)
+      if (previous) {
+        rmSync(join(UPLOADS_DIR, previous), { force: true })
+        rmSync(contentTypePath(previous), { force: true })
+      }
+      recordActivity("PROFILE_AVATAR_UPDATED", record)
+      return send(res, 200, { avatarUrl: avatarUrlOf(record) })
+    }
+  }
+
+  // POST /profile/password
+  if (first === "password" && segments.length === 1 && req.method === "POST") {
+    const body = await readJsonBody(req)
+    if (!body) return send(res, 400, { message: "Corpo da requisição deve ser um objeto JSON." })
+    const next = String(body.newPassword ?? "")
+    if (next.length < 8) return bad("body/newPassword must NOT have fewer than 8 characters")
+
+    const credential = db.data._credentials.find((item) => item.user_id === record.id)
+    if (!credential || credential.password !== String(body.currentPassword ?? "")) {
+      return bad("Senha atual incorreta.")
+    }
+    if (next === credential.password) return bad("A nova senha deve ser diferente da atual.")
+
+    credential.password = next
+    record.token_version = (record.token_version ?? 0) + 1
+    await db.write()
+    recordActivity("PROFILE_PASSWORD_CHANGED", record, { details: { sessionsRevoked: true } })
+
+    const iat = Math.floor(Date.now() / 1000)
+    const token = signToken({ id: record.id, cpf: record.cpf_hash, role: record.role, tv: record.token_version, iat, exp: iat + TOKEN_TTL_SECONDS })
+    return send(res, 200, { token })
+  }
+
+  // GET /profile/activity — só as ações do próprio usuário, sem `PLATFORM_*` (o `user` delas é nulo).
+  if (first === "activity" && segments.length === 1 && req.method === "GET") {
+    const page = Number(searchParams.get("page") ?? 1)
+    const pageSize = Number(searchParams.get("pageSize") ?? 50)
+    if (!Number.isInteger(page) || page < 1) return bad("querystring/page must be >= 1")
+    if (!Number.isInteger(pageSize) || pageSize < 1 || pageSize > 100) return bad("querystring/pageSize must be <= 100")
+    const action = searchParams.get("action")
+    if (action && !ACTIVITY_ACTIONS.has(action)) return bad("querystring/action must be equal to one of the allowed values")
+
+    const mine = activityLogs.filter((log) => log.user?.id === record.id && (!action || log.action === action))
+    return send(res, 200, {
+      data: mine.slice((page - 1) * pageSize, page * pageSize),
+      pagination: { page, pageSize, total: mine.length, totalPages: Math.ceil(mine.length / pageSize) },
+    })
+  }
+
+  return send(res, 404, { message: "Rota não encontrada." })
+}
+
+// ---------------------------------------------------------------------------
 // GET /activity-logs — espelha `.docs/att-backend/2026-11-16-auditoria-municipio.md`
 // ---------------------------------------------------------------------------
 
@@ -1153,7 +1307,7 @@ const ACTIVITY_ACTIONS = new Set([
   "LOGIN", "LOGIN_FAILED", "USER_CREATED", "USER_DELETED", "APAC_CREATED", "APAC_UPDATED", "APAC_DELETED",
   "APAC_PDF_CONFIRMED", "APAC_PDF_VIEWED", "DOCUMENT_CREATED", "DOCUMENT_UPDATED", "DOCUMENT_DELETED",
   "ITEM_CREATED", "ITEM_UPDATED", "ITEM_DELETED", "ITEM_IMAGE_CONFIRMED", "ITEM_MOVEMENT",
-  "ITEM_MOVEMENT_IMAGE_CONFIRMED",
+  "ITEM_MOVEMENT_IMAGE_CONFIRMED", "PROFILE_NAME_UPDATED", "PROFILE_AVATAR_UPDATED", "PROFILE_PASSWORD_CHANGED",
   "PLATFORM_TENANT_CREATED", "PLATFORM_USER_CREATED", "PLATFORM_USER_UPDATED", "PLATFORM_USER_PASSWORD_RESET",
   "PLATFORM_USER_DELETED",
 ])
@@ -1561,8 +1715,9 @@ const withApacPdfUrl = (apac) => withPdfUrl(apac, APAC_PDF_DOWNLOAD_TTL_MS)
 /** `GET`/`POST /users` não expõem CPF em nenhuma forma (sem `cpf_hash`/`cpf_encrypted`), como a API real. */
 function toPublicUser(user) {
   if (!user?.id) return user
-  const { cpf_hash, cpf_encrypted, ...rest } = user
-  return rest
+  const { cpf_hash, cpf_encrypted, avatar_file, name_changed_at, token_version, ...rest } = user
+  // `avatarUrl` (link de 1 h, ou `null` sem foto) vem em `GET /users` desde 2026-12-20-perfil-do-usuario.
+  return "role" in rest && "name" in rest ? { ...rest, avatarUrl: avatarUrlOf(user) } : rest
 }
 
 /**
@@ -1730,6 +1885,10 @@ function routeIndex() {
       { method: "GET", path: "/auth/tenant", roles: "público" },
       { method: "POST", path: "/auth/login", roles: "público" },
       { method: "GET", path: "/auth/me", roles: "qualquer role autenticada" },
+      { method: "PATCH", path: "/profile", roles: "qualquer role autenticada" },
+      { method: "POST", path: "/profile/avatar/(upload-url|confirm)", roles: "qualquer role autenticada" },
+      { method: "POST", path: "/profile/password", roles: "qualquer role autenticada" },
+      { method: "GET", path: "/profile/activity", roles: "qualquer role autenticada" },
       { method: "GET", path: "/auth/admin", roles: ALL_EXCEPT_RECEPCIONISTA.join(", ") },
       { method: "POST", path: "/users", roles: ACCESS.users.join(", ") },
       { method: "GET", path: "/users", roles: ACCESS.users.join(", ") },
@@ -1954,6 +2113,13 @@ const server = createServer(async (req, res) => {
   }
 
   if (collection === "auth") return handleAuth(req, res, rest)
+
+  // Perfil do próprio usuário (qualquer cargo): `.docs/att-backend/2026-12-20-perfil-do-usuario.md`.
+  if (collection === "profile") {
+    const { user, error } = authenticate(req)
+    if (error) return sendError(res, error)
+    return handleProfile(req, res, rest, user, new URL(req.url ?? "/", `http://${HOST}:${PORT}`).searchParams)
+  }
 
   // Assistente de ajuda (Dona Iquinha): `.docs/att-backend/2026-12-17-assistente-de-ajuda.md`.
   if (collection === "assistant") {
