@@ -4,6 +4,7 @@ import { CheckIcon } from "lucide-react"
 import { getStepErrors, INITIAL_APAC_FORM, toCreateApacPayload, type ApacFormValues } from "@/lib/apac-form"
 import { cn } from "@/lib/utils"
 import { useAttachApacPdf, useCreateApac } from "@/hooks/use-apacs"
+import { useTenantName } from "@/hooks/use-tenant"
 import { ApacFormPatientStep } from "@/components/apacs/apac-form-patient-step"
 import { ApacFormRequestStep } from "@/components/apacs/apac-form-request-step"
 import { ApacFormReviewStep } from "@/components/apacs/apac-form-review-step"
@@ -76,6 +77,8 @@ export function ApacFormSheet({ open, onOpenChange }: { open: boolean; onOpenCha
   const [validating, setValidating] = useState(false)
   const [pendingUpload, setPendingUpload] = useState<PendingUpload | null>(null)
   const { mutate: createApac, isPending: creating, error: createError, reset: resetCreateMutation } = useCreateApac()
+  // Município da APAC = município do endereço (tenant); não é mais escolhido no formulário.
+  const tenantName = useTenantName()
   const { mutate: uploadPdf, isPending: uploading, error: uploadError, reset: resetUploadMutation } = useAttachApacPdf()
 
   const isPending = creating || uploading
@@ -122,7 +125,7 @@ export function ApacFormSheet({ open, onOpenChange }: { open: boolean; onOpenCha
   }
 
   const submit = () => {
-    createApac(toCreateApacPayload(values), {
+    createApac(toCreateApacPayload(values, tenantName), {
       onSuccess: ({ apac, uploadUrl }) => {
         if (values.pdfFile === null) {
           toast.add({

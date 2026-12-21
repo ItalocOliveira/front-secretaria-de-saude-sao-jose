@@ -20,7 +20,6 @@ export type ApacFormValues = {
   cpf: string
   /** `yyyy-MM-dd`, como vem de `<input type="date">`. */
   birthDate: string
-  municipality: string
   procedure: ApacProcedure | ""
   priority: ApacPriority
   /** ACS (Agente Comunitário de Saúde) responsável — obrigatório pela API. */
@@ -39,7 +38,6 @@ export const INITIAL_APAC_FORM: ApacFormValues = {
   cns: "",
   cpf: "",
   birthDate: "",
-  municipality: "",
   procedure: "",
   priority: APAC_PRIORITY.ELETIVO,
   acs: "",
@@ -108,10 +106,14 @@ function toIsoDate(value: string) {
   return Number.isNaN(date.getTime()) ? undefined : date.toISOString()
 }
 
-export function toCreateApacPayload(values: ApacFormValues): CreateApacPayload {
+/**
+ * `municipality` não é digitado: é o município do endereço (tenant), preenchido pelo chamador com o nome de
+ * `GET /auth/tenant`. Sem o nome carregado, o campo simplesmente não viaja.
+ */
+export function toCreateApacPayload(values: ApacFormValues, tenantName?: string): CreateApacPayload {
   const cns = onlyDigits(values.cns)
   const cpf = onlyDigits(values.cpf)
-  const municipality = values.municipality.trim()
+  const municipality = tenantName?.trim() ?? ""
   const note = values.note.trim()
 
   return {

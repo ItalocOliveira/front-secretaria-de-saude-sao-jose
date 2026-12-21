@@ -1,9 +1,7 @@
-import { MUNICIPALITIES } from "@/data/apacs-mock"
 import { BIRTH_DATE_MAX, BIRTH_DATE_MIN, type ApacFormValues } from "@/lib/apac-form"
 import { formatCpf, onlyDigits } from "@/lib/utils"
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
-import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { MAX_NAME_LENGTH } from "@/lib/field-limits"
 
 export function ApacFormPatientStep({
@@ -80,27 +78,6 @@ export function ApacFormPatientStep({
           onChange={(event) => onChange({ birthDate: event.target.value })}
         />
         {errors.has("birthDate") ? <FieldDescription>Informe uma data entre 1900 e 2030.</FieldDescription> : null}
-      </Field>
-
-      <Field>
-        <FieldLabel htmlFor="paciente-municipio">Município</FieldLabel>
-        <Select
-          value={values.municipality || null}
-          onValueChange={(municipality: string | null) => onChange({ municipality: municipality ?? "" })}
-        >
-          <SelectTrigger id="paciente-municipio" className="w-full">
-            <SelectValue placeholder="Selecione o município" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectGroup>
-              {MUNICIPALITIES.map((municipality) => (
-                <SelectItem key={municipality} value={municipality}>
-                  {municipality}
-                </SelectItem>
-              ))}
-            </SelectGroup>
-          </SelectContent>
-        </Select>
       </Field>
     </FieldGroup>
   )
