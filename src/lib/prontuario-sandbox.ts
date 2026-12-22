@@ -1,0 +1,699 @@
+/**
+ * Modo de teste do prontuário: responde as rotas dos contratos `2026-12-21-prontuario-*` com dados fictícios
+ * no `sessionStorage`. Nada vai para a API nem entra na auditoria.
+ *
+ * - Tudo fica preso ao login atual: some ao fechar a aba, sair ou expirar a sessão.
+ * - Os anexos ficam só na memória da aba (somem ao recarregar a página).
+ * - Os laudos vêm do laboratório de teste e as APACs, das APACs de teste: o fluxo anda entre os módulos.
+ * - No lançamento, esvazie `PRONTUARIO_SANDBOX_ROLES` (`@/lib/permissions`) e o módulo passa a falar com a API.
+ */
+import { ApiError, type RequestOptions } from "@/api/client"
+import type {
+  Evolution,
+  EvolutionSummary,
+  ReviewAttachment,
+  ReviewDetail,
+  ReviewListItem,
+  ReviewReason,
+  ReviewSide,
+  ReviewState,
+} from "@/api/prontuario"
+import { findSandboxApac, resetApacSandbox } from "@/lib/apac-sandbox"
+import { sha256Hex } from "@/lib/laboratory"
+import { persistLaboratorySandbox, resetLaboratorySandbox, sandboxDoctorReports } from "@/lib/laboratory-sandbox"
+import { PRONTUARIO_SANDBOX_ROLES } from "@/lib/permissions"
+import {
+  dayInFortaleza,
+  PRONTUARIO_ATTACHMENT_TYPES,
+  PRONTUARIO_MAX_ATTACHMENT_BYTES,
+  PRONTUARIO_MAX_ATTACHMENTS,
+  PRONTUARIO_MAX_CID,
+  PRONTUARIO_MAX_CORRECTION,
+  PRONTUARIO_MAX_TEXT,
+  todayInFortaleza,
+} from "@/lib/prontuario"
+import { decodeToken, getToken } from "@/lib/session"
+import { TENANT_SLUG } from "@/lib/tenant"
+
+const STORAGE_PREFIX = "icos.prontuario-sandbox.v2"
+const TESTER_NAME = "Tester (modo de teste)"
+const OTHER_TESTER = { id: "tester-exemplo", name: "Dra. Exemplo (outro tester)" }
+
+type StoredReview = Omit<ReviewDetail, "state" | "statusMessage" | "hasDraft">
+
+type Store = {
+  version: 1
+  session: string
+  evolutions: Evolution[]
+  reviews: StoredReview[]
+  /** Anexos pedidos e ainda não confirmados. */
+  pending: (ReviewAttachment & { reviewId: string })[]
+}
+
+const uuid = () => crypto.randomUUID()
+const nowIso = () => new Date().toISOString()
+const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString()
+
+function fail(status: number, message: string): never {
+  throw new ApiError(status, message)
+}
+
+/** Cópia sem as chaves que a resposta não leva. */
+function omit<T extends object, K extends keyof T>(source: T, keys: readonly K[]) {
+  const rest = { ...source }
+  for (const key of keys) delete rest[key]
+  return rest as Omit<T, K>
+}
+
+// ---------------------------------------------------------------------------
+// Armazenamento
+// ---------------------------------------------------------------------------
+
+const storageKey = () => `${STORAGE_PREFIX}.${TENANT_SLUG ?? "local"}`
+
+let cache: Store | null = null
+
+const files = new Map<string, File>()
+const objectUrls = new Map<string, string>()
+
+function currentUser() {
+  const token = getToken()
+  return token === null ? null : decodeToken(token)
+}
+
+function sessionMark() {
+  const claims = currentUser()
+  return claims === null ? "anonimo" : `${claims.id}:${claims.exp}`
+}
+
+const myId = () => currentUser()?.id ?? "tester"
+
+function readStored(): Store | null {
+  try {
+    const raw = window.sessionStorage.getItem(storageKey())
+    if (raw === null) return null
+    const parsed = JSON.parse(raw) as Partial<Store>
+    return parsed.version === 1 && parsed.session === sessionMark() ? (parsed as Store) : null
+  } catch {
+    return null
+  }
+}
+
+function persist(store: Store) {
+  try {
+    window.sessionStorage.setItem(storageKey(), JSON.stringify(store))
+  } catch {
+    // Sem storage (modo privado, cota cheia): segue em memória até recarregar.
+  }
+}
+
+function load(): Store {
+  if (cache === null || cache.session !== sessionMark()) {
+    cache = readStored() ?? buildSeed()
+    persist(cache)
+  }
+  return cache
+}
+
+/** `true` quando o cargo da sessão só trabalha no armazenamento local. */
+export function isProntuarioSandbox() {
+  const claims = currentUser()
+  return claims !== null && PRONTUARIO_SANDBOX_ROLES.includes(claims.role)
+}
+
+/** Apaga o que o tester fez (prontuário, laboratório e APACs) e volta aos dados de exemplo. */
+export function resetProntuarioSandbox() {
+  for (const url of objectUrls.values()) URL.revokeObjectURL(url)
+  objectUrls.clear()
+  files.clear()
+  resetLaboratorySandbox()
+  resetApacSandbox()
+  cache = buildSeed()
+  persist(cache)
+}
+
+/** Guarda o anexo na memória da aba (substitui o `PUT` no R2). */
+export function prontuarioSandboxStoreFile(attachmentId: string, file: File) {
+  files.set(attachmentId, file)
+}
+
+// ---------------------------------------------------------------------------
+// Dados de exemplo
+// ---------------------------------------------------------------------------
+
+function buildSeed(): Store {
+  const apac = findSandboxApac("apac-exemplo-1")
+
+  const review: StoredReview = {
+    id: uuid(),
+    apacId: apac.id,
+    protocol: apac.protocol,
+    patientName: apac.name,
+    procedure: apac.procedure,
+    priority: apac.priority,
+    round: 1,
+    reason: "COMPLEMENTO_JUSTIFICATIVA",
+    requestedByName: "Regulação (exemplo)",
+    assignedTo: { id: myId(), name: TESTER_NAME },
+    requestedAt: daysAgo(1),
+    firstReadAt: null,
+    respondedAt: null,
+    respondedByName: null,
+    closedAt: null,
+    closedByName: null,
+    closure: null,
+    request: "Informar tratamento conservador já realizado e a duração dos sintomas.",
+    response: null,
+    attachments: [],
+    retentionUntil: daysAgo(-7300),
+  }
+
+  return {
+    version: 1,
+    session: sessionMark(),
+    evolutions: [],
+    reviews: [review],
+    pending: [],
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Regras
+// ---------------------------------------------------------------------------
+
+type Body = Record<string, unknown>
+
+const text = (value: unknown) => (typeof value === "string" ? value.trim() : "")
+
+function optionalText(value: unknown, label: string, max = PRONTUARIO_MAX_TEXT) {
+  const result = text(value)
+  if (result.length > max) fail(400, `${label} passa de ${max} caracteres.`)
+  return result === "" ? null : result
+}
+
+const normalize = (value: string) =>
+  value
+    .normalize("NFD")
+    .replace(/\p{Diacritic}/gu, "")
+    .toLowerCase()
+
+function paginate<T>(items: T[], params: URLSearchParams) {
+  const pageSize = Math.min(Math.max(Number(params.get("pageSize")) || 50, 1), 100)
+  const page = Math.max(Number(params.get("page")) || 1, 1)
+  return {
+    data: items.slice((page - 1) * pageSize, page * pageSize),
+    pagination: { page, pageSize, total: items.length, totalPages: Math.max(Math.ceil(items.length / pageSize), 1) },
+  }
+}
+
+type DoctorReport = ReturnType<typeof sandboxDoctorReports>[number]
+
+function findReport(id: unknown): DoctorReport {
+  return sandboxDoctorReports().find((item) => item.report.id === id) ?? fail(404, "Laudo não encontrado.")
+}
+
+function queueItem(source: DoctorReport) {
+  const { report } = source
+  return {
+    ...omit(source, ["report", "pdf"]),
+    id: report.id,
+    version: report.version,
+    releasedBy: report.releasedName,
+    read: Boolean(report.firstReadAt),
+    firstReadAt: report.firstReadAt ?? null,
+    analysisStatus: report.analysisStatus ?? ("NAO_ANALISADO" as const),
+    analyzedAt: report.analyzedAt ?? null,
+  }
+}
+
+function listQueue(params: URLSearchParams) {
+  const search = normalize(params.get("search") ?? "")
+  const documentDigits = (params.get("document") ?? "").replace(/\D/g, "")
+  if (params.has("document") && documentDigits.length !== 11 && documentDigits.length !== 15) {
+    fail(400, "Informe um CPF (11 dígitos) ou CNS (15 dígitos).")
+  }
+  const order = params.get("order")
+  const read = params.get("read")
+  const analysis = params.get("analysis")
+  const from = params.get("from")
+  const to = params.get("to")
+
+  const all = sandboxDoctorReports().map(queueItem)
+  const rows = all
+    .filter((item) => search === "" || normalize(item.patient.name).includes(search))
+    .filter((item) => documentDigits === "" || documentDigits.endsWith(item.documentLabel.slice(-4)))
+    .filter((item) => order === null || String(item.orderNumber) === order)
+    .filter((item) => read === null || (read === "READ") === item.read)
+    .filter((item) => analysis === null || (analysis === "ANALYZED") === (item.analysisStatus === "ANALISADO"))
+    .filter((item) => from === null || dayInFortaleza(item.releasedAt) >= from)
+    .filter((item) => to === null || dayInFortaleza(item.releasedAt) <= to)
+    .sort((a, b) => b.releasedAt.localeCompare(a.releasedAt))
+
+  const total = all.length
+  const readCount = all.filter((item) => item.read).length
+  const analyzed = all.filter((item) => item.analysisStatus === "ANALISADO").length
+
+  return {
+    ...paginate(rows, params),
+    summary: { total, unread: total - readCount, read: readCount, analyzed, pendingAnalysis: total - analyzed },
+  }
+}
+
+const analysisOf = ({ report }: DoctorReport) => ({
+  id: report.id,
+  status: report.analysisStatus ?? ("NAO_ANALISADO" as const),
+  evaluation: report.evaluation ?? null,
+  updatedAt: report.analysisUpdatedAt ?? null,
+  concludedAt: report.analyzedAt ?? null,
+})
+
+function writeAnalysis(body: Body, conclude: boolean) {
+  const found = findReport(body.id)
+  const { report } = found
+  if (!report.firstReadAt) fail(409, "Abra o laudo antes de analisá-lo.")
+  if (report.analysisStatus === "ANALISADO") fail(409, "Esta análise já foi concluída e não pode mais ser alterada.")
+  if (body.evaluation !== undefined) report.evaluation = optionalText(body.evaluation, "A avaliação")
+  report.analysisStatus = conclude ? "ANALISADO" : "RASCUNHO"
+  report.analysisUpdatedAt = nowIso()
+  if (conclude) report.analyzedAt = report.analysisUpdatedAt
+  persistLaboratorySandbox()
+  return analysisOf(found)
+}
+
+// Evolução clínica ----------------------------------------------------------
+
+const EVOLUTION_TEXT = ["reason", "assessment", "plan", "cid"] as const
+
+const hasText = (evolution: Evolution) => EVOLUTION_TEXT.some((field) => evolution[field] !== null)
+
+function summaryOf(evolution: Evolution): EvolutionSummary {
+  const summary = omit(evolution, ["reason", "assessment", "plan", "cid", "correctionReason"])
+  return { ...summary, hasContent: hasText(evolution) }
+}
+
+const withContent = (evolution: Evolution): Evolution => ({ ...evolution, hasContent: hasText(evolution) })
+
+const findEvolution = (store: Store, id: string) =>
+  store.evolutions.find((item) => item.id === id) ?? fail(404, "Evolução não encontrada.")
+
+function requireDraft(evolution: Evolution) {
+  if (evolution.status !== "RASCUNHO") {
+    fail(409, "Esta evolução já foi concluída e não pode mais ser alterada. Use a retificação.")
+  }
+}
+
+function occurredAtFrom(value: unknown) {
+  const day = text(value)
+  if (day === "") return nowIso()
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) fail(400, "Data do atendimento inválida.")
+  if (day > todayInFortaleza()) fail(400, "O dia do atendimento não pode ser futuro.")
+  return `${day}T03:00:00.000Z`
+}
+
+function newEvolution(patientId: string, occurredAt: string, base?: Evolution): Evolution {
+  const now = nowIso()
+  return {
+    id: uuid(),
+    patientId,
+    version: base === undefined ? 1 : base.version + 1,
+    replacesId: base?.id ?? null,
+    status: "RASCUNHO",
+    occurredAt,
+    authorName: TESTER_NAME,
+    createdAt: now,
+    updatedAt: now,
+    concludedAt: null,
+    supersededAt: null,
+    retentionUntil: daysAgo(-7300),
+    hasContent: false,
+    reason: base?.reason ?? null,
+    assessment: base?.assessment ?? null,
+    plan: base?.plan ?? null,
+    cid: base?.cid ?? null,
+    correctionReason: null,
+  }
+}
+
+function createEvolution(store: Store, body: Body) {
+  const patientId = text(body.patientId)
+  if (!sandboxDoctorReports().some((item) => item.patient.id === patientId)) fail(404, "Paciente não encontrado.")
+  const evolution = newEvolution(patientId, occurredAtFrom(body.occurredAt))
+  for (const field of EVOLUTION_TEXT) {
+    evolution[field] = optionalText(body[field], "O texto", field === "cid" ? PRONTUARIO_MAX_CID : PRONTUARIO_MAX_TEXT)
+  }
+  store.evolutions.push(evolution)
+  return withContent(evolution)
+}
+
+function evolutionDraft(store: Store, id: string, body: Body) {
+  const evolution = findEvolution(store, id)
+  requireDraft(evolution)
+  for (const field of EVOLUTION_TEXT) {
+    if (body[field] !== undefined) {
+      evolution[field] = optionalText(
+        body[field],
+        "O texto",
+        field === "cid" ? PRONTUARIO_MAX_CID : PRONTUARIO_MAX_TEXT
+      )
+    }
+  }
+  if (body.occurredAt !== undefined) evolution.occurredAt = occurredAtFrom(body.occurredAt)
+  evolution.updatedAt = nowIso()
+  return summaryOf(evolution)
+}
+
+function evolutionConclude(store: Store, id: string) {
+  const evolution = findEvolution(store, id)
+  requireDraft(evolution)
+  if (!hasText(evolution)) fail(400, "Preencha ao menos um campo antes de concluir.")
+  const now = nowIso()
+  evolution.status = "CONCLUIDA"
+  evolution.concludedAt = now
+  evolution.updatedAt = now
+  if (evolution.replacesId !== null) {
+    const previous = findEvolution(store, evolution.replacesId)
+    previous.status = "SUBSTITUIDA"
+    previous.supersededAt = now
+  }
+  return summaryOf(evolution)
+}
+
+function evolutionRectify(store: Store, id: string, body: Body) {
+  const previous = findEvolution(store, id)
+  if (previous.status !== "CONCLUIDA") fail(409, "Só é possível retificar a evolução concluída e vigente.")
+  if (store.evolutions.some((item) => item.replacesId === id && item.status === "RASCUNHO")) {
+    fail(409, "Já existe uma retificação em rascunho para esta evolução.")
+  }
+  const reason = optionalText(body.reason, "A justificativa", PRONTUARIO_MAX_CORRECTION)
+  if (reason === null) fail(400, "Informe a justificativa da correção.")
+  const evolution = { ...newEvolution(previous.patientId, previous.occurredAt, previous), correctionReason: reason }
+  store.evolutions.push(evolution)
+  return withContent(evolution)
+}
+
+// Pendências de APAC --------------------------------------------------------
+
+function stateOf(review: StoredReview): ReviewState {
+  if (review.closure !== null) return review.closure
+  if (review.respondedAt !== null) return "REVISADA"
+  return review.firstReadAt === null ? "AGUARDANDO_LEITURA" : "LIDA"
+}
+
+function statusMessageOf(review: StoredReview) {
+  if (review.respondedAt === null) return null
+  const date = new Date(review.respondedAt)
+  const zone = { timeZone: "America/Fortaleza" } as const
+  const message = `APAC nº ${review.protocol} revisada e justificada por ${review.respondedByName ?? "—"} em ${date.toLocaleDateString("pt-BR", zone)} às ${date.toLocaleTimeString("pt-BR", { ...zone, hour: "2-digit", minute: "2-digit" })}.`
+  return review.closure === null ? `${message} Aguardando nova conferência da Regulação.` : message
+}
+
+function listItem(review: StoredReview): ReviewListItem {
+  const item = omit(review, ["request", "response", "attachments", "retentionUntil"])
+  return { ...item, state: stateOf(review), statusMessage: statusMessageOf(review) }
+}
+
+const doctorItem = (review: StoredReview): ReviewListItem => ({
+  ...listItem(review),
+  hasDraft: review.respondedAt === null && review.response !== null,
+})
+
+/** A Regulação não vê a resposta nem os anexos dela antes do reenvio. */
+function regulationDetail(review: StoredReview): ReviewDetail {
+  const sent = review.respondedAt !== null
+  return {
+    ...review,
+    ...listItem(review),
+    response: sent ? review.response : null,
+    attachments: review.attachments.filter((item) => sent || item.side === "PEDIDO"),
+  }
+}
+
+const doctorDetail = (review: StoredReview): ReviewDetail => ({ ...review, ...doctorItem(review) })
+
+const findReview = (store: Store, id: string) =>
+  store.reviews.find((item) => item.id === id) ?? fail(404, "Pendência não encontrada.")
+
+function findAssigned(store: Store, id: string) {
+  const review = findReview(store, id)
+  if (review.assignedTo.id !== myId()) fail(404, "Pendência não encontrada.")
+  return review
+}
+
+const testers = () => [{ id: myId(), name: TESTER_NAME }, OTHER_TESTER]
+
+function openRound(store: Store, apacId: string, body: Body): ReviewDetail {
+  const apac = findSandboxApac(apacId)
+  const doctor = testers().find((item) => item.id === body.doctorId) ?? fail(404, "Médico não encontrado.")
+  const request = optionalText(body.request, "O pedido")
+  if (request === null) fail(400, "Escreva o que a Regulação precisa.")
+  const rounds = store.reviews.filter((item) => item.apacId === apacId)
+  if (rounds.some((item) => item.closure === null)) fail(409, "Esta APAC já tem uma pendência em aberto.")
+
+  const review: StoredReview = {
+    id: uuid(),
+    apacId,
+    protocol: apac.protocol,
+    patientName: apac.name,
+    procedure: apac.procedure,
+    priority: apac.priority,
+    round: rounds.length + 1,
+    reason: body.reason as ReviewReason,
+    requestedByName: TESTER_NAME,
+    assignedTo: doctor,
+    requestedAt: nowIso(),
+    firstReadAt: null,
+    respondedAt: null,
+    respondedByName: null,
+    closedAt: null,
+    closedByName: null,
+    closure: null,
+    request,
+    response: null,
+    attachments: [],
+    retentionUntil: daysAgo(-7300),
+  }
+  store.reviews.push(review)
+  return regulationDetail(review)
+}
+
+function closeRound(review: StoredReview, closure: "CONFERIDA" | "RETORNADA") {
+  if (review.closure !== null) fail(409, "Esta pendência já foi encerrada.")
+  if (review.respondedAt === null) fail(409, "O médico ainda não reenviou a resposta desta pendência.")
+  review.closure = closure
+  review.closedAt = nowIso()
+  review.closedByName = TESTER_NAME
+}
+
+function requestMore(store: Store, id: string, body: Body) {
+  const review = findReview(store, id)
+  if (text(body.request) === "") fail(400, "Escreva o que a Regulação precisa.")
+  if (!testers().some((item) => item.id === body.doctorId)) fail(404, "Médico não encontrado.")
+  closeRound(review, "RETORNADA")
+  return openRound(store, review.apacId, body)
+}
+
+function sentReviews(store: Store, params: URLSearchParams) {
+  const state = params.get("state")
+  const history = params.get("history") === "true"
+  const search = normalize(params.get("search") ?? "")
+  const rows = [...store.reviews]
+    .reverse()
+    .map(listItem)
+    .filter((item) => (state === null ? history || item.state !== "RETORNADA" : item.state === state))
+    .filter((item) => search === "" || normalize(item.patientName).includes(search))
+  return paginate(rows, params)
+}
+
+function doctorQueue(store: Store, params: URLSearchParams) {
+  const state = params.get("state") ?? "OPEN"
+  const mine = store.reviews.filter((item) => item.assignedTo.id === myId())
+  const open = mine.filter((item) => item.respondedAt === null)
+  const responded = mine.filter((item) => item.respondedAt !== null)
+  let rows = state === "OPEN" ? open : state === "RESPONDED" ? responded : mine
+  rows = [...rows].sort((a, b) =>
+    a.priority === b.priority ? a.requestedAt.localeCompare(b.requestedAt) : a.priority === "URGENTE" ? -1 : 1
+  )
+  return {
+    ...paginate(rows.map(doctorItem), params),
+    summary: { open: open.length, responded: responded.length },
+  }
+}
+
+// Anexos ---------------------------------------------------------------------
+
+function editableReview(store: Store, id: string, side: ReviewSide) {
+  const review = side === "RESPOSTA" ? findAssigned(store, id) : findReview(store, id)
+  if (review.respondedAt !== null || review.closure !== null) {
+    fail(409, "Esta pendência já foi reenviada ou encerrada: os anexos não mudam mais.")
+  }
+  return review
+}
+
+function attachmentUpload(store: Store, reviewId: string, side: ReviewSide, body: Body) {
+  const review = editableReview(store, reviewId, side)
+  const contentType = text(body.contentType)
+  const size = Number(body.size)
+  if (!PRONTUARIO_ATTACHMENT_TYPES.includes(contentType)) fail(400, "Envie PDF, PNG, JPEG ou WEBP.")
+  if (!(size > 0 && size <= PRONTUARIO_MAX_ATTACHMENT_BYTES)) fail(400, "O arquivo passa de 20 MB.")
+  if (review.attachments.filter((item) => item.side === side).length >= PRONTUARIO_MAX_ATTACHMENTS) {
+    fail(409, `Cada lado aceita até ${PRONTUARIO_MAX_ATTACHMENTS} anexos por rodada.`)
+  }
+  const attachmentId = uuid()
+  store.pending.push({
+    id: attachmentId,
+    reviewId,
+    side,
+    name: text(body.name),
+    contentType,
+    size,
+    uploadedByName: TESTER_NAME,
+    createdAt: nowIso(),
+  })
+  return { attachmentId, uploadUrl: "" }
+}
+
+function attachmentConfirm(store: Store, reviewId: string, side: ReviewSide, attachmentId: string) {
+  const review = editableReview(store, reviewId, side)
+  const confirmed = review.attachments.find((item) => item.id === attachmentId)
+  if (confirmed !== undefined) return confirmed
+  const pending = store.pending.find((item) => item.id === attachmentId && item.reviewId === reviewId)
+  if (pending === undefined || !files.has(attachmentId)) fail(409, "O arquivo ainda não chegou. Envie de novo.")
+  const attachment = omit(pending, ["reviewId"])
+  review.attachments.push(attachment)
+  store.pending = store.pending.filter((item) => item.id !== attachmentId)
+  return attachment
+}
+
+function attachmentUrl(store: Store, reviewId: string, side: ReviewSide, attachmentId: string) {
+  const review = side === "RESPOSTA" ? findAssigned(store, reviewId) : findReview(store, reviewId)
+  if (!review.attachments.some((item) => item.id === attachmentId)) fail(404, "Anexo não encontrado.")
+  const file = files.get(attachmentId)
+  if (file === undefined) fail(409, "O arquivo de teste não está mais disponível (a página foi recarregada).")
+  let url = objectUrls.get(attachmentId)
+  if (url === undefined) {
+    url = URL.createObjectURL(file)
+    objectUrls.set(attachmentId, url)
+  }
+  return { downloadUrl: url }
+}
+
+// ---------------------------------------------------------------------------
+// Rotas
+// ---------------------------------------------------------------------------
+
+async function route(store: Store, path: string, method: string, body: Body): Promise<unknown> {
+  const url = new URL(path, "http://sandbox")
+  const params = url.searchParams
+  const key = `${method} ${url.pathname}`
+  const match = (pattern: RegExp) => pattern.exec(key)
+  let found: RegExpExecArray | null
+
+  // Laudos
+  if (key === "GET /prontuario/lab-reports") return listQueue(params)
+  if (key === "POST /prontuario/lab-reports/open") {
+    const found = findReport(body.id)
+    let link = objectUrls.get(found.report.id)
+    if (link === undefined) {
+      link = URL.createObjectURL(new Blob([found.pdf()], { type: "application/pdf" }))
+      objectUrls.set(found.report.id, link)
+    }
+    return { url: link }
+  }
+  if (key === "POST /prontuario/lab-reports/loaded") {
+    const found = findReport(body.id)
+    const { report } = found
+    if (body.digest !== (await sha256Hex(found.pdf().buffer))) fail(409, "Não foi possível conferir o PDF.")
+    const firstRead = !report.firstReadAt
+    report.firstReadAt ??= nowIso()
+    persistLaboratorySandbox()
+    return { id: report.id, read: true, firstReadAt: report.firstReadAt, firstRead }
+  }
+  if ((found = match(/^GET \/prontuario\/lab-reports\/([^/]+)\/analysis$/))) {
+    return analysisOf(findReport(found[1]))
+  }
+  if (key === "POST /prontuario/lab-reports/analysis/draft") return writeAnalysis(body, false)
+  if (key === "POST /prontuario/lab-reports/analysis/conclude") return writeAnalysis(body, true)
+
+  // Evolução
+  if (key === "GET /prontuario/evolutions") {
+    const history = params.get("history") === "true"
+    const rows = store.evolutions
+      .filter((item) => item.patientId === params.get("patientId"))
+      .filter((item) => history || item.status !== "SUBSTITUIDA")
+      .sort((a, b) => b.occurredAt.localeCompare(a.occurredAt) || b.createdAt.localeCompare(a.createdAt))
+    return paginate(rows.map(summaryOf), params)
+  }
+  if (key === "POST /prontuario/evolutions") return createEvolution(store, body)
+  if ((found = match(/^GET \/prontuario\/evolutions\/([^/]+)$/))) return withContent(findEvolution(store, found[1]))
+  if ((found = match(/^POST \/prontuario\/evolutions\/([^/]+)\/draft$/))) return evolutionDraft(store, found[1], body)
+  if ((found = match(/^POST \/prontuario\/evolutions\/([^/]+)\/conclude$/))) return evolutionConclude(store, found[1])
+  if ((found = match(/^POST \/prontuario\/evolutions\/([^/]+)\/rectify$/))) {
+    return evolutionRectify(store, found[1], body)
+  }
+
+  // Regulação
+  if (key === "GET /laboratory/doctors") return testers()
+  if ((found = match(/^POST \/apacs\/([^/]+)\/reviews$/))) return openRound(store, found[1], body)
+  if ((found = match(/^GET \/apacs\/([^/]+)\/reviews$/))) {
+    const apacId = found[1]
+    return {
+      data: store.reviews
+        .filter((item) => item.apacId === apacId)
+        .sort((a, b) => b.round - a.round)
+        .map(regulationDetail),
+    }
+  }
+  if (key === "GET /apac-reviews") return sentReviews(store, params)
+  if ((found = match(/^POST \/apac-reviews\/([^/]+)\/request-more$/))) return requestMore(store, found[1], body)
+  if ((found = match(/^POST \/apac-reviews\/([^/]+)\/conclude$/))) {
+    const review = findReview(store, found[1])
+    closeRound(review, "CONFERIDA")
+    return regulationDetail(review)
+  }
+
+  // Médico
+  if (key === "GET /prontuario/apac-reviews") return doctorQueue(store, params)
+  if ((found = match(/^GET \/prontuario\/apac-reviews\/([^/]+)$/))) return doctorDetail(findAssigned(store, found[1]))
+  if ((found = match(/^POST \/prontuario\/apac-reviews\/([^/]+)\/read$/))) {
+    const review = findAssigned(store, found[1])
+    review.firstReadAt ??= nowIso()
+    return { firstReadAt: review.firstReadAt }
+  }
+  if ((found = match(/^POST \/prontuario\/apac-reviews\/([^/]+)\/draft$/))) {
+    const review = findAssigned(store, found[1])
+    if (review.firstReadAt === null) fail(409, "Abra a solicitação antes de responder.")
+    if (review.respondedAt !== null) fail(409, "Esta resposta já foi reenviada e não pode mais mudar.")
+    review.response = optionalText(body.response, "A resposta")
+    return doctorItem(review)
+  }
+  if ((found = match(/^POST \/prontuario\/apac-reviews\/([^/]+)\/respond$/))) {
+    const review = findAssigned(store, found[1])
+    if (review.respondedAt !== null) return doctorItem(review)
+    if (review.firstReadAt === null) fail(409, "Abra a solicitação antes de responder.")
+    if (review.response === null) fail(400, "Escreva a resposta antes de reenviar.")
+    review.respondedAt = nowIso()
+    review.respondedByName = TESTER_NAME
+    return doctorItem(review)
+  }
+
+  // Anexos
+  if ((found = match(/^POST (\/prontuario)?\/apac-reviews\/([^/]+)\/attachments\/upload-url$/))) {
+    return attachmentUpload(store, found[2], found[1] === undefined ? "PEDIDO" : "RESPOSTA", body)
+  }
+  if ((found = match(/^POST (\/prontuario)?\/apac-reviews\/([^/]+)\/attachments\/([^/]+)\/(confirm|download-url)$/))) {
+    const side = found[1] === undefined ? "PEDIDO" : "RESPOSTA"
+    return found[4] === "confirm"
+      ? attachmentConfirm(store, found[2], side, found[3])
+      : attachmentUrl(store, found[2], side, found[3])
+  }
+
+  return fail(404, "Rota não simulada no modo de teste.")
+}
+
+export async function prontuarioSandboxCall(path: string, options: RequestOptions) {
+  const store = load()
+  const result = await route(store, path, options.method ?? "GET", (options.body ?? {}) as Body)
+  persist(store)
+  // Cópia: o cache do React Query não pode apontar para os objetos do armazenamento.
+  return structuredClone(result)
+}

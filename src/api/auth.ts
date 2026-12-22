@@ -1,5 +1,6 @@
 import type { UserRole } from "@/lib/apac"
 import { request } from "@/api/client"
+import { applySandboxProfile } from "@/lib/account-sandbox"
 
 export type LoginPayload = {
   cpf: string
@@ -68,6 +69,6 @@ export function getTenant(signal?: AbortSignal) {
   return request<TenantInfo>("/auth/tenant", { signal, auth: false })
 }
 
-export function getAuthenticatedUser(signal?: AbortSignal) {
-  return request<AuthenticatedUser>("/auth/me", { signal })
+export async function getAuthenticatedUser(signal?: AbortSignal) {
+  return applySandboxProfile(await request<AuthenticatedUser>("/auth/me", { signal }))
 }

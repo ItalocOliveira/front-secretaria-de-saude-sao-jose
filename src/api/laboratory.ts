@@ -146,6 +146,10 @@ export type LabReportItem = {
   superseded_at: string | null
   rejected_at: string | null
   rejection_reason: string | null
+  /** Leitura e análise do médico solicitante (comunicado 2026-12-21-prontuario-laudos-do-medico). */
+  requester_read_at?: string | null
+  requester_read_name?: string | null
+  requester_analyzed_at?: string | null
 }
 
 export type LabCatalogExam = { id: string; name: string; category: string; global: boolean; enabled: boolean }

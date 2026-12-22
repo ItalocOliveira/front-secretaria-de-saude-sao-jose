@@ -7,7 +7,8 @@ import { useApacs } from "@/hooks/use-apacs"
 import { useDebouncedValue } from "@/hooks/use-debounced-value"
 import { useApacsReport } from "@/hooks/use-reports"
 import { useSession } from "@/hooks/use-session"
-import { canAccessReports } from "@/lib/permissions"
+import { APAC_SANDBOX_ROLES, canAccessReports } from "@/lib/permissions"
+import { ProntuarioSandboxNotice } from "@/components/prontuario/sandbox-notice"
 import { BrandLoader } from "@/components/brand-loader"
 import { AppHeader } from "@/components/layout/app-header"
 import { ApacFilters } from "@/components/apacs/apac-filters"
@@ -26,7 +27,7 @@ export function ApacsPage() {
   const location = useLocation()
   const { claims } = useSession()
   // `MEDICO`/`ENFERMEIRO`/`DENTISTA` acessam APACs, mas não o relatório (`403`): sem os cards de status.
-  const showStats = claims !== null && canAccessReports(claims.role)
+  const showStats = claims !== null && (canAccessReports(claims.role) || APAC_SANDBOX_ROLES.includes(claims.role))
   const [locationKey, setLocationKey] = useState(location.key)
   const [initial, setInitial] = useState(() => readApacsLocationState(location.state))
   const [filters, setFilters] = useState<ApacFiltersValue>(initial.filters)
@@ -76,6 +77,8 @@ export function ApacsPage() {
             Nova APAC
           </Button>
         </div>
+
+        <ProntuarioSandboxNotice />
 
         {/* Contagens da base inteira (relatório), não da página: o card resume a base,
             enquanto a tabela responde à busca. */}

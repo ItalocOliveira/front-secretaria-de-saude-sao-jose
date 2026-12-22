@@ -321,7 +321,7 @@ export const APAC_PRIORITY_LABEL: Record<ApacPriority, string> = {
 }
 
 /** Texto formatado para exibição — a chave do enum é `SCREAMING_SNAKE_CASE` sem acento. */
-const APAC_PROCEDURE_LABEL: Record<KnownApacProcedure, string> = {
+export const APAC_PROCEDURE_LABEL: Record<KnownApacProcedure, string> = {
   CONSULTA_EM_ALERGIA_E_IMUNOLOGIA_PEDIATRIA: "CONSULTA EM ALERGIA E IMUNOLOGIA - PEDIATRIA",
   CONSULTA_EM_ODONTOLOGIA_CIRURGIA_BUCO_MAXILO_FACIAL: "CONSULTA EM ODONTOLOGIA - CIRURGIA BUCO-MAXILO FACIAL",
   CONSULTA_EM_CIRURGIA_DE_CABECA_E_PESCOCO: "CONSULTA EM CIRURGIA DE CABECA E PESCOCO",
@@ -539,7 +539,7 @@ const APAC_PROCEDURE_LABEL: Record<KnownApacProcedure, string> = {
 }
 
 /** Nome de exibição de cada ACS — o enum usa nome em `SCREAMING_SNAKE_CASE`. */
-const APAC_ACS_LABEL: Record<KnownApacAcs, string> = {
+export const APAC_ACS_LABEL: Record<KnownApacAcs, string> = {
   MARLON: "Marlon",
   MARIA_JOSE_SILVA_RIBEIRO: "Maria José Silva Ribeiro",
   MARIA_JOSE_DE_ARAUJO: "Maria José de Araújo",

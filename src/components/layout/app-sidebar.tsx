@@ -1,13 +1,15 @@
 import { useState, type ComponentType } from "react"
 import { Link, useLocation, useNavigate } from "react-router"
-import { ChevronDownIcon } from "lucide-react"
+import { WorkflowIcon, ChevronDownIcon } from "lucide-react"
 
 import {
   AlmoxarifadoIcon,
+  AgendaIcon,
   ApacsIcon,
   DashboardIcon,
   DocumentosIcon,
   EmailIcon,
+  FichasIcon,
   LaboratorioIcon,
   RelatoriosIcon,
   VacinacaoIcon,
@@ -22,10 +24,13 @@ import {
   homeRouteFor,
   ITEM_ROLES,
   LABORATORY_ROLES,
+  PRONTUARIO_GUIDE_ROLES,
+  PRONTUARIO_ROLES,
   REPORT_ROLES,
   VACCINATION_ROLES,
 } from "@/lib/permissions"
 import { LABORATORY_SECTIONS } from "@/lib/laboratory-sections"
+import { PRONTUARIO_SECTIONS } from "@/lib/prontuario-sections"
 import { VACCINATION_SECTIONS } from "@/lib/vaccination-sections"
 import { useSession } from "@/hooks/use-session"
 import { useTenantName } from "@/hooks/use-tenant"
@@ -76,7 +81,17 @@ type NavItem = {
 
 const NAV_ITEMS: NavItem[] = [
   { title: "Gerenciamento", icon: DashboardIcon, url: "/dashboard", roles: DASHBOARD_ROLES },
-  { title: "APACs", icon: ApacsIcon, url: "/apacs", roles: APAC_ROLES },
+  {
+    title: "APACs",
+    icon: ApacsIcon,
+    url: "/apacs",
+    roles: APAC_ROLES,
+    // Sem a segunda página (cargo fora do prontuário), o item continua um link simples.
+    children: [
+      { title: "APACs", icon: ApacsIcon, url: "/apacs" },
+      { title: "Pendências", icon: AgendaIcon, url: "/apacs/pendencias", roles: PRONTUARIO_ROLES },
+    ],
+  },
   {
     title: "Vacinação infantil",
     icon: VacinacaoIcon,
@@ -103,6 +118,19 @@ const NAV_ITEMS: NavItem[] = [
         : undefined,
     })),
   },
+  {
+    title: "Prontuário",
+    icon: FichasIcon,
+    url: "/prontuario",
+    roles: PRONTUARIO_ROLES,
+    children: PRONTUARIO_SECTIONS.map((section) => ({
+      title: section.title,
+      icon: section.icon,
+      url: `/prontuario/${section.slug}`,
+    })),
+  },
+  // Temporário, durante os testes do prontuário.
+  { title: "Guia do fluxo", icon: WorkflowIcon, url: "/guia", roles: PRONTUARIO_GUIDE_ROLES },
   { title: "Almoxarifado", icon: AlmoxarifadoIcon, url: "/almoxarifado", roles: ITEM_ROLES },
   { title: "Documentos", icon: DocumentosIcon, url: "/documents", roles: DOCUMENT_ROLES },
   { title: "Relatórios", icon: RelatoriosIcon, url: "/relatorios", roles: REPORT_ROLES },
@@ -204,7 +232,7 @@ function NavMenu({ items }: { items: NavItem[] }) {
   return (
     <SidebarMenu className="gap-2 group-data-[collapsible=icon]:gap-1">
       {visibleItems.map((item) =>
-        item.url && item.children ? (
+        item.url && item.children && item.children.length > 1 ? (
           <NavGroup key={item.title} item={item} url={item.url} pages={item.children} />
         ) : item.url ? (
           <SidebarMenuItem key={item.title}>

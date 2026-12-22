@@ -1,6 +1,12 @@
 import type { ApacAcs, ApacPriority, ApacProcedure, ApacStatus } from "@/lib/apac"
-import { request } from "@/api/client"
+import { request, type RequestOptions } from "@/api/client"
 import { mapPage, toListQuery, type ListParams, type Paginated } from "@/api/pagination"
+import { apacSandboxCall, apacSandboxStoreFile, isApacSandbox } from "@/lib/apac-sandbox"
+
+/** No modo de teste (`APAC_SANDBOX_ROLES`) nada chega à API. */
+function call<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  return isApacSandbox() ? Promise.resolve(apacSandboxCall(path, options) as T) : request<T>(path, options)
+}
 
 /**
  * Objeto devolvido por `GET /apacs`, `POST /apacs` e `PATCH /apacs/:id`
@@ -128,12 +134,12 @@ export type ApacListParams = ListParams<ApacStatus> & {
 export async function listApacs(params: ApacListParams, signal?: AbortSignal) {
   const { priority, municipality, startDate, endDate, ...list } = params
   const query = toListQuery(list, { priority, municipality, startDate, endDate })
-  const page = await request<Paginated<ApacDto>>(`/apacs${query}`, { signal })
+  const page = await call<Paginated<ApacDto>>(`/apacs${query}`, { signal })
   return mapPage(page, toApac)
 }
 
 export async function createApac(payload: CreateApacPayload): Promise<CreateApacResult> {
-  const data = await request<{ apac: ApacDto; uploadUrl: string }>("/apacs", { method: "POST", body: payload })
+  const data = await call<{ apac: ApacDto; uploadUrl: string }>("/apacs", { method: "POST", body: payload })
   return { apac: toApac(data.apac), uploadUrl: data.uploadUrl }
 }
 
@@ -152,13 +158,13 @@ export type UpdateApacPayload = {
 }
 
 export async function updateApac(id: string, payload: UpdateApacPayload): Promise<Apac> {
-  const data = await request<ApacDto>(`/apacs/${id}`, { method: "PATCH", body: payload })
+  const data = await call<ApacDto>(`/apacs/${id}`, { method: "PATCH", body: payload })
   return toApac(data)
 }
 
 /** `404` se o `id` não existir (ou for de outro município). */
 export async function deleteApac(id: string): Promise<void> {
-  await request<undefined>(`/apacs/${id}`, { method: "DELETE" })
+  await call<undefined>(`/apacs/${id}`, { method: "DELETE" })
 }
 
 /**
@@ -166,7 +172,7 @@ export async function deleteApac(id: string): Promise<void> {
  * de uma APAC já cadastrada. Sem body.
  */
 export async function requestApacPdfUploadUrl(id: string): Promise<string> {
-  const data = await request<{ uploadUrl: string }>(`/apacs/${id}/pdf/upload-url`, { method: "POST" })
+  const data = await call<{ uploadUrl: string }>(`/apacs/${id}/pdf/upload-url`, { method: "POST" })
   return data.uploadUrl
 }
 
@@ -177,7 +183,7 @@ export async function requestApacPdfUploadUrl(id: string): Promise<string> {
  * `.docs/att-backend/2026-11-16-lgpd-users-e-pdf-apacs.md`, seção 4.
  */
 export async function requestApacPdfDownloadUrl(id: string): Promise<string> {
-  const data = await request<{ downloadUrl: string }>(`/apacs/${id}/pdf/download-url`, { method: "POST" })
+  const data = await call<{ downloadUrl: string }>(`/apacs/${id}/pdf/download-url`, { method: "POST" })
   return data.downloadUrl
 }
 
@@ -186,7 +192,7 @@ export async function requestApacPdfDownloadUrl(id: string): Promise<string> {
  * bucket e marca `has_pdf`; `409` se ele não chegou. Idempotente.
  */
 export async function confirmApacPdf(id: string): Promise<Apac> {
-  const data = await request<ApacDto>(`/apacs/${id}/pdf/confirm`, { method: "POST" })
+  const data = await call<ApacDto>(`/apacs/${id}/pdf/confirm`, { method: "POST" })
   return toApac(data)
 }
 
@@ -197,6 +203,8 @@ export async function confirmApacPdf(id: string): Promise<Apac> {
  * (>15 min), o `PUT` volta 403.
  */
 export async function uploadApacPdf(uploadUrl: string, file: File, signal?: AbortSignal) {
+  if (apacSandboxStoreFile(uploadUrl, file)) return
+
   let response: Response
   try {
     response = await fetch(uploadUrl, {

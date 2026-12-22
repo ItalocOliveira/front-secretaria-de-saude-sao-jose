@@ -54,11 +54,20 @@ const FULL_ACCESS_ROLES: readonly UserRole[] = [
  */
 const OPERATIONAL_ROLES: readonly UserRole[] = [...FULL_ACCESS_ROLES, "MEDICO", "ENFERMEIRO", "DENTISTA"]
 
+/**
+ * Cargos que veem APACs e laboratório **em modo de teste** (dados fictícios no `sessionStorage`), para provar as
+ * telas novas do prontuário no lugar onde elas vão ficar.
+ */
+export const APAC_SANDBOX_ROLES: readonly UserRole[] = ["TESTER"]
+
+/** Guia temporário do fluxo do prontuário (`ProntuarioGuidePage`): continua só do `TESTER` mesmo na liberação. */
+export const PRONTUARIO_GUIDE_ROLES: readonly UserRole[] = ["TESTER"]
+
 /** Roles com acesso à tela de APACs: `POST /apacs`, `GET /apacs` e `PATCH /apacs/:id`. */
-export const APAC_ROLES = ALL_ROLES
+export const APAC_ROLES: readonly UserRole[] = [...ALL_ROLES, ...APAC_SANDBOX_ROLES]
 
 /** Roles que podem chamar `DELETE /apacs/:id` (`RECEPCIONISTA` cria, lista e edita, mas não exclui). */
-export const APAC_DELETE_ROLES = OPERATIONAL_ROLES
+export const APAC_DELETE_ROLES: readonly UserRole[] = [...OPERATIONAL_ROLES, ...APAC_SANDBOX_ROLES]
 
 /** Roles com acesso a `/users` (listar e criar). */
 export const USER_MANAGEMENT_ROLES = FULL_ACCESS_ROLES
@@ -161,10 +170,16 @@ export const LABORATORY_ROLES: readonly UserRole[] = [
   "BIOMEDICO",
   "TECNICO_LABORATORIO",
   "AUXILIAR_LABORATORIO",
+  // Modo de teste (`LABORATORY_SANDBOX_ROLES`).
+  "TESTER",
 ]
 
 /** **Config**: criar e bloquear horários, catálogo de exames, cadastrar insumo e ajustar limites. */
-export const LABORATORY_CONFIG_ROLES: readonly UserRole[] = [...LABORATORY_FULL_ACCESS_ROLES, "COORDENADOR_LABORATORIO"]
+export const LABORATORY_CONFIG_ROLES: readonly UserRole[] = [
+  ...LABORATORY_FULL_ACCESS_ROLES,
+  "COORDENADOR_LABORATORIO",
+  "TESTER",
+]
 
 /** **Laudos**: enviar, confirmar, listar e abrir laudo; cadastro, manutenção e insumos dos equipamentos. */
 export const LABORATORY_REPORT_ROLES: readonly UserRole[] = [
@@ -178,16 +193,40 @@ export const LABORATORY_REPORT_ROLES: readonly UserRole[] = [
 export const LABORATORY_STOCK_ROLES: readonly UserRole[] = [...LABORATORY_REPORT_ROLES, "AUXILIAR_LABORATORIO"]
 
 /** **Liberar**: liberar, devolver e retificar laudo. Fora do acesso total. */
-export const LABORATORY_RELEASE_ROLES: readonly UserRole[] = ["BIOQUIMICO", "BIOMEDICO", "COORDENADOR_LABORATORIO"]
+export const LABORATORY_RELEASE_ROLES: readonly UserRole[] = [
+  "BIOQUIMICO",
+  "BIOMEDICO",
+  "COORDENADOR_LABORATORIO",
+  "TESTER",
+]
 
 /** **Encaixe**: autorizar encaixe em horário lotado. Fora do acesso total. */
-export const LABORATORY_OVERBOOK_ROLES: readonly UserRole[] = ["COORDENADOR_LABORATORIO"]
+export const LABORATORY_OVERBOOK_ROLES: readonly UserRole[] = ["COORDENADOR_LABORATORIO", "TESTER"]
 
 /**
  * Cargos que trabalham o laboratório em **modo de teste** (sem API, tudo no `sessionStorage`, `src/lib/laboratory-sandbox.ts`).
- * Vazia: todos usam a API. O modo de teste continua no código para uma nova trava de teste.
+ * O `TESTER` usa este modo para testar o prontuário; os demais cargos usam a API.
  */
-export const LABORATORY_SANDBOX_ROLES: readonly UserRole[] = []
+export const LABORATORY_SANDBOX_ROLES: readonly UserRole[] = ["TESTER"]
+
+/**
+ * Prontuário e pendências de APAC (comunicados 2026-12-21-prontuario-*): em fase de teste, **só `TESTER`**, do lado
+ * do médico e da Regulação. Na liberação entram aqui os cargos que a API liberar.
+ */
+export const PRONTUARIO_ROLES: readonly UserRole[] = ["TESTER"]
+
+/** Cargos do prontuário em **modo de teste** (sem API, tudo no `sessionStorage`, `src/lib/prontuario-sandbox.ts`). */
+export const PRONTUARIO_SANDBOX_ROLES: readonly UserRole[] = ["TESTER"]
+
+/**
+ * Contas de teste: **nada** do que fazem chega à API (`src/api/client.ts` recusa qualquer rota fora da sessão).
+ * Cada tela que elas alcançam precisa de uma resposta local; o que faltar falha com `403`, sem sair do navegador.
+ */
+export const API_BLOCKED_ROLES: readonly UserRole[] = ["TESTER"]
+
+export function canUseProntuario(role: UserRole) {
+  return PRONTUARIO_ROLES.includes(role)
+}
 
 export function canAccessLaboratory(role: UserRole) {
   return LABORATORY_ROLES.includes(role)
@@ -252,6 +291,10 @@ export function canSeeAudit(role: UserRole) {
  * como rede de segurança caso a matriz volte a ter cargos sem APACs.
  */
 export function homeRouteFor(role: UserRole) {
+  if (canUseProntuario(role)) {
+    return "/prontuario"
+  }
+
   if (canAccessDashboard(role)) {
     return "/dashboard"
   }
@@ -302,6 +345,10 @@ export function resolveDestination(from: string | undefined, role: UserRole) {
 
   if (from.startsWith("/laboratorio")) {
     return canAccessLaboratory(role) ? from : home
+  }
+
+  if (from.startsWith("/prontuario")) {
+    return canUseProntuario(role) ? from : home
   }
 
   if (from.startsWith("/usuarios")) {
