@@ -73,6 +73,9 @@ export function ApacDetailsDialog({
         {apac === null ? null : (
           <div className="flex flex-col gap-5">
             <div className="flex flex-wrap items-center gap-2">
+              {apac.protocolCode === null ? null : (
+                <span className="mr-1 text-sm font-semibold tabular-nums">{apac.protocolCode}</span>
+              )}
               <Badge variant={APAC_STATUS_BADGE[apac.status]}>{APAC_STATUS_LABEL[apac.status]}</Badge>
               <Badge variant={apac.priority === "URGENTE" ? "destructive" : "outline"}>
                 {APAC_PRIORITY_LABEL[apac.priority]}

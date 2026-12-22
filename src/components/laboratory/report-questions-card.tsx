@@ -1,6 +1,7 @@
 import { useState } from "react"
 import { MessageSquareIcon, RefreshCwIcon } from "lucide-react"
 
+import { codeOrNumber } from "@/lib/code"
 import type { LabQuestion } from "@/api/report-messages"
 import { useLabQuestions } from "@/hooks/use-report-messages"
 import { formatProntuarioInstant } from "@/lib/prontuario"
@@ -52,7 +53,7 @@ export function ReportQuestionsCard({ onOpenOrder }: { onOpenOrder: (orderId: st
               <li key={item.reportId} className="flex flex-wrap items-center gap-2 rounded-lg border p-3">
                 <div className="flex min-w-0 flex-1 flex-col">
                   <span className="truncate text-sm font-medium">
-                    Ficha #{item.orderNumber} · {item.patientName}
+                    Ficha {codeOrNumber(item.orderCode, item.orderNumber, "#")} · {item.patientName}
                   </span>
                   <span className="text-[0.8125rem] text-muted-foreground tabular-nums">
                     Versão {item.version}
@@ -85,7 +86,7 @@ export function ReportQuestionsCard({ onOpenOrder }: { onOpenOrder: (orderId: st
             <>
               <DialogHeader>
                 <DialogTitle>
-                  Ficha #{question.orderNumber} · {question.patientName}
+                  Ficha {codeOrNumber(question.orderCode, question.orderNumber, "#")} · {question.patientName}
                 </DialogTitle>
                 <DialogDescription>Pergunta do médico solicitante sobre o laudo.</DialogDescription>
               </DialogHeader>

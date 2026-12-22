@@ -24,6 +24,7 @@ export type LowStockItemDto = {
 export type UrgentApacDto = {
   id: string
   protocol_number: number
+  protocol_code?: string | null
   name: string
   /** Chave do enum (`SCREAMING_SNAKE_CASE`) — exibir via `APAC_PROCEDURE_LABEL`. */
   procedure: string

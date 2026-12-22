@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react"
-import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react"
+import { ChevronLeftIcon, ChevronRightIcon, CornerUpLeftIcon } from "lucide-react"
 
 import { useApacHistory } from "@/hooks/use-prontuario"
 import type { ReviewDetail } from "@/api/prontuario"
@@ -11,7 +11,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { UserAvatar } from "@/components/user-avatar"
 
-/** Uma fala da rodada: foto, quem enviou (grande), o papel dele, para quem e quando. */
+/** Uma fala da devolução: foto, quem enviou (grande), o papel dele, para quem e quando. */
 function Message({
   kind,
   from,
@@ -60,12 +60,12 @@ function Message({
   )
 }
 
-function Round({ review }: { review: ReviewDetail }) {
+function Round({ review, onRequestMore }: { review: ReviewDetail; onRequestMore?: (reviewId: string) => void }) {
   return (
     <li className="flex flex-col gap-4 rounded-lg border p-3">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-2">
         <span className="text-sm text-muted-foreground">
-          Rodada {review.round} · {REVIEW_REASON_LABEL[review.reason]}
+          {review.round}ª devolução · {REVIEW_REASON_LABEL[review.reason]}
         </span>
         <Badge variant={REVIEW_STATE_BADGE[review.state]}>{REVIEW_STATE_LABEL[review.state]}</Badge>
       </div>
@@ -117,12 +117,26 @@ function Round({ review }: { review: ReviewDetail }) {
       {review.statusMessage === null ? null : (
         <p className="border-t pt-2 text-xs text-muted-foreground">{review.statusMessage}</p>
       )}
+
+      {review.state === "REVISADA" && onRequestMore !== undefined ? (
+        <Button size="sm" variant="outline" className="self-end" onClick={() => onRequestMore(review.id)}>
+          <CornerUpLeftIcon data-icon="inline-start" />
+          Novo complemento
+        </Button>
+      ) : null}
     </li>
   )
 }
 
-/** Rodadas de uma APAC, **uma por vez**: abre na mais nova; as setas andam para as anteriores. */
-export function ApacReviewHistory({ apacId }: { apacId: string }) {
+/** Devoluções de uma APAC, **uma por vez**: abre na mais nova; as setas andam para as anteriores. */
+export function ApacReviewHistory({
+  apacId,
+  onRequestMore,
+}: {
+  apacId: string
+  /** Só a Regulação passa: mostra "Novo complemento" na devolução já respondida. */
+  onRequestMore?: (reviewId: string) => void
+}) {
   const history = useApacHistory(apacId)
   // `null` = a mais nova, inclusive uma que acabou de ser encaminhada.
   const [selected, setSelected] = useState<number | null>(null)
@@ -139,7 +153,7 @@ export function ApacReviewHistory({ apacId }: { apacId: string }) {
   return (
     <div className="flex min-w-0 flex-col gap-2">
       {rounds.length === 1 ? null : (
-        <nav className="flex items-center justify-between gap-2" aria-label="Rodadas de pendências">
+        <nav className="flex items-center justify-between gap-2" aria-label="Devoluções da APAC">
           <Button
             size="sm"
             variant="outline"
@@ -164,7 +178,7 @@ export function ApacReviewHistory({ apacId }: { apacId: string }) {
         </nav>
       )}
       <ul className="flex flex-col">
-        <Round key={rounds[index].id} review={rounds[index]} />
+        <Round key={rounds[index].id} review={rounds[index]} onRequestMore={onRequestMore} />
       </ul>
     </div>
   )

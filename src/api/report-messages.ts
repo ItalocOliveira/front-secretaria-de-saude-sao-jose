@@ -38,6 +38,7 @@ export type LabQuestion = {
   closed: boolean
   orderId: string
   orderNumber: number
+  orderCode?: string | null
   patientName: string
   unread: number
   waitingSince: string | null

@@ -7,6 +7,7 @@ import { ApiError, type RequestOptions } from "@/api/client"
 import type { ApacDto } from "@/api/apacs"
 import type { CatalogItemDto } from "@/api/catalog"
 import { APAC_ACS_LABEL, APAC_PROCEDURE_LABEL } from "@/lib/apac"
+import { normalizeCode, sandboxCode } from "@/lib/code"
 import { APAC_SANDBOX_ROLES } from "@/lib/permissions"
 import { buildSandboxPdf } from "@/lib/sandbox-pdf"
 import { decodeToken, getToken } from "@/lib/session"
@@ -98,9 +99,15 @@ function readStored(): Store | null {
   }
 }
 
+/** Preenche o código de quem não tem (exemplos e APACs gravadas antes de ele existir). */
+function withCodes(store: Store) {
+  for (const item of store.apacs) item.protocol_code ??= sandboxCode("APAC", item.protocol)
+  return store
+}
+
 function load(): Store {
   if (cache === null || cache.session !== sessionMark()) {
-    cache = readStored() ?? buildSeed()
+    cache = withCodes(readStored() ?? buildSeed())
     persist(cache)
   }
   return cache
@@ -110,7 +117,7 @@ export function resetApacSandbox() {
   for (const url of objectUrls.values()) URL.revokeObjectURL(url)
   objectUrls.clear()
   files.clear()
-  cache = buildSeed()
+  cache = withCodes(buildSeed())
   persist(cache)
 }
 
@@ -146,7 +153,12 @@ function list(store: Store, params: URLSearchParams) {
   const from = params.get("startDate")
   const to = params.get("endDate")
   const rows = store.apacs
-    .filter((item) => normalize(item.name).includes(search))
+    .filter(
+      (item) =>
+        normalize(item.name).includes(search) ||
+        normalizeCode(item.protocol_code ?? "") === normalizeCode(search) ||
+        String(item.protocol) === search
+    )
     .filter((item) => status === null || item.status === status)
     .filter((item) => priority === null || item.priority === priority)
     .filter(
@@ -200,6 +212,7 @@ function create(store: Store, body: Body) {
   const apac: SandboxApac = {
     id: crypto.randomUUID(),
     protocol: store.seq,
+    protocol_code: sandboxCode("APAC", store.seq),
     name: text(body.name),
     cns: mask(body.cns),
     cpf: mask(body.cpf),

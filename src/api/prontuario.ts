@@ -36,6 +36,7 @@ export type LabReportQueueItem = {
   id: string
   orderId: string
   orderNumber: number
+  orderCode?: string | null
   /** `id` abre a evolução clínica do paciente. */
   patient: { id: string; name: string }
   documentLabel: string
@@ -167,6 +168,7 @@ export type ReviewListItem = {
   id: string
   apacId: string
   protocol: number
+  protocolCode?: string | null
   patientName: string
   procedure: string
   priority: "URGENTE" | "ELETIVO"
@@ -219,8 +221,16 @@ export const forwardApac = (apacId: string, payload: ReviewForwardPayload) =>
 export const listApacHistory = (apacId: string, signal?: AbortSignal) =>
   call<{ data: ReviewDetail[] }>(`/apacs/${encodeURIComponent(apacId)}/reviews`, { signal })
 
+/** `excludeConcluded` tira as concluídas (arquivadas). **Ainda fora do contrato**: só o modo de teste responde. */
 export const listSentReviews = (
-  params: { state?: ReviewState; history?: boolean; search?: string; page?: number; pageSize?: number },
+  params: {
+    state?: ReviewState
+    history?: boolean
+    excludeConcluded?: boolean
+    search?: string
+    page?: number
+    pageSize?: number
+  },
   signal?: AbortSignal
 ) => call<Paginated<ReviewListItem>>(`/apac-reviews${query(params)}`, { signal })
 
@@ -283,7 +293,7 @@ export async function attachReviewFile(payload: { reviewId: string; side: Review
 }
 
 /**
- * Tira um anexo enviado por engano, só enquanto a rodada não foi reenviada. **Rota ainda fora do contrato** (só o
+ * Tira um anexo enviado por engano, só enquanto a devolução não foi reenviada. **Rota ainda fora do contrato** (só o
  * modo de teste responde): confirmar com o backend antes da liberação.
  */
 export const removeReviewAttachment = (payload: { reviewId: string; side: ReviewSide; attachmentId: string }) =>

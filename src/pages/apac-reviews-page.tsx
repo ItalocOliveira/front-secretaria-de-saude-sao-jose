@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { CheckCheckIcon, CornerUpLeftIcon, EyeIcon, HistoryIcon } from "lucide-react"
+import { ArchiveIcon, ArrowLeftIcon, CheckCheckIcon, CornerUpLeftIcon, EyeIcon, HistoryIcon } from "lucide-react"
 
 import type { ReviewListItem, ReviewState } from "@/api/prontuario"
 import { useDebouncedValue } from "@/hooks/use-debounced-value"
@@ -16,7 +16,7 @@ import { ListPagination } from "@/components/list-pagination"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty"
 import { Field, FieldLabel } from "@/components/ui/field"
@@ -38,8 +38,8 @@ function DoctorAvatar({ review }: { review: ReviewListItem }) {
   )
 }
 
-const describeApac = (apac: { protocol: number; patientName: string }) =>
-  `APAC nº ${apac.protocol} · ${apac.patientName}`
+const describeApac = (apac: { protocol: number; protocolCode?: string | null; patientName: string }) =>
+  `${apac.protocolCode || `APAC nº ${apac.protocol}`} · ${apac.patientName}`
 
 /** APACs → Pendências: o que a Regulação encaminhou aos médicos. */
 export function ApacReviewsPage() {
@@ -48,8 +48,15 @@ export function ApacReviewsPage() {
   const [page, setPage] = useState(1)
   const [target, setTarget] = useState<ForwardTarget | null>(null)
   const [historyOf, setHistoryOf] = useState<{ apacId: string; label: string } | null>(null)
+  // Concluídas ficam arquivadas: fora da lista principal, para não misturar com o que ainda espera alguém.
+  const [archived, setArchived] = useState(false)
   const search = useDebouncedValue(term.trim())
-  const queue = useSentReviews({ state: state || undefined, search: search || undefined, page })
+  const queue = useSentReviews({
+    state: archived ? "CONFERIDA" : state || undefined,
+    excludeConcluded: archived || state !== "" ? undefined : true,
+    search: search || undefined,
+    page,
+  })
   const conclude = useConcludeReview()
 
   return (
@@ -66,11 +73,29 @@ export function ApacReviewsPage() {
 
         <Card>
           <CardHeader>
-            <CardTitle>Pendências enviadas</CardTitle>
-            <CardDescription>Avatar cinza: aguardando leitura. Azul: lida. Verde: resposta enviada.</CardDescription>
+            <CardTitle>{archived ? "Concluídas arquivadas" : "Pendências enviadas"}</CardTitle>
+            <CardDescription>
+              {archived
+                ? "Pendências já encerradas pela Regulação. O histórico continua disponível."
+                : "Avatar cinza: aguardando leitura. Azul: lida. Verde: resposta enviada."}
+            </CardDescription>
+            <CardAction>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  setArchived(!archived)
+                  setState("")
+                  setPage(1)
+                }}
+              >
+                {archived ? <ArrowLeftIcon data-icon="inline-start" /> : <ArchiveIcon data-icon="inline-start" />}
+                {archived ? "Voltar às pendências" : "Ver concluídas"}
+              </Button>
+            </CardAction>
           </CardHeader>
           <CardContent className="flex flex-col gap-3">
-            <div className="grid gap-3 *:min-w-0 sm:grid-cols-2">
+            <div className={cn("grid gap-3 *:min-w-0", !archived && "sm:grid-cols-2")}>
               <Field>
                 <FieldLabel htmlFor="pendencias-paciente">Paciente</FieldLabel>
                 <Input
@@ -82,25 +107,29 @@ export function ApacReviewsPage() {
                   }}
                 />
               </Field>
-              <Field>
-                <FieldLabel htmlFor="pendencias-estado">Situação</FieldLabel>
-                <NativeSelect
-                  id="pendencias-estado"
-                  className="w-full"
-                  value={state}
-                  onChange={(event) => {
-                    setState(event.target.value as ReviewState | "")
-                    setPage(1)
-                  }}
-                >
-                  <NativeSelectOption value="">Abertas e concluídas</NativeSelectOption>
-                  {Object.entries(REVIEW_STATE_LABEL).map(([value, label]) => (
-                    <NativeSelectOption key={value} value={value}>
-                      {label}
-                    </NativeSelectOption>
-                  ))}
-                </NativeSelect>
-              </Field>
+              {archived ? null : (
+                <Field>
+                  <FieldLabel htmlFor="pendencias-estado">Situação</FieldLabel>
+                  <NativeSelect
+                    id="pendencias-estado"
+                    className="w-full"
+                    value={state}
+                    onChange={(event) => {
+                      setState(event.target.value as ReviewState | "")
+                      setPage(1)
+                    }}
+                  >
+                    <NativeSelectOption value="">Todas em aberto</NativeSelectOption>
+                    {Object.entries(REVIEW_STATE_LABEL)
+                      .filter(([value]) => value !== "CONFERIDA")
+                      .map(([value, label]) => (
+                        <NativeSelectOption key={value} value={value}>
+                          {label}
+                        </NativeSelectOption>
+                      ))}
+                  </NativeSelect>
+                </Field>
+              )}
             </div>
 
             <ErrorAlert error={queue.error ?? conclude.error} />
@@ -112,8 +141,12 @@ export function ApacReviewsPage() {
             ) : queue.data.data.length === 0 ? (
               <Empty>
                 <EmptyHeader>
-                  <EmptyTitle>Nenhuma pendência</EmptyTitle>
-                  <EmptyDescription>Encaminhe uma APAC ao médico para ela aparecer aqui.</EmptyDescription>
+                  <EmptyTitle>{archived ? "Nenhuma concluída" : "Nenhuma pendência"}</EmptyTitle>
+                  <EmptyDescription>
+                    {archived
+                      ? "Ao concluir uma pendência, ela vem para cá."
+                      : "Encaminhe uma APAC ao médico para ela aparecer aqui."}
+                  </EmptyDescription>
                 </EmptyHeader>
               </Empty>
             ) : (
@@ -124,7 +157,7 @@ export function ApacReviewsPage() {
                     <div className="flex min-w-0 flex-col">
                       <span className="font-medium">{describeApac(item)}</span>
                       <span className="text-sm text-muted-foreground">
-                        {item.assignedTo.name} · rodada {item.round} · {REVIEW_REASON_LABEL[item.reason]}
+                        {item.assignedTo.name} · {item.round}ª devolução · {REVIEW_REASON_LABEL[item.reason]}
                       </span>
                     </div>
                     <div className="ml-auto flex flex-wrap items-center gap-2">
@@ -140,18 +173,24 @@ export function ApacReviewsPage() {
                               </Button>
                             }
                             title="Concluir a pendência?"
-                            description="A rodada é encerrada e a APAC volta ao fluxo normal. O status dela não muda."
+                            description="A devolução é encerrada e a APAC volta ao fluxo normal. O status dela não muda."
                             action="Concluir"
                             onConfirm={() =>
                               conclude.mutate(item.id, {
-                                onSuccess: () => toast.add({ title: "Pendência concluída" }),
+                                onSuccess: () =>
+                                  toast.add({
+                                    title: "Pendência concluída",
+                                    description: "Ela foi para as arquivadas.",
+                                  }),
                               })
                             }
                           />
                           <Button
                             size="sm"
                             variant="outline"
-                            onClick={() => setTarget({ mode: "more", id: item.id, label: describeApac(item) })}
+                            onClick={() =>
+                              setTarget({ mode: "more", id: item.id, apacId: item.apacId, label: describeApac(item) })
+                            }
                           >
                             <CornerUpLeftIcon data-icon="inline-start" />
                             Novo complemento
@@ -189,7 +228,15 @@ export function ApacReviewsPage() {
               <DialogTitle>Resposta e histórico</DialogTitle>
               <DialogDescription>{historyOf?.label}</DialogDescription>
             </DialogHeader>
-            {historyOf === null ? null : <ApacReviewHistory apacId={historyOf.apacId} />}
+            {historyOf === null ? null : (
+              <ApacReviewHistory
+                apacId={historyOf.apacId}
+                onRequestMore={(id) => {
+                  setHistoryOf(null)
+                  setTarget({ mode: "more", id, apacId: historyOf.apacId, label: historyOf.label })
+                }}
+              />
+            )}
           </DialogContent>
         </Dialog>
       </div>

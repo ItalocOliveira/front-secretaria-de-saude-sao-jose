@@ -7,6 +7,7 @@
  * - Os laudos vêm do laboratório de teste e as APACs, das APACs de teste: o fluxo anda entre os módulos.
  * - No lançamento, esvazie `PRONTUARIO_SANDBOX_ROLES` (`@/lib/permissions`) e o módulo passa a falar com a API.
  */
+import { normalizeCode, sandboxCode } from "@/lib/code"
 import { ApiError, type RequestOptions } from "@/api/client"
 import type {
   Evolution,
@@ -251,7 +252,10 @@ function listQueue(params: URLSearchParams) {
   const rows = all
     .filter((item) => search === "" || normalize(item.patient.name).includes(search))
     .filter((item) => documentDigits === "" || documentDigits.endsWith(item.documentLabel.slice(-4)))
-    .filter((item) => order === null || String(item.orderNumber) === order)
+    .filter(
+      (item) =>
+        order === null || String(item.orderNumber) === order || normalizeCode(item.orderCode) === normalizeCode(order)
+    )
     .filter((item) => read === null || (read === "READ") === item.read)
     .filter((item) => analysis === null || (analysis === "ANALYZED") === (item.analysisStatus === "ANALISADO"))
     .filter((item) => from === null || dayInFortaleza(item.releasedAt) >= from)
@@ -412,12 +416,15 @@ function statusMessageOf(review: StoredReview) {
   if (review.respondedAt === null) return null
   const date = new Date(review.respondedAt)
   const zone = { timeZone: "America/Fortaleza" } as const
-  const message = `APAC nº ${review.protocol} revisada e justificada por ${review.respondedByName ?? "—"} em ${date.toLocaleDateString("pt-BR", zone)} às ${date.toLocaleTimeString("pt-BR", { ...zone, hour: "2-digit", minute: "2-digit" })}.`
+  const message = `APAC ${sandboxCode("APAC", review.protocol)} revisada e justificada por ${review.respondedByName ?? "—"} em ${date.toLocaleDateString("pt-BR", zone)} às ${date.toLocaleTimeString("pt-BR", { ...zone, hour: "2-digit", minute: "2-digit" })}.`
   return review.closure === null ? `${message} Aguardando a conclusão pela Regulação.` : message
 }
 
 function listItem(review: StoredReview): ReviewListItem {
-  const item = omit(review, ["request", "response", "attachments", "retentionUntil"])
+  const item = {
+    ...omit(review, ["request", "response", "attachments", "retentionUntil"]),
+    protocolCode: sandboxCode("APAC", review.protocol),
+  }
   return { ...item, state: stateOf(review), statusMessage: statusMessageOf(review) }
 }
 
@@ -508,10 +515,12 @@ function sentReviews(store: Store, params: URLSearchParams) {
   const state = params.get("state")
   const history = params.get("history") === "true"
   const search = normalize(params.get("search") ?? "")
+  const excludeConcluded = params.get("excludeConcluded") === "true"
   const rows = [...store.reviews]
     .reverse()
     .map(listItem)
     .filter((item) => (state === null ? history || item.state !== "RETORNADA" : item.state === state))
+    .filter((item) => !excludeConcluded || item.state !== "CONFERIDA")
     .filter((item) => search === "" || normalize(item.patientName).includes(search))
   return paginate(rows, params)
 }
@@ -548,7 +557,7 @@ function attachmentUpload(store: Store, reviewId: string, side: ReviewSide, body
   if (!PRONTUARIO_ATTACHMENT_TYPES.includes(contentType)) fail(400, "Envie PDF, PNG, JPEG ou WEBP.")
   if (!(size > 0 && size <= PRONTUARIO_MAX_ATTACHMENT_BYTES)) fail(400, "O arquivo passa de 20 MB.")
   if (review.attachments.filter((item) => item.side === side).length >= PRONTUARIO_MAX_ATTACHMENTS) {
-    fail(409, `Cada lado aceita até ${PRONTUARIO_MAX_ATTACHMENTS} anexos por rodada.`)
+    fail(409, `Cada lado aceita até ${PRONTUARIO_MAX_ATTACHMENTS} anexos por devolução.`)
   }
   const attachmentId = uuid()
   store.pending.push({

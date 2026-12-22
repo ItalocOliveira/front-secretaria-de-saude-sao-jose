@@ -1,6 +1,7 @@
 import { useState } from "react"
 import { ClipboardListIcon, FileSearchIcon } from "lucide-react"
 
+import { codeOrNumber, isNumberOrCode } from "@/lib/code"
 import type { LabReportQueueItem, LabReportQueueParams } from "@/api/prontuario"
 import { useDebouncedValue } from "@/hooks/use-debounced-value"
 import { useDoctorReports } from "@/hooks/use-prontuario"
@@ -40,7 +41,8 @@ export function ExamsTab() {
     page,
     search: search || undefined,
     document: digits.length === 11 || digits.length === 15 ? digits : undefined,
-    order: filters.order || undefined,
+    // Enquanto o código está incompleto, a fila não é filtrada: a API responderia `400`.
+    order: isNumberOrCode(filters.order.trim()) ? filters.order.trim() : undefined,
     read: (filters.read || undefined) as LabReportQueueParams["read"],
     analysis: (filters.analysis || undefined) as LabReportQueueParams["analysis"],
     from: filters.from || undefined,
@@ -83,8 +85,8 @@ export function ExamsTab() {
           />
         </Field>
         <Field>
-          <FieldLabel htmlFor="exames-ficha">Número da ficha</FieldLabel>
-          <Input id="exames-ficha" type="number" min={1} value={filters.order} onChange={set("order")} />
+          <FieldLabel htmlFor="exames-ficha">Ficha (código ou número)</FieldLabel>
+          <Input id="exames-ficha" autoComplete="off" maxLength={20} value={filters.order} onChange={set("order")} />
         </Field>
         <Field>
           <FieldLabel htmlFor="exames-leitura">Leitura</FieldLabel>
@@ -152,7 +154,7 @@ export function ExamsTab() {
               <TableBody>
                 {queue.data.data.map((item) => (
                   <TableRow key={item.id}>
-                    <TableCell className="tabular-nums">{item.orderNumber}</TableCell>
+                    <TableCell className="tabular-nums">{codeOrNumber(item.orderCode, item.orderNumber)}</TableCell>
                     <TableCell>
                       <div className="font-medium">{item.patient.name}</div>
                       <div className="text-xs text-muted-foreground">{item.documentLabel}</div>

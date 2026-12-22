@@ -4,6 +4,8 @@ import { SendIcon } from "lucide-react"
 import type { ReviewForwardPayload, ReviewReason } from "@/api/prontuario"
 import { useForwardApac, useRequestMore, useReviewDoctors } from "@/hooks/use-prontuario"
 import { PRONTUARIO_MAX_TEXT, REVIEW_REASON_LABEL } from "@/lib/prontuario"
+import { cn } from "@/lib/utils"
+import { ApacReviewHistory } from "@/components/prontuario/apac-review-history"
 import { ErrorAlert } from "@/components/prontuario/shared"
 import { Button } from "@/components/ui/button"
 import {
@@ -20,8 +22,9 @@ import { Spinner } from "@/components/ui/spinner"
 import { Textarea } from "@/components/ui/textarea"
 import { toast } from "@/components/ui/toast"
 
-/** `forward` abre a primeira rodada de uma APAC; `more` devolve uma rodada respondida e abre a seguinte. */
-export type ForwardTarget = { mode: "forward" | "more"; id: string; label: string }
+/** `forward` abre a 1ª devolução de uma APAC; `more` encerra uma devolução respondida e abre a seguinte. */
+export type ForwardTarget =
+  { mode: "forward"; id: string; label: string } | { mode: "more"; id: string; apacId: string; label: string }
 
 function ForwardForm({ target, onClose }: { target: ForwardTarget; onClose: () => void }) {
   const doctors = useReviewDoctors()
@@ -90,7 +93,8 @@ function ForwardForm({ target, onClose }: { target: ForwardTarget; onClose: () =
           />
         </Field>
       </FieldGroup>
-      <DialogFooter>
+      {/* No novo complemento o formulário é uma coluna: o rodapé não pode sangrar para as bordas do diálogo. */}
+      <DialogFooter className={cn(target.mode === "more" && "mx-0 mb-0 border-0 bg-transparent p-0")}>
         <Button variant="outline" onClick={onClose}>
           Cancelar
         </Button>
@@ -103,17 +107,34 @@ function ForwardForm({ target, onClose }: { target: ForwardTarget; onClose: () =
   )
 }
 
+/**
+ * No novo complemento, o histórico (aberto na devolução mais nova) fica **ao lado** do formulário — em tela estreita,
+ * em cima —, para a Regulação escrever olhando o que o médico respondeu.
+ */
 export function ForwardDialog({ target, onClose }: { target: ForwardTarget | null; onClose: () => void }) {
   return (
     <Dialog open={target !== null} onOpenChange={(open) => (open ? null : onClose())}>
-      <DialogContent>
+      <DialogContent
+        className={cn("max-h-[92vh]", target?.mode === "more" && "sm:max-w-2xl md:max-w-3xl lg:max-w-5xl")}
+      >
         {target === null ? null : (
           <>
             <DialogHeader>
               <DialogTitle>{target.mode === "forward" ? "Encaminhar ao médico" : "Pedir novo complemento"}</DialogTitle>
               <DialogDescription>{target.label}</DialogDescription>
             </DialogHeader>
-            <ForwardForm key={target.id} target={target} onClose={onClose} />
+            {target.mode === "forward" ? (
+              <ForwardForm key={target.id} target={target} onClose={onClose} />
+            ) : (
+              <div className="grid items-start gap-4 *:min-w-0 md:grid-cols-2">
+                <div className="max-h-[35vh] overflow-y-auto md:max-h-[70vh]">
+                  <ApacReviewHistory apacId={target.apacId} />
+                </div>
+                <div className="flex flex-col gap-4">
+                  <ForwardForm key={target.id} target={target} onClose={onClose} />
+                </div>
+              </div>
+            )}
           </>
         )}
       </DialogContent>

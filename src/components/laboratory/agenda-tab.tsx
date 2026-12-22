@@ -27,6 +27,7 @@ import {
   XIcon,
 } from "lucide-react"
 
+import { codeOrNumber } from "@/lib/code"
 import { MAX_SEARCH_LENGTH } from "@/api/pagination"
 import type { LabCalendarSlot, LabSearchItem } from "@/api/laboratory"
 import {
@@ -375,7 +376,7 @@ function OrderRow({ item, onOpen, waiting = false }: { item: LabSearchItem; onOp
         <div className="flex min-w-0 flex-col">
           <span className="truncate font-medium">{item.patient.name}</span>
           <span className="truncate text-[0.8125rem] text-muted-foreground">
-            Ficha #{item.number} · {LAB_LOCATION_LABEL[item.location]}
+            Ficha {codeOrNumber(item.code, item.number, "#")} · {LAB_LOCATION_LABEL[item.location]}
             {item.location === "DOMICILIO" && item.address ? ` · ${item.address}` : ""}
           </span>
         </div>
@@ -545,6 +546,8 @@ export function LaboratoryAgendaTab() {
                   const list = byDay.get(key) ?? NO_ROWS
                   const kinds = [...new Set(list.map(kindOf))]
                   const booked = list.reduce((sum, slot) => sum + slot._count.orders, 0)
+                  // Horário bloqueado não oferece vaga; encaixe deixa as ocupadas acima do total.
+                  const capacity = list.reduce((sum, slot) => sum + (slot.blocked ? 0 : slot.capacity), 0)
                   const visit = list.some((slot) => slot.location === "DOMICILIO" && slot._count.orders > 0)
                   const isSelected = key === selected
                   return (
@@ -552,7 +555,7 @@ export function LaboratoryAgendaTab() {
                       key={key}
                       type="button"
                       aria-pressed={isSelected}
-                      aria-label={`${format(day, "dd 'de' MMMM", { locale: ptBR })}${list.length === 0 ? "" : `, ${list.length} ${list.length === 1 ? "horário" : "horários"}, ${booked} ${booked === 1 ? "ficha" : "fichas"}`}`}
+                      aria-label={`${format(day, "dd 'de' MMMM", { locale: ptBR })}${key === today ? ", hoje" : ""}${list.length === 0 ? "" : `, ${list.length} ${list.length === 1 ? "horário" : "horários"}, ${booked} ${booked === 1 ? "ficha" : "fichas"}, ${capacity} ${capacity === 1 ? "vaga" : "vagas"}`}`}
                       onClick={() => (isSameMonth(day, month) ? setSelected(key) : goToMonth(startOfMonth(day)))}
                       className={cn(
                         "flex min-h-16 flex-col items-start gap-1 rounded-lg border p-1.5 text-left transition-colors hover:bg-muted/50 focus-visible:ring-[3px] focus-visible:ring-ring/50 focus-visible:outline-none",
@@ -561,18 +564,25 @@ export function LaboratoryAgendaTab() {
                         isSelected && "bg-muted ring-2 ring-primary/40"
                       )}
                     >
-                      <span className={cn("text-sm tabular-nums", key === today && "font-bold")}>
-                        {format(day, "d")}
+                      <span className="flex w-full items-center justify-between gap-1">
+                        <span className={cn("text-sm tabular-nums", key === today && "font-bold")}>
+                          {format(day, "d")}
+                        </span>
+                        {key === today ? <span className="text-[0.6875rem] font-semibold text-info">Hoje</span> : null}
                       </span>
                       {list.length === 0 ? null : (
-                        <span className="flex items-center gap-1">
+                        <span className="mt-auto flex items-center gap-1 self-end">
+                          {visit ? <HouseIcon className="size-3 text-muted-foreground" aria-hidden /> : null}
                           <span className="flex gap-0.5" aria-hidden>
                             {kinds.map((value) => (
                               <span key={value} className={cn("size-1.5 rounded-full", DAY_DOT[value])} />
                             ))}
                           </span>
-                          <span className="text-[0.6875rem] font-medium tabular-nums">{booked}</span>
-                          {visit ? <HouseIcon className="size-3 text-muted-foreground" aria-hidden /> : null}
+                          {capacity === 0 && booked === 0 ? null : (
+                            <span className="text-[0.6875rem] font-medium tabular-nums">
+                              {booked}/{capacity}
+                            </span>
+                          )}
                         </span>
                       )}
                     </button>

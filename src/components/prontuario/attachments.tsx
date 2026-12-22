@@ -13,7 +13,7 @@ import { Spinner } from "@/components/ui/spinner"
 const SIDE_LABEL: Record<ReviewSide, string> = { PEDIDO: "Anexos do pedido", RESPOSTA: "Anexos da resposta" }
 
 /**
- * Anexos de um lado da rodada. `openAs` é quem está olhando (define a rota que gera o link);
+ * Anexos de um lado da devolução. `openAs` é quem está olhando (define a rota que gera o link);
  * `canAttach` libera o envio e a remoção (só até a resposta ser reenviada).
  */
 export function Attachments({

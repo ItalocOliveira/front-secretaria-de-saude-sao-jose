@@ -187,10 +187,10 @@ export function DoctorReviewsTab() {
                 <li key={item.id} className="flex flex-wrap items-center gap-3 rounded-lg border p-3">
                   <div className="flex min-w-0 flex-col">
                     <span className="font-medium">
-                      APAC nº {item.protocol} · {item.patientName}
+                      {item.protocolCode || `APAC nº ${item.protocol}`} · {item.patientName}
                     </span>
                     <span className="text-sm text-muted-foreground">
-                      {fallbackProcedureLabel(item.procedure)} · rodada {item.round} ·{" "}
+                      {fallbackProcedureLabel(item.procedure)} · {item.round}ª devolução ·{" "}
                       {REVIEW_REASON_LABEL[item.reason]} · {formatProntuarioInstant(item.requestedAt)}
                     </span>
                   </div>
@@ -219,7 +219,7 @@ export function DoctorReviewsTab() {
             <DialogDescription>
               {current === undefined
                 ? "Solicitação da Regulação."
-                : `APAC nº ${current.protocol} · ${current.patientName}`}
+                : `${current.protocolCode || `APAC nº ${current.protocol}`} · ${current.patientName}`}
             </DialogDescription>
           </DialogHeader>
           {selected === null ? null : <ReviewBody key={selected} id={selected} />}

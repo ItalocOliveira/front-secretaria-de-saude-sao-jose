@@ -15,6 +15,8 @@ function call<T>(path: string, options: RequestOptions = {}): Promise<T> {
 export type ApacDto = {
   id: string
   name: string
+  /** `APAC26-4821-K`. Ausente numa API anterior. */
+  protocol_code?: string | null
   /** Texto puro (não é mais criptografado pela API) — ainda é dado pessoal de saúde. Ausente sem CNS. */
   cns?: string | null
   /** Texto puro, quando informado — mesmo cuidado do `cns`. */
@@ -46,6 +48,7 @@ export type ApacDto = {
 export type Apac = {
   id: string
   name: string
+  protocolCode: string | null
   /** `null` = sem CNS (basta o CPF). */
   cns: string | null
   cpf: string | null
@@ -71,6 +74,7 @@ export function toApac(dto: ApacDto): Apac {
   return {
     id: dto.id,
     name: dto.name,
+    protocolCode: dto.protocol_code || null,
     cns: dto.cns ?? null,
     cpf: dto.cpf ?? null,
     procedure: dto.procedure,

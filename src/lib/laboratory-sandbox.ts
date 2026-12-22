@@ -15,6 +15,7 @@
  * - No lançamento, esvazie `LABORATORY_SANDBOX_ROLES` (`@/lib/permissions`) e o módulo volta a falar com a API.
  */
 
+import { normalizeCode, sandboxCode } from "@/lib/code"
 import type { LabMessage, LabThread, MessageSide } from "@/api/report-messages"
 import { sandboxOwnAvatarUrl } from "@/lib/account-sandbox"
 import { DOCTOR_PORTRAIT, LABORATORY_PORTRAIT } from "@/lib/sandbox-portraits"
@@ -309,7 +310,7 @@ const sandboxReportPdf = (store: Store, report: StoredReport) => {
   const order = findOrder(store, report.orderId)
   return buildSandboxPdf([
     "LAUDO FICTICIO - MODO DE TESTE",
-    `Ficha ${order.number} - versao ${report.version}`,
+    `Ficha ${sandboxCode("LAB", order.number)} - versao ${report.version}`,
     `Paciente: ${order.name}`,
     ...examNames(store, report.examIds).map((exam) => `Exame: ${exam}`),
     "Resultado: dentro dos valores de referencia.",
@@ -327,6 +328,7 @@ export function sandboxDoctorReports() {
         report,
         orderId: order.id,
         orderNumber: order.number,
+        orderCode: sandboxCode("LAB", order.number),
         patient: { id: `${order.name}|${order.documentLabel}`, name: order.name },
         documentLabel: order.documentLabel,
         exams: examNames(store, report.examIds),
@@ -440,6 +442,7 @@ function listQuestions(store: Store, params: URLSearchParams) {
           closed: report.supersededAt !== null,
           orderId: order.id,
           orderNumber: order.number,
+          orderCode: sandboxCode("LAB", order.number),
           patientName: order.name,
           unread: unread.length,
           waitingSince: waiting[0].sentAt,
@@ -786,7 +789,7 @@ function createOrder(store: Store, body: Body) {
 
   store.seq.order += 1
   store.orders.push(order)
-  return { id: order.id, number: order.number }
+  return { id: order.id, number: order.number, code: sandboxCode("LAB", order.number) }
 }
 
 const listItemOf = (store: Store, order: StoredOrder) => {
@@ -794,6 +797,7 @@ const listItemOf = (store: Store, order: StoredOrder) => {
   return {
     id: order.id,
     number: order.number,
+    code: sandboxCode("LAB", order.number),
     state: order.state,
     created_at: order.createdAt,
     location: order.location,
@@ -802,11 +806,19 @@ const listItemOf = (store: Store, order: StoredOrder) => {
   }
 }
 
+/** Código (com ou sem hífen) ou número antigo da ficha. */
+function matchesOrder(order: StoredOrder, term: string) {
+  return (
+    normalizeCode(sandboxCode("LAB", order.number)) === normalizeCode(term) ||
+    (/^\d{1,9}$/.test(term) && order.number === Number(term))
+  )
+}
+
 function listOrders(store: Store, params: URLSearchParams) {
   const search = normalize(params.get("search") ?? "")
   const status = params.get("status")
   const rows = store.orders
-    .filter((order) => (search === "" ? true : normalize(order.name).includes(search)))
+    .filter((order) => (search === "" ? true : normalize(order.name).includes(search) || matchesOrder(order, search)))
     .filter((order) => (status === null ? true : order.state === status))
     .sort((a, b) => b.number - a.number)
     .map((order) => listItemOf(store, order))
@@ -1040,7 +1052,6 @@ function calendar(store: Store, body: Body) {
 function search(store: Store, body: Body) {
   const mode = (text(body.mode) || "all") as LabSearchMode
   const query = normalize(text(body.query))
-  const queryDigits = query.replace(/\D/g, "")
   const day = isDay(body.day) ? body.day : null
   const from = isDay(body.from) ? body.from : null
   const to = isDay(body.to) ? body.to : null
@@ -1052,9 +1063,7 @@ function search(store: Store, body: Body) {
       if (mode === "waiting" && !(order.state === "ABERTO" && slot === null)) return false
       if (query !== "") {
         const byName = normalize(order.name).includes(query)
-        const byNumber =
-          queryDigits !== "" && queryDigits.length <= 9 && String(order.number) === String(Number(queryDigits))
-        if (!byName && !byNumber) return false
+        if (!byName && !matchesOrder(order, query)) return false
       }
       const reference = (mode === "agenda" ? slot?.startsAt : order.createdAt)?.slice(0, 10) ?? ""
       if (day !== null && reference !== day) return false
@@ -1075,6 +1084,7 @@ function search(store: Store, body: Body) {
   const items = rows.map(({ order, slot }) => ({
     id: order.id,
     number: order.number,
+    code: sandboxCode("LAB", order.number),
     overbooked: order.overbooked,
     state: order.state,
     location: order.location,
