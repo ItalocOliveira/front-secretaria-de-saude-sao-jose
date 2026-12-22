@@ -7,6 +7,9 @@ import type { Apac } from "@/api/apacs"
 import { APAC_PRIORITY_LABEL, APAC_STATUS_BADGE, APAC_STATUS_LABEL } from "@/lib/apac"
 import { useCatalogLabels } from "@/hooks/use-catalog"
 import { useOpenApacPdf } from "@/hooks/use-apacs"
+import { useSession } from "@/hooks/use-session"
+import { canUseProntuario } from "@/lib/permissions"
+import { ApacDoctorSection } from "@/components/prontuario/apac-doctor-section"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Spinner } from "@/components/ui/spinner"
@@ -57,10 +60,12 @@ export function ApacDetailsDialog({
 }) {
   const openPdf = useOpenApacPdf()
   const { procedureLabel, acsLabel } = useCatalogLabels()
+  const { claims } = useSession()
+  const showDoctor = claims !== null && canUseProntuario(claims.role)
 
   return (
     <Dialog open={apac !== null} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-xl">
+      <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-xl">
         <DialogHeader>
           <DialogTitle>{apac?.name ?? "APAC"}</DialogTitle>
         </DialogHeader>
@@ -117,6 +122,13 @@ export function ApacDetailsDialog({
                 </p>
               )}
             </ApacSection>
+
+            {showDoctor ? (
+              <>
+                <Separator />
+                <ApacDoctorSection key={apac.id} apac={apac} />
+              </>
+            ) : null}
 
             <p className="text-xs text-muted-foreground">
               Cadastrada em {formatDate(apac.createdAt, "dd/MM/yyyy 'às' HH:mm") ?? "—"} · atualizada em{" "}

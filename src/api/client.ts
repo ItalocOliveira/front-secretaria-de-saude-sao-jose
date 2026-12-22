@@ -5,7 +5,8 @@
  * timeout e normalizar erro. Nenhum componente deve chamar `fetch` direto.
  */
 
-import { clearToken, getToken } from "@/lib/session"
+import { API_BLOCKED_ROLES } from "@/lib/permissions"
+import { clearToken, decodeToken, getToken } from "@/lib/session"
 import { TENANT_SLUG } from "@/lib/tenant"
 
 /** Base das chamadas — ver `.env.example`. Embutida no bundle em build time. */
@@ -131,8 +132,21 @@ export type RequestOptions = {
   auth?: boolean
 }
 
+/** Só entrar e saber quem entrou: o resto de uma conta de teste é respondido no navegador. */
+const SESSION_PATHS: readonly string[] = ["/auth/login", "/auth/me", "/auth/tenant"]
+
+function isBlocked(path: string) {
+  const token = getToken()
+  const role = token === null ? undefined : decodeToken(token)?.role
+  return role !== undefined && API_BLOCKED_ROLES.includes(role) && !SESSION_PATHS.includes(path)
+}
+
 export async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const { method = "GET", body, signal, auth = true } = options
+
+  if (isBlocked(path)) {
+    throw new ApiError(403, "Indisponível no modo de teste: nada é enviado à API.")
+  }
 
   const headers = new Headers()
   if (body !== undefined) {

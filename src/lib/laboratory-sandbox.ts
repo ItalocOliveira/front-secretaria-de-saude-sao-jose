@@ -16,6 +16,7 @@
  */
 
 import { ApiError, type RequestOptions } from "@/api/client"
+import { buildSandboxPdf } from "@/lib/sandbox-pdf"
 import { LABORATORY_SANDBOX_ROLES } from "@/lib/permissions"
 import { decodeToken, getToken } from "@/lib/session"
 import { TENANT_SLUG } from "@/lib/tenant"
@@ -31,7 +32,7 @@ import type {
   LabStatusAction,
 } from "@/lib/laboratory"
 
-const STORAGE_PREFIX = "sjr.laboratory.sandbox.v1"
+const STORAGE_PREFIX = "v2.sjr.laboratory.sandbox.v1"
 const TESTER_NAME = "Tester (modo de teste)"
 const MAX_TEXT = 2000
 
@@ -87,6 +88,12 @@ type StoredReport = {
   supersededAt: string | null
   rejectedAt: string | null
   rejectionReason: string | null
+  /** Leitura e análise do médico solicitante (prontuário). */
+  firstReadAt?: string | null
+  evaluation?: string | null
+  analysisStatus?: "NAO_ANALISADO" | "RASCUNHO" | "ANALISADO"
+  analysisUpdatedAt?: string | null
+  analyzedAt?: string | null
 }
 
 type StoredLot = { id: string; item_id: string; code: string; expiry: string; amount: number }
@@ -284,6 +291,50 @@ export function laboratorySandboxStoreFile(reportId: string, file: File) {
   files.set(reportId, file)
 }
 
+const TESTER_DOCTOR_NAME = "Dr. Tester"
+
+function currentUserId() {
+  const token = getToken()
+  return (token === null ? null : decodeToken(token))?.id ?? "tester"
+}
+
+const sandboxReportPdf = (store: Store, report: StoredReport) => {
+  const order = findOrder(store, report.orderId)
+  return buildSandboxPdf([
+    "LAUDO FICTICIO - MODO DE TESTE",
+    `Ficha ${order.number} - versao ${report.version}`,
+    `Paciente: ${order.name}`,
+    ...examNames(store, report.examIds).map((exam) => `Exame: ${exam}`),
+    "Resultado: dentro dos valores de referencia.",
+  ])
+}
+
+/** Laudos liberados e vigentes das fichas em que o usuário é o médico solicitante (fila do prontuário). */
+export function sandboxDoctorReports() {
+  const store = load()
+  return store.reports.flatMap((report) => {
+    const order = findOrder(store, report.orderId)
+    if (order.requesterId !== currentUserId() || report.releasedAt === null || report.supersededAt !== null) return []
+    return [
+      {
+        report,
+        orderId: order.id,
+        orderNumber: order.number,
+        patient: { id: `${order.name}|${order.documentLabel}`, name: order.name },
+        documentLabel: order.documentLabel,
+        exams: examNames(store, report.examIds),
+        releasedAt: report.releasedAt,
+        pdf: () => sandboxReportPdf(store, report),
+      },
+    ]
+  })
+}
+
+/** Grava a leitura/análise feita no prontuário (o objeto vem de `sandboxDoctorReports`). */
+export function persistLaboratorySandbox() {
+  persist(load())
+}
+
 // ---------------------------------------------------------------------------
 // Dados de exemplo
 // ---------------------------------------------------------------------------
@@ -315,10 +366,11 @@ function buildSeed(): Store {
     global: true,
     enabled: true,
   }))
-  const doctors: StoredDoctor[] = ["Dra. Helena Souza", "Dr. Rafael Lima", "Dra. Camila Torres"].map((name) => ({
-    id: uuid(),
-    name,
-  }))
+  const doctors: StoredDoctor[] = [
+    // O tester também é médico: as fichas dele chegam em Prontuário → Exames.
+    { id: currentUserId(), name: TESTER_DOCTOR_NAME },
+    ...["Dra. Helena Souza", "Dr. Rafael Lima", "Dra. Camila Torres"].map((name) => ({ id: uuid(), name })),
+  ]
 
   const slot = (location: LabLocation, startsAt: string, capacity: number): StoredSlot => ({
     id: uuid(),
@@ -394,6 +446,26 @@ function buildSeed(): Store {
     services: [],
   }
 
+  const report = (order: StoredOrder, releasedDaysAgo: number | null): StoredReport => {
+    const released = releasedDaysAgo === null ? null : new Date(Date.now() - releasedDaysAgo * 86_400_000).toISOString()
+    return {
+      id: uuid(),
+      orderId: order.id,
+      examIds: order.examIds,
+      notes: null,
+      version: 1,
+      replacesId: null,
+      correctionReason: null,
+      confirmedAt: released ?? created,
+      loadedDigest: null,
+      releasedAt: released,
+      releasedName: released === null ? null : "Bioquímica de exemplo",
+      supersededAt: null,
+      rejectedAt: null,
+      rejectionReason: null,
+    }
+  }
+
   return {
     version: 1,
     session: sessionMark(),
@@ -402,7 +474,8 @@ function buildSeed(): Store {
     exams,
     slots,
     orders,
-    reports: [],
+    // A ficha 2 fica aguardando liberação, para o tester liberar e ver chegar no prontuário.
+    reports: [report(orders[0], 0), report(orders[1], null), report(orders[2], 2)],
     stock,
     lots,
     movements: [],
@@ -950,10 +1023,8 @@ function confirmReport(store: Store, body: Body) {
 
 function openReport(store: Store, body: Body) {
   const report = findConfirmedReport(store, body.id)
-  const file = files.get(report.id)
-  if (file === undefined) {
-    fail(409, "O arquivo de teste não está mais disponível (a página foi recarregada). Envie o laudo de novo.")
-  }
+  // Laudo de exemplo (ou enviado antes de um F5): mostra um PDF fictício.
+  const file = files.get(report.id) ?? new Blob([sandboxReportPdf(store, report)], { type: "application/pdf" })
   let url = objectUrls.get(report.id)
   if (url === undefined) {
     url = URL.createObjectURL(file)
@@ -1062,6 +1133,9 @@ function listReports(store: Store, body: Body) {
       superseded_at: report.supersededAt,
       rejected_at: report.rejectedAt,
       rejection_reason: report.rejectionReason,
+      requester_read_at: report.firstReadAt ?? null,
+      requester_read_name: report.firstReadAt ? order.requester : null,
+      requester_analyzed_at: report.analyzedAt ?? null,
     }))
 }
 

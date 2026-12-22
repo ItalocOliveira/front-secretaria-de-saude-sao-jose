@@ -120,7 +120,9 @@ export const useLabStockTotals = (from: string) =>
 /** Refaz tudo do módulo (fichas, agenda, laudos, estoque...) depois de uma mudança. */
 export function useInvalidateLab() {
   const queryClient = useQueryClient()
-  return () => queryClient.invalidateQueries({ queryKey: LABORATORY_QUERY_KEY })
+  // Laudo liberado ou retificado muda a fila do prontuário.
+  return () =>
+    Promise.all([LABORATORY_QUERY_KEY, ["prontuario"]].map((queryKey) => queryClient.invalidateQueries({ queryKey })))
 }
 
 /** Recarrega o módulo quando a API responde `409` (algo mudou desde a leitura): a regra é reler e mostrar o atual. */

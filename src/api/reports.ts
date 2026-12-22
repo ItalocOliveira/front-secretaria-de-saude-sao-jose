@@ -1,5 +1,11 @@
 import type { ApacStatus } from "@/lib/apac"
-import { request } from "@/api/client"
+import { request, type RequestOptions } from "@/api/client"
+import { apacSandboxCall, isApacSandbox } from "@/lib/apac-sandbox"
+
+/** No modo de teste (`APAC_SANDBOX_ROLES`) nada chega à API. */
+function call<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  return isApacSandbox() ? Promise.resolve(apacSandboxCall(path, options) as T) : request<T>(path, options)
+}
 
 export type ReportInterval = "day" | "week"
 
@@ -96,5 +102,5 @@ export type ReportInventory = {
 export function getApacsReport(body: ApacsReportRequest, signal?: AbortSignal) {
   // Sempre manda um objeto (mesmo `{}`): corpo vazio com `Content-Type: application/json`
   // devolve 400 do Fastify.
-  return request<ApacsReport>("/reports/apacs", { method: "POST", body, signal })
+  return call<ApacsReport>("/reports/apacs", { method: "POST", body, signal })
 }

@@ -1,6 +1,7 @@
 import type { ActivityLogDto } from "@/api/activity-logs"
 import { request } from "@/api/client"
 import { toListQuery, type ListParams, type Paginated } from "@/api/pagination"
+import { isTestAccount, sandboxChangePassword, sandboxReplaceAvatar, sandboxUpdateName } from "@/lib/account-sandbox"
 import type { AvatarMimeType } from "@/lib/profile"
 
 /**
@@ -17,6 +18,7 @@ export type ChangePasswordPayload = { currentPassword: string; newPassword: stri
 
 /** `429` dentro da janela de 72 h; `400` nome igual ao atual. A API grava em maiúsculas. */
 export function updateProfileName(name: string) {
+  if (isTestAccount()) return Promise.resolve(sandboxUpdateName(name))
   return request<UpdateNameResponse>("/profile", { method: "PATCH", body: { name } })
 }
 
@@ -25,6 +27,7 @@ export function updateProfileName(name: string) {
  * `429` excesso de tentativas. A resposta traz o token novo — **guarde-o** no lugar do antigo.
  */
 export function changePassword(payload: ChangePasswordPayload) {
+  if (isTestAccount()) return Promise.resolve(sandboxChangePassword())
   return request<ChangePasswordResponse>("/profile/password", { method: "POST", body: payload })
 }
 
@@ -60,6 +63,7 @@ async function uploadAvatarFile(uploadUrl: string, blob: Blob, contentType: Avat
 
 /** Troca da foto: `upload-url` → `PUT` no R2 → `confirm`. Cada troca gera chave nova e apaga a anterior. */
 export async function replaceAvatar(blob: Blob, contentType: AvatarMimeType) {
+  if (isTestAccount()) return sandboxReplaceAvatar(blob)
   const { uploadUrl, key } = await requestAvatarUploadUrl(contentType)
   await uploadAvatarFile(uploadUrl, blob, contentType)
   return confirmAvatar(key)
@@ -69,5 +73,11 @@ export async function replaceAvatar(blob: Blob, contentType: AvatarMimeType) {
 export type ProfileActivityParams = Pick<ListParams, "page" | "pageSize"> & { action?: string }
 
 export function listProfileActivity({ action, ...list }: ProfileActivityParams, signal?: AbortSignal) {
+  // Modo de teste não gera registro de atividade: não há o que listar.
+  if (isTestAccount()) {
+    const pagination = { page: 1, pageSize: list.pageSize ?? 50, total: 0, totalPages: 1 }
+    return Promise.resolve<Paginated<ActivityLogDto>>({ data: [], pagination })
+  }
+
   return request<Paginated<ActivityLogDto>>(`/profile/activity${toListQuery(list, { action })}`, { signal })
 }

@@ -1,0 +1,273 @@
+/**
+ * Modo de teste das APACs (cargos em `APAC_SANDBOX_ROLES`): responde as rotas de APAC, o relatório usado nos cards
+ * e os catálogos com dados fictícios no `sessionStorage`. Nada vai para a API nem entra na auditoria. CPF/CNS são
+ * mascarados antes de gravar; os PDFs enviados ficam só na memória da aba.
+ */
+import { ApiError, type RequestOptions } from "@/api/client"
+import type { ApacDto } from "@/api/apacs"
+import type { CatalogItemDto } from "@/api/catalog"
+import { APAC_ACS_LABEL, APAC_PROCEDURE_LABEL } from "@/lib/apac"
+import { APAC_SANDBOX_ROLES } from "@/lib/permissions"
+import { buildSandboxPdf } from "@/lib/sandbox-pdf"
+import { decodeToken, getToken } from "@/lib/session"
+import { TENANT_SLUG } from "@/lib/tenant"
+
+/** `protocol` é o número exibido nas pendências com o médico. */
+export type SandboxApac = ApacDto & { protocol: number }
+
+type Store = { version: 1; session: string; seq: number; apacs: SandboxApac[] }
+
+const UPLOAD_PREFIX = "sandbox:"
+const files = new Map<string, File>()
+const objectUrls = new Map<string, string>()
+let cache: Store | null = null
+
+const storageKey = () => `icos.apac-sandbox.v1.${TENANT_SLUG ?? "local"}`
+const nowIso = () => new Date().toISOString()
+const daysAgo = (days: number) => new Date(Date.now() - days * 86_400_000).toISOString()
+
+function fail(status: number, message: string): never {
+  throw new ApiError(status, message)
+}
+
+function currentUser() {
+  const token = getToken()
+  return token === null ? null : decodeToken(token)
+}
+
+function sessionMark() {
+  const claims = currentUser()
+  return claims === null ? "anonimo" : `${claims.id}:${claims.exp}`
+}
+
+export function isApacSandbox() {
+  const claims = currentUser()
+  return claims !== null && APAC_SANDBOX_ROLES.includes(claims.role)
+}
+
+function buildSeed(): Store {
+  const [procedureA, procedureB, procedureC] = Object.keys(APAC_PROCEDURE_LABEL)
+  const [acs] = Object.keys(APAC_ACS_LABEL)
+  const apac = (
+    index: number,
+    name: string,
+    procedure: string,
+    priority: ApacDto["priority"],
+    status: ApacDto["status"]
+  ): SandboxApac => ({
+    id: `apac-exemplo-${index}`,
+    protocol: 4820 + index,
+    name,
+    cpf: `••• 000${index}`,
+    procedure,
+    priority,
+    status,
+    acs,
+    municipality: "São José dos Ramos",
+    createdAt: daysAgo(index),
+    updatedAt: daysAgo(index),
+    has_pdf: index === 1,
+  })
+  return {
+    version: 1,
+    session: sessionMark(),
+    seq: 4823,
+    apacs: [
+      apac(1, "LÚCIA PEREIRA (EXEMPLO)", procedureA, "URGENTE", "PENDENTE"),
+      apac(2, "JOÃO BATISTA (EXEMPLO)", procedureB, "ELETIVO", "INSERIDO"),
+      apac(3, "MARIA DAS DORES (EXEMPLO)", procedureC, "ELETIVO", "APROVADO"),
+    ],
+  }
+}
+
+function persist(store: Store) {
+  try {
+    window.sessionStorage.setItem(storageKey(), JSON.stringify(store))
+  } catch {
+    // Sem storage: segue em memória até recarregar.
+  }
+}
+
+function readStored(): Store | null {
+  try {
+    const raw = window.sessionStorage.getItem(storageKey())
+    const parsed = raw === null ? null : (JSON.parse(raw) as Store)
+    return parsed?.version === 1 && parsed.session === sessionMark() ? parsed : null
+  } catch {
+    return null
+  }
+}
+
+function load(): Store {
+  if (cache === null || cache.session !== sessionMark()) {
+    cache = readStored() ?? buildSeed()
+    persist(cache)
+  }
+  return cache
+}
+
+export function resetApacSandbox() {
+  for (const url of objectUrls.values()) URL.revokeObjectURL(url)
+  objectUrls.clear()
+  files.clear()
+  cache = buildSeed()
+  persist(cache)
+}
+
+export const findSandboxApac = (id: string) =>
+  load().apacs.find((item) => item.id === id) ?? fail(404, "APAC não encontrada.")
+
+/** Substitui o `PUT` no R2: `true` quando a URL era do modo de teste. */
+export function apacSandboxStoreFile(uploadUrl: string, file: File) {
+  if (!uploadUrl.startsWith(UPLOAD_PREFIX)) return false
+  const id = uploadUrl.slice(UPLOAD_PREFIX.length)
+  files.set(id, file)
+  const url = objectUrls.get(id)
+  if (url !== undefined) URL.revokeObjectURL(url)
+  objectUrls.delete(id)
+  return true
+}
+
+type Body = Record<string, unknown>
+
+const text = (value: unknown) => (typeof value === "string" ? value.trim() : "")
+const mask = (value: unknown) => (text(value) === "" ? null : `••• ${text(value).slice(-4)}`)
+const normalize = (value: string) =>
+  value
+    .normalize("NFD")
+    .replace(/\p{Diacritic}/gu, "")
+    .toLowerCase()
+
+function list(store: Store, params: URLSearchParams) {
+  const search = normalize(params.get("search") ?? "")
+  const status = params.get("status")
+  const priority = params.get("priority")
+  const municipality = params.get("municipality")
+  const from = params.get("startDate")
+  const to = params.get("endDate")
+  const rows = store.apacs
+    .filter((item) => normalize(item.name).includes(search))
+    .filter((item) => status === null || item.status === status)
+    .filter((item) => priority === null || item.priority === priority)
+    .filter(
+      (item) =>
+        municipality === null ||
+        (municipality === "NAO_INFORMADO"
+          ? !item.municipality
+          : normalize(item.municipality ?? "") === normalize(municipality))
+    )
+    .filter((item) => from === null || item.createdAt.slice(0, 10) >= from)
+    .filter((item) => to === null || item.createdAt.slice(0, 10) <= to)
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+  const pageSize = Math.min(Math.max(Number(params.get("pageSize")) || 50, 1), 100)
+  const page = Math.max(Number(params.get("page")) || 1, 1)
+  return {
+    data: rows.slice((page - 1) * pageSize, page * pageSize),
+    pagination: { page, pageSize, total: rows.length, totalPages: Math.max(Math.ceil(rows.length / pageSize), 1) },
+  }
+}
+
+/** Só o que a tela de APACs usa (`countByStatus`); o resto vai vazio. */
+function report(store: Store) {
+  const countByStatus: Record<string, number> = {}
+  for (const item of store.apacs) countByStatus[item.status] = (countByStatus[item.status] ?? 0) + 1
+  const period = { startDate: daysAgo(30), endDate: nowIso() }
+  return {
+    period,
+    totalCreatedINperiod: store.apacs.length,
+    comparisonWithPreviousPeriod: { previousPeriod: period, previousTotal: 0, difference: 0, percentChange: null },
+    countByStatusInPeriod: countByStatus,
+    countByStatus,
+    countByProcedureInPeriod: {},
+    countByPriorityInPeriod: {},
+    countByAcsInPeriod: {},
+    countByMunicipalityInPeriod: {},
+    pendingQueue: { statuses: [], total: 0, byPriority: {} },
+    createdOverTime: { interval: "day", timeZone: "America/Fortaleza", points: [] },
+    inventory: null,
+  }
+}
+
+const catalog = (labels: Record<string, string>): CatalogItemDto[] =>
+  Object.entries(labels)
+    .map(([code, name]) => ({ id: code, code, name, active: true, created_at: "", updated_at: "" }))
+    .sort((a, b) => a.name.localeCompare(b.name, "pt-BR"))
+
+function create(store: Store, body: Body) {
+  if (text(body.name) === "") fail(400, "Informe o nome do paciente.")
+  if (text(body.cns) === "" && text(body.cpf) === "") fail(400, "Informe o CNS ou o CPF.")
+  store.seq += 1
+  const apac: SandboxApac = {
+    id: crypto.randomUUID(),
+    protocol: store.seq,
+    name: text(body.name),
+    cns: mask(body.cns),
+    cpf: mask(body.cpf),
+    procedure: text(body.procedure),
+    priority: body.priority as ApacDto["priority"],
+    status: "PENDENTE",
+    acs: text(body.acs),
+    birth_date: text(body.birth_date) || null,
+    municipality: text(body.municipality) || null,
+    note: text(body.note) || null,
+    createdAt: nowIso(),
+    updatedAt: nowIso(),
+    has_pdf: false,
+  }
+  store.apacs.push(apac)
+  return { apac, uploadUrl: `${UPLOAD_PREFIX}${apac.id}` }
+}
+
+function route(store: Store, path: string, method: string, body: Body): unknown {
+  const url = new URL(path, "http://sandbox")
+  const key = `${method} ${url.pathname}`
+  if (key === "GET /apacs") return list(store, url.searchParams)
+  if (key === "POST /apacs") return create(store, body)
+  if (key === "POST /reports/apacs") return report(store)
+  if (key === "GET /health-agents") return catalog(APAC_ACS_LABEL)
+  if (key === "GET /procedures") return catalog(APAC_PROCEDURE_LABEL)
+
+  const found = /^\/apacs\/([^/]+)(?:\/pdf\/(upload-url|confirm|download-url))?$/.exec(url.pathname)
+  const apac = store.apacs.find((item) => item.id === found?.[1]) ?? fail(404, "APAC não encontrada.")
+  const action = found?.[2]
+  if (action === "upload-url") return { uploadUrl: `${UPLOAD_PREFIX}${apac.id}` }
+  if (action === "confirm") {
+    if (!files.has(apac.id)) fail(409, "O PDF ainda não foi recebido.")
+    apac.has_pdf = true
+    return apac
+  }
+  if (action === "download-url") {
+    if (apac.has_pdf !== true) fail(409, "Esta APAC não tem PDF.")
+    let link = objectUrls.get(apac.id)
+    if (link === undefined) {
+      const file =
+        files.get(apac.id) ??
+        new Blob([buildSandboxPdf(["APAC FICTICIA - MODO DE TESTE", `Paciente: ${apac.name}`])], {
+          type: "application/pdf",
+        })
+      link = URL.createObjectURL(file)
+      objectUrls.set(apac.id, link)
+    }
+    return { downloadUrl: link }
+  }
+  if (method === "DELETE") {
+    store.apacs = store.apacs.filter((item) => item !== apac)
+    return undefined
+  }
+  if (method === "PATCH") {
+    for (const field of ["name", "acs", "procedure", "municipality", "status"] as const) {
+      if (body[field] !== undefined) Object.assign(apac, { [field]: body[field] })
+    }
+    if (body.note !== undefined) apac.note = text(body.note) || null
+    apac.updatedAt = nowIso()
+    return apac
+  }
+  return fail(404, "Rota não simulada no modo de teste.")
+}
+
+export function apacSandboxCall(path: string, options: RequestOptions) {
+  const store = load()
+  const result = route(store, path, options.method ?? "GET", (options.body ?? {}) as Body)
+  persist(store)
+  return result === undefined ? undefined : structuredClone(result)
+}

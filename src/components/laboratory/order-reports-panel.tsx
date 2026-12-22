@@ -24,6 +24,9 @@ import { MutationError } from "@/components/laboratory/mutation-error"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { useLabAccess } from "@/hooks/use-laboratory-access"
+import { useSession } from "@/hooks/use-session"
+import { canUseProntuario } from "@/lib/permissions"
+import { RequesterStatus } from "@/components/prontuario/requester-status"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import {
@@ -257,6 +260,8 @@ function ReportCard({
   const open = useOpenLabReport()
   const release = useReleaseLabReport()
   const { release: canRelease } = useLabAccess()
+  const { claims } = useSession()
+  const showRequester = claims !== null && canUseProntuario(claims.role)
   const onConflict = useReloadOnConflict()
   const [rejecting, setRejecting] = useState(false)
   const [correcting, setCorrecting] = useState(false)
@@ -286,6 +291,13 @@ function ReportCard({
           Liberado por {report.released_name ?? "—"} em {formatInstant(report.released_at)}.
         </p>
       )}
+      {showRequester && report.released_at !== null ? (
+        <RequesterStatus
+          readAt={report.requester_read_at ?? null}
+          readName={report.requester_read_name ?? null}
+          analyzedAt={report.requester_analyzed_at ?? null}
+        />
+      ) : null}
       {report.correction_reason === null ? null : (
         <p className="text-sm">Motivo da retificação: {report.correction_reason}</p>
       )}

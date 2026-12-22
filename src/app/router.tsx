@@ -1,4 +1,4 @@
-import { createBrowserRouter } from "react-router"
+import { createBrowserRouter, Navigate } from "react-router"
 
 import {
   APAC_ROLES,
@@ -9,6 +9,8 @@ import {
   LABORATORY_CONFIG_ROLES,
   LABORATORY_ROLES,
   LABORATORY_STOCK_ROLES,
+  PRONTUARIO_GUIDE_ROLES,
+  PRONTUARIO_ROLES,
   REPORT_ROLES,
   USER_MANAGEMENT_ROLES,
   VACCINATION_ROLES,
@@ -19,6 +21,7 @@ import { RequireRole } from "@/components/auth/require-role"
 import { RouteErrorBoundary } from "@/components/error-boundary"
 import { AppShell } from "@/components/layout/app-shell"
 import { ApacsPage } from "@/pages/apacs-page"
+import { ProntuarioGuidePage } from "@/pages/prontuario-guide-page"
 import { AuditPage } from "@/pages/audit-page"
 import { DashboardPage } from "@/pages/dashboard-page"
 import { DocumentsPage } from "@/pages/documents-page"
@@ -27,6 +30,11 @@ import { LaboratoryPage } from "@/pages/laboratory-page"
 import { LoginPage } from "@/pages/login-page"
 import { NewUserPage } from "@/pages/new-user-page"
 import { ProfilePage } from "@/pages/profile-page"
+import { ProntuarioPage } from "@/pages/prontuario-page"
+import { DoctorReviewsTab } from "@/components/prontuario/doctor-reviews-tab"
+import { ExamsTab } from "@/components/prontuario/exams-tab"
+import { ApacReviewsPage } from "@/pages/apac-reviews-page"
+import { PRONTUARIO_DEFAULT_PATH } from "@/lib/prontuario-sections"
 import { ReportsPage } from "@/pages/reports-page"
 import { UsersPage } from "@/pages/users-page"
 import { VaccinationPage } from "@/pages/vaccination-page"
@@ -92,6 +100,26 @@ export const router = createBrowserRouter([
                       { path: "agenda", element: <AgendaTab /> },
                       { path: "profissionais", element: <ProfessionalsTab /> },
                       { path: "calendario", element: <CalendarTab /> },
+                    ],
+                  },
+                ],
+              },
+              {
+                element: <RequireRole allowed={PRONTUARIO_GUIDE_ROLES} />,
+                children: [{ path: "/guia", element: <ProntuarioGuidePage />, errorElement: <RouteErrorBoundary /> }],
+              },
+              {
+                element: <RequireRole allowed={PRONTUARIO_ROLES} />,
+                children: [
+                  { path: "/apacs/pendencias", element: <ApacReviewsPage />, errorElement: <RouteErrorBoundary /> },
+                  {
+                    path: "/prontuario",
+                    element: <ProntuarioPage />,
+                    errorElement: <RouteErrorBoundary />,
+                    children: [
+                      { index: true, element: <Navigate to={PRONTUARIO_DEFAULT_PATH} replace /> },
+                      { path: "exames", element: <ExamsTab /> },
+                      { path: "pendencias", element: <DoctorReviewsTab /> },
                     ],
                   },
                 ],
