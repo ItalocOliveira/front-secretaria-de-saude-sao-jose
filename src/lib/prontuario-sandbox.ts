@@ -18,9 +18,16 @@ import type {
   ReviewSide,
   ReviewState,
 } from "@/api/prontuario"
+import { sandboxOwnAvatarUrl } from "@/lib/account-sandbox"
+import { DOCTOR_PORTRAIT, REGULATION_PORTRAIT } from "@/lib/sandbox-portraits"
 import { findSandboxApac, resetApacSandbox } from "@/lib/apac-sandbox"
 import { sha256Hex } from "@/lib/laboratory"
-import { persistLaboratorySandbox, resetLaboratorySandbox, sandboxDoctorReports } from "@/lib/laboratory-sandbox"
+import {
+  persistLaboratorySandbox,
+  resetLaboratorySandbox,
+  sandboxDoctorReports,
+  sandboxReportMessages,
+} from "@/lib/laboratory-sandbox"
 import { PRONTUARIO_SANDBOX_ROLES } from "@/lib/permissions"
 import {
   dayInFortaleza,
@@ -223,6 +230,8 @@ function queueItem(source: DoctorReport) {
     firstReadAt: report.firstReadAt ?? null,
     analysisStatus: report.analysisStatus ?? ("NAO_ANALISADO" as const),
     analyzedAt: report.analyzedAt ?? null,
+    unreadMessages: (report.messages ?? []).filter((item) => item.side === "LABORATORIO" && item.readAt === null)
+      .length,
   }
 }
 
@@ -404,7 +413,7 @@ function statusMessageOf(review: StoredReview) {
   const date = new Date(review.respondedAt)
   const zone = { timeZone: "America/Fortaleza" } as const
   const message = `APAC nº ${review.protocol} revisada e justificada por ${review.respondedByName ?? "—"} em ${date.toLocaleDateString("pt-BR", zone)} às ${date.toLocaleTimeString("pt-BR", { ...zone, hour: "2-digit", minute: "2-digit" })}.`
-  return review.closure === null ? `${message} Aguardando nova conferência da Regulação.` : message
+  return review.closure === null ? `${message} Aguardando a conclusão pela Regulação.` : message
 }
 
 function listItem(review: StoredReview): ReviewListItem {
@@ -425,6 +434,9 @@ function regulationDetail(review: StoredReview): ReviewDetail {
     ...listItem(review),
     response: sent ? review.response : null,
     attachments: review.attachments.filter((item) => sent || item.side === "PEDIDO"),
+    requestedByAvatarUrl: REGULATION_PORTRAIT,
+    // O tester é o próprio médico: se trocou a foto no perfil, é ela que aparece.
+    assignedToAvatarUrl: (review.assignedTo.id === myId() ? sandboxOwnAvatarUrl() : null) ?? DOCTOR_PORTRAIT,
   }
 }
 
@@ -564,6 +576,19 @@ function attachmentConfirm(store: Store, reviewId: string, side: ReviewSide, att
   return attachment
 }
 
+function attachmentRemove(store: Store, reviewId: string, side: ReviewSide, attachmentId: string) {
+  const review = editableReview(store, reviewId, side)
+  if (!review.attachments.some((item) => item.id === attachmentId && item.side === side)) {
+    fail(404, "Anexo não encontrado.")
+  }
+  review.attachments = review.attachments.filter((item) => item.id !== attachmentId)
+  files.delete(attachmentId)
+  const url = objectUrls.get(attachmentId)
+  if (url !== undefined) URL.revokeObjectURL(url)
+  objectUrls.delete(attachmentId)
+  return null
+}
+
 function attachmentUrl(store: Store, reviewId: string, side: ReviewSide, attachmentId: string) {
   const review = side === "RESPOSTA" ? findAssigned(store, reviewId) : findReview(store, reviewId)
   if (!review.attachments.some((item) => item.id === attachmentId)) fail(404, "Anexo não encontrado.")
@@ -613,6 +638,12 @@ async function route(store: Store, path: string, method: string, body: Body): Pr
   }
   if (key === "POST /prontuario/lab-reports/analysis/draft") return writeAnalysis(body, false)
   if (key === "POST /prontuario/lab-reports/analysis/conclude") return writeAnalysis(body, true)
+
+  // Esclarecimento com o laboratório
+  if ((found = match(/^(GET|POST) \/prontuario\/lab-reports\/([^/]+)\/messages(\/read)?$/))) {
+    const action = found[3] !== undefined ? "read" : found[1] === "GET" ? "list" : "send"
+    return sandboxReportMessages("MEDICO", found[2], action, body)
+  }
 
   // Evolução
   if (key === "GET /prontuario/evolutions") {
@@ -685,6 +716,10 @@ async function route(store: Store, path: string, method: string, body: Body): Pr
     return found[4] === "confirm"
       ? attachmentConfirm(store, found[2], side, found[3])
       : attachmentUrl(store, found[2], side, found[3])
+  }
+
+  if ((found = match(/^DELETE (\/prontuario)?\/apac-reviews\/([^/]+)\/attachments\/([^/]+)$/))) {
+    return attachmentRemove(store, found[2], found[1] === undefined ? "PEDIDO" : "RESPOSTA", found[3])
   }
 
   return fail(404, "Rota não simulada no modo de teste.")

@@ -5,6 +5,9 @@ import { markDoctorReportLoaded, openDoctorReport, type LabReportQueueItem } fro
 import { useAnalysis, useConcludeAnalysis, useInvalidateProntuario, useSaveAnalysisDraft } from "@/hooks/use-prontuario"
 import { sha256Hex } from "@/lib/laboratory"
 import { formatProntuarioInstant, PRONTUARIO_MAX_TEXT } from "@/lib/prontuario"
+import { canUseReportMessages } from "@/lib/permissions"
+import { useSession } from "@/hooks/use-session"
+import { ReportThread } from "@/components/prontuario/report-thread"
 import { ConfirmButton, ErrorAlert } from "@/components/prontuario/shared"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
@@ -150,10 +153,15 @@ function AnalysisForm({ reportId, loaded }: { reportId: string; loaded: boolean 
 
 function ReportBody({ report }: { report: LabReportQueueItem }) {
   const [loaded, setLoaded] = useState(false)
+  const { claims } = useSession()
+  const canAsk = claims !== null && canUseReportMessages(claims.role)
   return (
     <div className="grid gap-4 *:min-w-0 lg:grid-cols-[3fr_2fr]">
       <ReportPreview reportId={report.id} onLoaded={() => setLoaded(true)} />
-      <AnalysisForm reportId={report.id} loaded={loaded} />
+      <div className="flex flex-col gap-4">
+        <AnalysisForm reportId={report.id} loaded={loaded} />
+        {canAsk ? <ReportThread side="MEDICO" reportId={report.id} /> : null}
+      </div>
     </div>
   )
 }

@@ -24,13 +24,13 @@ const MODULES: { module: Module; who: string; sends: string; receives: string }[
   {
     module: "Laboratório",
     who: "Equipe do laboratório",
-    sends: "O laudo liberado, para o médico que pediu o exame.",
-    receives: "Se esse médico já visualizou e analisou o laudo.",
+    sends: "O laudo liberado, para o médico que pediu o exame, e as respostas às perguntas dele.",
+    receives: "Se esse médico já visualizou e analisou o laudo, e as perguntas sobre ele.",
   },
   {
     module: "Prontuário",
     who: "Médico",
-    sends: "Leitura e análise do laudo; resposta e anexos da pendência de APAC.",
+    sends: "Leitura e análise do laudo, perguntas ao laboratório; resposta e anexos da pendência de APAC.",
     receives: "Laudos dos exames que pediu e APACs que a Regulação devolveu.",
   },
   {
@@ -80,12 +80,45 @@ const REPORT_STEPS: Step[] = [
   },
 ]
 
+const QUESTION_STEPS: Step[] = [
+  {
+    module: "Prontuário",
+    who: "Médico",
+    action: "Abre o laudo e pergunta em “Esclarecimento com o laboratório”.",
+    effect: "A pergunta entra em “Perguntas de médicos”, em Resultados de exames, como “1 nova”.",
+  },
+  {
+    module: "Laboratório",
+    who: "Equipe do laboratório",
+    action: "Clica em “Responder” e lê a pergunta.",
+    effect: "Se sair sem responder, ela continua na lista como “Sem resposta”.",
+  },
+  {
+    module: "Laboratório",
+    who: "Equipe do laboratório",
+    action: "Envia a resposta.",
+    effect: "A pergunta sai da lista e a fila do médico mostra “Resposta nova”.",
+  },
+  {
+    module: "Prontuário",
+    who: "Médico",
+    action: "Abre o laudo e lê a resposta.",
+    effect: "A conversa continua enquanto essa for a versão atual do laudo. Nada é editado nem apagado.",
+  },
+]
+
 const REVIEW_STEPS: Step[] = [
   {
     module: "APACs",
     who: "Regulação",
     action: "Abre a APAC e clica em “Encaminhar ao médico”.",
     effect: "Fica “Aguardando leitura” (avatar cinza). Só existe uma pendência aberta por APAC.",
+  },
+  {
+    module: "APACs",
+    who: "Regulação",
+    action: "Se precisar, abre “Histórico” e anexa arquivos ao pedido.",
+    effect: "Dá para remover um anexo enviado por engano, até o médico reenviar a resposta.",
   },
   {
     module: "Prontuário",
@@ -97,7 +130,7 @@ const REVIEW_STEPS: Step[] = [
     module: "Prontuário",
     who: "Médico",
     action: "Escreve a resposta e anexa o que for preciso.",
-    effect: "O rascunho se salva sozinho e a Regulação não o vê.",
+    effect: "O rascunho se salva sozinho e a Regulação não o vê. Anexo errado sai pelo botão “Remover”.",
   },
   {
     module: "Prontuário",
@@ -108,8 +141,14 @@ const REVIEW_STEPS: Step[] = [
   {
     module: "APACs",
     who: "Regulação",
-    action: "Em APACs → Pendências, confere ou pede novo complemento.",
-    effect: "“Conferida” encerra. “Retornada” abre a rodada seguinte e o ciclo recomeça.",
+    action: "Em APACs → Pendências, clica em “Visualizar resposta”.",
+    effect: "Abre o pedido e a resposta, com a foto de quem escreveu e os anexos, uma rodada por vez.",
+  },
+  {
+    module: "APACs",
+    who: "Regulação",
+    action: "Conclui a pendência ou pede novo complemento.",
+    effect: "“Concluída” encerra. “Retornada” abre a rodada seguinte e o ciclo recomeça.",
   },
 ]
 
@@ -131,7 +170,7 @@ const USE_CASES: { title: string; scenario: string; steps: string[]; to: string;
     steps: [
       "A Regulação encaminha com o motivo “Complemento de justificativa”.",
       "O médico lê, completa a justificativa e reenvia.",
-      "A Regulação confere e segue o fluxo normal da APAC.",
+      "A Regulação conclui a pendência e a APAC segue o fluxo normal.",
     ],
     to: "/apacs",
     linkLabel: "Ir para APACs",
@@ -148,6 +187,17 @@ const USE_CASES: { title: string; scenario: string; steps: string[]; to: string;
     linkLabel: "Ir para Pendências de APACs",
   },
   {
+    title: "Dúvida sobre o laudo",
+    scenario: "O médico não tem certeza de um valor e quer confirmar com o laboratório antes da conduta.",
+    steps: [
+      "O médico pergunta pelo próprio laudo.",
+      "O laboratório responde em “Perguntas de médicos” ou em “Conversa com o médico”, na ficha.",
+      "Se o laudo for retificado, a conversa antiga fica só para leitura.",
+    ],
+    to: "/laboratorio/resultados",
+    linkLabel: "Ir para Perguntas de médicos",
+  },
+  {
     title: "Laudo corrigido",
     scenario: "O laboratório percebe um erro em um laudo que o médico já tinha analisado.",
     steps: [
@@ -158,6 +208,17 @@ const USE_CASES: { title: string; scenario: string; steps: string[]; to: string;
     to: "/laboratorio/resultados",
     linkLabel: "Ir para Resultados de exames",
   },
+  {
+    title: "Arquivo anexado por engano",
+    scenario: "O médico anexou o exame de outro dia na resposta e percebeu antes de reenviar.",
+    steps: [
+      "Ele clica em “Remover” ao lado do arquivo.",
+      "Anexa o arquivo certo.",
+      "Só então reenvia: depois disso os anexos não mudam mais.",
+    ],
+    to: "/prontuario/pendencias",
+    linkLabel: "Ir para Pendências de APACs",
+  },
 ]
 
 const REVIEW_STATES = ["AGUARDANDO_LEITURA", "LIDA", "REVISADA", "CONFERIDA", "RETORNADA"] as const
@@ -165,7 +226,9 @@ const REVIEW_STATES = ["AGUARDANDO_LEITURA", "LIDA", "REVISADA", "CONFERIDA", "R
 const NOT_INCLUDED = [
   "Não há ligação direta entre APACs e laboratório: quem liga os dois é o médico, pelo prontuário.",
   "Não há notificação no sino: cada um precisa abrir a sua fila.",
-  "O médico não pede esclarecimento ao laboratório nem edita os dados da APAC.",
+  "O laboratório não inicia conversa: só responde onde o médico perguntou.",
+  "A conversa sobre o laudo é só texto, sem anexos, e não é em tempo real: aparece ao abrir ou em “Atualizar”.",
+  "O médico não edita os dados da APAC.",
   "Reenviar a pendência não aprova a APAC, não muda o status dela e não envia nada a sistema externo.",
 ]
 
@@ -238,11 +301,15 @@ export function ProntuarioGuidePage() {
           <CardContent>
             <Tabs defaultValue="laudo" className="gap-5">
               <TabsList>
-                <TabsTrigger value="laudo">Laudo de exame</TabsTrigger>
+                <TabsTrigger value="laudo">Laudo</TabsTrigger>
+                <TabsTrigger value="duvida">Dúvida</TabsTrigger>
                 <TabsTrigger value="pendencia">Pendência de APAC</TabsTrigger>
               </TabsList>
               <TabsContent value="laudo">
                 <Lifecycle steps={REPORT_STEPS} />
+              </TabsContent>
+              <TabsContent value="duvida">
+                <Lifecycle steps={QUESTION_STEPS} />
               </TabsContent>
               <TabsContent value="pendencia" className="flex flex-col gap-5">
                 <Lifecycle steps={REVIEW_STEPS} />

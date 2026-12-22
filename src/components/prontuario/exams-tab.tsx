@@ -170,6 +170,11 @@ export function ExamsTab() {
                         <Badge variant={ANALYSIS_STATUS_BADGE[item.analysisStatus]}>
                           {ANALYSIS_STATUS_LABEL[item.analysisStatus]}
                         </Badge>
+                        {item.unreadMessages > 0 ? (
+                          <Badge variant="warning">
+                            {item.unreadMessages === 1 ? "Resposta nova" : `${item.unreadMessages} respostas novas`}
+                          </Badge>
+                        ) : null}
                       </div>
                     </TableCell>
                     <TableCell>

@@ -15,6 +15,9 @@
  * - No lançamento, esvazie `LABORATORY_SANDBOX_ROLES` (`@/lib/permissions`) e o módulo volta a falar com a API.
  */
 
+import type { LabMessage, LabThread, MessageSide } from "@/api/report-messages"
+import { sandboxOwnAvatarUrl } from "@/lib/account-sandbox"
+import { DOCTOR_PORTRAIT, LABORATORY_PORTRAIT } from "@/lib/sandbox-portraits"
 import { ApiError, type RequestOptions } from "@/api/client"
 import { buildSandboxPdf } from "@/lib/sandbox-pdf"
 import { LABORATORY_SANDBOX_ROLES } from "@/lib/permissions"
@@ -32,7 +35,7 @@ import type {
   LabStatusAction,
 } from "@/lib/laboratory"
 
-const STORAGE_PREFIX = "v2.sjr.laboratory.sandbox.v1"
+const STORAGE_PREFIX = "v2.sjr.laboratory.sandbox.v2"
 const TESTER_NAME = "Tester (modo de teste)"
 const MAX_TEXT = 2000
 
@@ -94,7 +97,11 @@ type StoredReport = {
   analysisStatus?: "NAO_ANALISADO" | "RASCUNHO" | "ANALISADO"
   analysisUpdatedAt?: string | null
   analyzedAt?: string | null
+  /** Esclarecimento entre médico e laboratório sobre esta versão. */
+  messages?: StoredMessage[]
 }
+
+type StoredMessage = Omit<LabMessage, "mine" | "senderAvatarUrl">
 
 type StoredLot = { id: string; item_id: string; code: string; expiry: string; amount: number }
 type StoredStockItem = {
@@ -330,6 +337,124 @@ export function sandboxDoctorReports() {
   })
 }
 
+// ---------------------------------------------------------------------------
+// Esclarecimento do laudo (os dois lados usam o mesmo armazenamento; o tester faz os dois papéis)
+// ---------------------------------------------------------------------------
+
+/** O médico alcança os laudos liberados das fichas que pediu (inclusive as versões já retificadas). */
+function threadReport(store: Store, side: MessageSide, reportId: string) {
+  const report = store.reports.find((item) => item.id === reportId && item.releasedAt !== null)
+  if (report === undefined) fail(404, "Laudo não encontrado.")
+  if (side === "MEDICO" && findOrder(store, report.orderId).requesterId !== currentUserId()) {
+    fail(404, "Laudo não encontrado.")
+  }
+  return report
+}
+
+const viewOf = (message: StoredMessage, side: MessageSide): LabMessage => ({
+  ...message,
+  mine: message.side === side,
+  // O tester faz os dois papéis; a foto trocada no perfil aparece no lado do médico.
+  senderAvatarUrl: message.side === "MEDICO" ? (sandboxOwnAvatarUrl() ?? DOCTOR_PORTRAIT) : LABORATORY_PORTRAIT,
+})
+
+function threadOf(report: StoredReport, side: MessageSide): LabThread {
+  return {
+    reportId: report.id,
+    version: report.version,
+    previousReportId: report.replacesId,
+    closed: report.supersededAt !== null,
+    messages: (report.messages ?? []).map((message) => viewOf(message, side)),
+  }
+}
+
+const senderName = (side: MessageSide) => (side === "MEDICO" ? TESTER_DOCTOR_NAME : TESTER_NAME)
+
+/** Responde as três rotas de `.../:id/messages` para o lado informado e grava o resultado. */
+export function sandboxReportMessages(
+  side: MessageSide,
+  reportId: string,
+  action: "list" | "send" | "read",
+  body: Record<string, unknown> = {}
+): unknown {
+  const store = load()
+  const report = threadReport(store, side, reportId)
+  const messages = (report.messages ??= [])
+
+  if (action === "list") return structuredClone(threadOf(report, side))
+
+  if (action === "read") {
+    const unread = messages.filter((message) => message.side !== side && message.readAt === null)
+    for (const message of unread) {
+      message.readAt = nowIso()
+      message.readBy = senderName(side)
+    }
+    persist(store)
+    return { marked: unread.length }
+  }
+
+  const value = text(body.text)
+  const messageId = text(body.messageId)
+  if (value === "") fail(400, "Escreva a mensagem antes de enviar.")
+  if (value.length > 2000) fail(400, "A mensagem passa de 2000 caracteres.")
+  if (messageId === "") fail(400, "Mensagem sem identificador.")
+  const existing = store.reports.flatMap((item) => item.messages ?? []).find((message) => message.id === messageId)
+  if (existing !== undefined) {
+    if (existing.side === side && existing.text === value && messages.includes(existing)) return viewOf(existing, side)
+    fail(409, "Este identificador já foi usado em outra mensagem.")
+  }
+  if (report.supersededAt !== null) fail(409, "O laudo foi retificado: a conversa desta versão está encerrada.")
+  if (side === "LABORATORIO" && !messages.some((message) => message.side === "MEDICO")) {
+    fail(409, "O laboratório só responde onde há pergunta do médico.")
+  }
+  const message: StoredMessage = {
+    id: messageId,
+    side,
+    senderName: senderName(side),
+    text: value,
+    sentAt: nowIso(),
+    readAt: null,
+    readBy: null,
+  }
+  messages.push(message)
+  persist(store)
+  return viewOf(message, side)
+}
+
+function listQuestions(store: Store, params: URLSearchParams) {
+  const rows = store.reports
+    .flatMap((report) => {
+      const messages = report.messages ?? []
+      const unread = messages.filter((message) => message.side === "MEDICO" && message.readAt === null)
+      // Perguntas feitas depois da última resposta. Ler não basta para sair da lista; só responder.
+      const lastReply = messages.findLastIndex((message) => message.side === "LABORATORIO")
+      const unanswered = messages.slice(lastReply + 1)
+      // Versão retificada não aceita resposta: só aparece enquanto houver pergunta não lida.
+      const waiting = report.supersededAt === null ? unanswered : unread
+      if (waiting.length === 0) return []
+      const order = findOrder(store, report.orderId)
+      return [
+        {
+          reportId: report.id,
+          version: report.version,
+          closed: report.supersededAt !== null,
+          orderId: order.id,
+          orderNumber: order.number,
+          patientName: order.name,
+          unread: unread.length,
+          waitingSince: waiting[0].sentAt,
+        },
+      ]
+    })
+    .sort((a, b) => a.waitingSince.localeCompare(b.waitingSince))
+  const pageSize = Math.min(Math.max(Number(params.get("pageSize")) || 20, 1), 100)
+  const page = Math.max(Number(params.get("page")) || 1, 1)
+  return {
+    data: rows.slice((page - 1) * pageSize, page * pageSize),
+    pagination: { page, pageSize, total: rows.length, totalPages: Math.max(Math.ceil(rows.length / pageSize), 1) },
+  }
+}
+
 /** Grava a leitura/análise feita no prontuário (o objeto vem de `sandboxDoctorReports`). */
 export function persistLaboratorySandbox() {
   persist(load())
@@ -466,6 +591,25 @@ function buildSeed(): Store {
     }
   }
 
+  const reports = [report(orders[0], 0), report(orders[1], null), report(orders[2], 2)]
+  const message = (side: MessageSide, content: string, hoursAgo: number, read: boolean): StoredMessage => {
+    const sentAt = new Date(Date.now() - hoursAgo * 3_600_000).toISOString()
+    return {
+      id: uuid(),
+      side,
+      senderName: senderName(side),
+      text: content,
+      sentAt,
+      readAt: read ? sentAt : null,
+      readBy: read ? senderName(side === "MEDICO" ? "LABORATORIO" : "MEDICO") : null,
+    }
+  }
+  reports[0].messages = [
+    message("MEDICO", "Pode confirmar a contagem de plaquetas?", 3, true),
+    message("LABORATORIO", "Confirmada em nova leitura da mesma amostra.", 1, false),
+  ]
+  reports[2].messages = [message("MEDICO", "A coleta foi feita em jejum?", 2, false)]
+
   return {
     version: 1,
     session: sessionMark(),
@@ -475,7 +619,7 @@ function buildSeed(): Store {
     slots,
     orders,
     // A ficha 2 fica aguardando liberação, para o tester liberar e ver chegar no prontuário.
-    reports: [report(orders[0], 0), report(orders[1], null), report(orders[2], 2)],
+    reports,
     stock,
     lots,
     movements: [],
@@ -1339,7 +1483,14 @@ export function laboratorySandboxCall(path: string, options: RequestOptions = {}
   const get = method === "GET"
   const body = () => bodyOf(options)
 
+  const thread = /^\/laboratory\/reports\/([^/]+)\/messages(\/read)?$/.exec(url.pathname)
+  if (thread !== null) {
+    const action = thread[2] !== undefined ? "read" : get ? "list" : "send"
+    return sandboxReportMessages("LABORATORIO", thread[1], action, get ? {} : body())
+  }
+
   const result = ((): unknown => {
+    if (area === "report-messages" && get) return listQuestions(store, params)
     if (area === "doctors" && get) return store.doctors
     if (area === "exams" && get) {
       return store.exams.filter((exam) => exam.enabled).map(({ id, name, category }) => ({ id, name, category }))

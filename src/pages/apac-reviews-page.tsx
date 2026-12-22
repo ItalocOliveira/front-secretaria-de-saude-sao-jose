@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { CheckCheckIcon, CornerUpLeftIcon, HistoryIcon } from "lucide-react"
+import { CheckCheckIcon, CornerUpLeftIcon, EyeIcon, HistoryIcon } from "lucide-react"
 
 import type { ReviewListItem, ReviewState } from "@/api/prontuario"
 import { useDebouncedValue } from "@/hooks/use-debounced-value"
@@ -93,7 +93,7 @@ export function ApacReviewsPage() {
                     setPage(1)
                   }}
                 >
-                  <NativeSelectOption value="">Abertas e conferidas</NativeSelectOption>
+                  <NativeSelectOption value="">Abertas e concluídas</NativeSelectOption>
                   {Object.entries(REVIEW_STATE_LABEL).map(([value, label]) => (
                     <NativeSelectOption key={value} value={value}>
                       {label}
@@ -129,16 +129,25 @@ export function ApacReviewsPage() {
                     </div>
                     <div className="ml-auto flex flex-wrap items-center gap-2">
                       <Badge variant={REVIEW_STATE_BADGE[item.state]}>{REVIEW_STATE_LABEL[item.state]}</Badge>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => setHistoryOf({ apacId: item.apacId, label: describeApac(item) })}
-                      >
-                        <HistoryIcon data-icon="inline-start" />
-                        Histórico
-                      </Button>
+                      {/* Do menos ao mais usado: concluir fica discreto e longe do canto, para não ser clicado por engano. */}
                       {item.state === "REVISADA" ? (
                         <>
+                          <ConfirmButton
+                            trigger={
+                              <Button size="xs" variant="ghost" className="border-primary bg-primary/20">
+                                <CheckCheckIcon data-icon="inline-start" />
+                                Concluir
+                              </Button>
+                            }
+                            title="Concluir a pendência?"
+                            description="A rodada é encerrada e a APAC volta ao fluxo normal. O status dela não muda."
+                            action="Concluir"
+                            onConfirm={() =>
+                              conclude.mutate(item.id, {
+                                onSuccess: () => toast.add({ title: "Pendência concluída" }),
+                              })
+                            }
+                          />
                           <Button
                             size="sm"
                             variant="outline"
@@ -147,24 +156,20 @@ export function ApacReviewsPage() {
                             <CornerUpLeftIcon data-icon="inline-start" />
                             Novo complemento
                           </Button>
-                          <ConfirmButton
-                            trigger={
-                              <Button size="sm">
-                                <CheckCheckIcon data-icon="inline-start" />
-                                Conferir
-                              </Button>
-                            }
-                            title="Conferir a resposta?"
-                            description="A rodada é encerrada e a APAC volta ao fluxo normal. O status dela não muda."
-                            action="Conferir"
-                            onConfirm={() =>
-                              conclude.mutate(item.id, {
-                                onSuccess: () => toast.add({ title: "Pendência conferida" }),
-                              })
-                            }
-                          />
                         </>
                       ) : null}
+                      <Button
+                        size={item.respondedAt === null ? "sm" : "default"}
+                        variant={item.respondedAt === null ? "outline" : "default"}
+                        onClick={() => setHistoryOf({ apacId: item.apacId, label: describeApac(item) })}
+                      >
+                        {item.respondedAt === null ? (
+                          <HistoryIcon data-icon="inline-start" />
+                        ) : (
+                          <EyeIcon data-icon="inline-start" />
+                        )}
+                        {item.respondedAt === null ? "Histórico" : "Visualizar resposta"}
+                      </Button>
                     </div>
                   </li>
                 ))}
@@ -181,7 +186,7 @@ export function ApacReviewsPage() {
         <Dialog open={historyOf !== null} onOpenChange={(open) => (open ? null : setHistoryOf(null))}>
           <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-2xl">
             <DialogHeader>
-              <DialogTitle>Histórico de pendências</DialogTitle>
+              <DialogTitle>Resposta e histórico</DialogTitle>
               <DialogDescription>{historyOf?.label}</DialogDescription>
             </DialogHeader>
             {historyOf === null ? null : <ApacReviewHistory apacId={historyOf.apacId} />}

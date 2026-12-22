@@ -47,6 +47,8 @@ export type LabReportQueueItem = {
   firstReadAt: string | null
   analysisStatus: AnalysisStatus
   analyzedAt: string | null
+  /** Respostas do laboratório ainda não lidas nesta versão. */
+  unreadMessages: number
 }
 
 export type LabReportQueue = Paginated<LabReportQueueItem> & {
@@ -200,6 +202,9 @@ export type ReviewDetail = ReviewListItem & {
   response: string | null
   attachments: ReviewAttachment[]
   retentionUntil: string
+  /** Fotos de quem pediu e do médico. **Ainda fora do contrato** (só o modo de teste preenche): sem elas, iniciais. */
+  requestedByAvatarUrl?: string | null
+  assignedToAvatarUrl?: string | null
 }
 
 export type ReviewForwardPayload = { doctorId: string; reason: ReviewReason; request: string }
@@ -276,6 +281,15 @@ export async function attachReviewFile(payload: { reviewId: string; side: Review
 
   return post<ReviewAttachment>(`${base}/${encodeURIComponent(target.attachmentId)}/confirm`)
 }
+
+/**
+ * Tira um anexo enviado por engano, só enquanto a rodada não foi reenviada. **Rota ainda fora do contrato** (só o
+ * modo de teste responde): confirmar com o backend antes da liberação.
+ */
+export const removeReviewAttachment = (payload: { reviewId: string; side: ReviewSide; attachmentId: string }) =>
+  call<unknown>(`${attachmentsBase(payload.reviewId, payload.side)}/${encodeURIComponent(payload.attachmentId)}`, {
+    method: "DELETE",
+  })
 
 /** Link de 5 minutos. A Regulação abre pela própria rota; o médico, pela dele. */
 export const getAttachmentUrl = (reviewId: string, side: ReviewSide, attachmentId: string) =>

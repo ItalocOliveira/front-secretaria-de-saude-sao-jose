@@ -224,6 +224,13 @@ export const PRONTUARIO_SANDBOX_ROLES: readonly UserRole[] = ["TESTER"]
  */
 export const API_BLOCKED_ROLES: readonly UserRole[] = ["TESTER"]
 
+/** Esclarecimento do laudo entre médico e laboratório (comunicado 2026-12-22): em teste, só `TESTER`. */
+export const REPORT_MESSAGES_ROLES: readonly UserRole[] = ["TESTER"]
+
+export function canUseReportMessages(role: UserRole) {
+  return REPORT_MESSAGES_ROLES.includes(role)
+}
+
 export function canUseProntuario(role: UserRole) {
   return PRONTUARIO_ROLES.includes(role)
 }
