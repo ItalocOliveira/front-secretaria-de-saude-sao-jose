@@ -41,16 +41,16 @@ export const REVIEW_STATE_LABEL: Record<ReviewState, string> = {
   AGUARDANDO_LEITURA: "Aguardando leitura",
   LIDA: "Lida",
   REVISADA: "Revisada",
-  CONFERIDA: "Conferida",
+  CONFERIDA: "Concluída",
   RETORNADA: "Retornada",
 }
 
-/** Verde (`REVISADA`) quer dizer resposta enviada, **não** aprovação. */
+/** Verde em `REVISADA` (resposta enviada, **não** aprovação) e em `CONFERIDA` (concluída). */
 export const REVIEW_STATE_BADGE = {
   AGUARDANDO_LEITURA: "secondary",
   LIDA: "info",
   REVISADA: "success",
-  CONFERIDA: "outline",
+  CONFERIDA: "success",
   RETORNADA: "warning",
 } as const satisfies Record<ReviewState, string>
 

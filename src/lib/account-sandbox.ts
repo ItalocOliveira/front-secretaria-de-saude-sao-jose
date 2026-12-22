@@ -50,6 +50,9 @@ export function applySandboxProfile(user: AuthenticatedUser): AuthenticatedUser 
   return { ...user, name: name ?? user.name, avatarUrl: avatarUrl ?? user.avatarUrl }
 }
 
+/** Foto trocada pelo tester no perfil, se houver. */
+export const sandboxOwnAvatarUrl = () => readOverrides().avatarUrl ?? null
+
 export function sandboxUpdateName(name: string) {
   const upper = name.trim().toLocaleUpperCase("pt-BR")
   saveOverrides({ name: upper })

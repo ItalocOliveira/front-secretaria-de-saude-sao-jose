@@ -1,5 +1,12 @@
 import { useRef, useState } from "react"
-import { CornerUpLeftIcon, FileCheckIcon, FileSearchIcon, PencilLineIcon, UploadIcon } from "lucide-react"
+import {
+  CornerUpLeftIcon,
+  FileCheckIcon,
+  FileSearchIcon,
+  MessageSquareIcon,
+  PencilLineIcon,
+  UploadIcon,
+} from "lucide-react"
 
 import type { LabOrderDetail, LabReportItem } from "@/api/laboratory"
 import {
@@ -25,7 +32,8 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { useLabAccess } from "@/hooks/use-laboratory-access"
 import { useSession } from "@/hooks/use-session"
-import { canUseProntuario } from "@/lib/permissions"
+import { canUseProntuario, canUseReportMessages } from "@/lib/permissions"
+import { ReportThread } from "@/components/prontuario/report-thread"
 import { RequesterStatus } from "@/components/prontuario/requester-status"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -265,6 +273,8 @@ function ReportCard({
   const onConflict = useReloadOnConflict()
   const [rejecting, setRejecting] = useState(false)
   const [correcting, setCorrecting] = useState(false)
+  const [talking, setTalking] = useState(false)
+  const canTalk = claims !== null && canUseReportMessages(claims.role) && report.released_at !== null
   const situation = reportSituation(report)
   const names = report.exam_ids.map(
     (id) => order.selections.find((selection) => selection.exam_id === id)?.name ?? "Exame removido"
@@ -346,7 +356,15 @@ function ReportCard({
             Retificar
           </Button>
         ) : null}
+        {canTalk ? (
+          <Button size="sm" variant="outline" aria-expanded={talking} onClick={() => setTalking(!talking)}>
+            <MessageSquareIcon data-icon="inline-start" />
+            Conversa com o médico
+          </Button>
+        ) : null}
       </div>
+
+      {canTalk && talking ? <ReportThread side="LABORATORIO" reportId={report.id} /> : null}
 
       <RejectDialog report={report} open={rejecting} onOpenChange={setRejecting} />
       <CorrectDialog order={order} report={report} open={correcting} onOpenChange={setCorrecting} />

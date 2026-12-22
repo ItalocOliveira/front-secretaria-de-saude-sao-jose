@@ -29,6 +29,9 @@ import {
   type LabSearchMode,
 } from "@/lib/laboratory"
 import { LABORATORY_BASE_PATH } from "@/lib/laboratory-sections"
+import { canUseReportMessages } from "@/lib/permissions"
+import { useSession } from "@/hooks/use-session"
+import { ReportQuestionsCard } from "@/components/laboratory/report-questions-card"
 import { cn } from "@/lib/utils"
 import { useDebouncedValue } from "@/hooks/use-debounced-value"
 import { useLabAccess } from "@/hooks/use-laboratory-access"
@@ -88,7 +91,9 @@ const RESULTADOS_METRICS = [
 export function OrdersTab({ view = "fichas" }: { view?: View }) {
   const results = view === "resultados"
   const navigate = useNavigate()
-  const { config: canConfig } = useLabAccess()
+  const { config: canConfig, reports: canSeeReports } = useLabAccess()
+  const { claims } = useSession()
+  const showQuestions = results && canSeeReports && claims !== null && canUseReportMessages(claims.role)
   const [filters, setFilters] = useState<Filters>(EMPTY_FILTERS)
   const [metric, setMetric] = useState("all")
   const [showFilters, setShowFilters] = useState(false)
@@ -164,6 +169,8 @@ export function OrdersTab({ view = "fichas" }: { view?: View }) {
       </div>
 
       <LabMetrics items={metrics} active={metric} onSelect={selectMetric} />
+
+      {showQuestions ? <ReportQuestionsCard onOpenOrder={setOpenId} /> : null}
 
       <Card className="gap-0 pb-0">
         <CardHeader className="pb-3.5">

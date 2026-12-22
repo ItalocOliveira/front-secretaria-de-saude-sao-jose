@@ -122,6 +122,7 @@ export const useRespondReview = () =>
   })
 
 export const useAttachReviewFile = () => useProntuarioMutation(api.attachReviewFile)
+export const useRemoveReviewAttachment = () => useProntuarioMutation(api.removeReviewAttachment)
 
 /** Abre a aba **no próprio clique** (senão o navegador bloqueia o pop-up depois do `await`). */
 export const useOpenAttachment = () =>
