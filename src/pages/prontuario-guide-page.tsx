@@ -142,13 +142,13 @@ const REVIEW_STEPS: Step[] = [
     module: "APACs",
     who: "Regulação",
     action: "Em APACs → Pendências, clica em “Visualizar resposta”.",
-    effect: "Abre o pedido e a resposta, com a foto de quem escreveu e os anexos, uma rodada por vez.",
+    effect: "Abre o pedido e a resposta, com a foto de quem escreveu e os anexos, uma devolução por vez.",
   },
   {
     module: "APACs",
     who: "Regulação",
     action: "Conclui a pendência ou pede novo complemento.",
-    effect: "“Concluída” encerra. “Retornada” abre a rodada seguinte e o ciclo recomeça.",
+    effect: "“Concluída” encerra e vai para as arquivadas. “Retornada” abre a devolução seguinte e o ciclo recomeça.",
   },
 ]
 
@@ -181,7 +181,7 @@ const USE_CASES: { title: string; scenario: string; steps: string[]; to: string;
     steps: [
       "A Regulação encaminha com o motivo “Documento faltante”.",
       "O médico acha o exame em Prontuário → Exames e anexa o PDF na resposta (o anexo é manual).",
-      "Se ainda faltar algo, a Regulação pede novo complemento: abre a rodada 2.",
+      "Se ainda faltar algo, a Regulação pede novo complemento: abre a 2ª devolução.",
     ],
     to: "/prontuario/pendencias",
     linkLabel: "Ir para Pendências de APACs",

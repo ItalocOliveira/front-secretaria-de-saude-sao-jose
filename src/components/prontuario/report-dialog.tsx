@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react"
 import { CheckCheckIcon, SaveIcon } from "lucide-react"
 
+import { codeOrNumber } from "@/lib/code"
 import { markDoctorReportLoaded, openDoctorReport, type LabReportQueueItem } from "@/api/prontuario"
 import { useAnalysis, useConcludeAnalysis, useInvalidateProntuario, useSaveAnalysisDraft } from "@/hooks/use-prontuario"
 import { sha256Hex } from "@/lib/laboratory"
@@ -174,7 +175,7 @@ export function ReportDialog({ report, onClose }: { report: LabReportQueueItem |
           <>
             <DialogHeader>
               <DialogTitle>
-                Laudo da ficha {report.orderNumber} · {report.patient.name}
+                Laudo da ficha {codeOrNumber(report.orderCode, report.orderNumber)} · {report.patient.name}
               </DialogTitle>
               <DialogDescription>
                 Versão {report.version} · {report.exams.join(", ")} · liberado por {report.releasedBy ?? "—"} em{" "}

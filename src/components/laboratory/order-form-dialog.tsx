@@ -1,6 +1,7 @@
 import { useState } from "react"
 import { CheckIcon } from "lucide-react"
 
+import { codeOrNumber } from "@/lib/code"
 import type { CreateLabOrderPayload, LabExam } from "@/api/laboratory"
 import { MAX_NAME_LENGTH, MAX_TEXT_LENGTH } from "@/lib/field-limits"
 import { LAB_LOCATION_LABEL, type LabLocation } from "@/lib/laboratory"
@@ -151,8 +152,8 @@ export function OrderFormDialog({
     }
 
     create.mutate(payload, {
-      onSuccess: ({ id, number }) => {
-        toast.add({ title: "Ficha cadastrada", description: `Ficha #${number}` })
+      onSuccess: ({ id, number, code }) => {
+        toast.add({ title: "Ficha cadastrada", description: `Ficha ${codeOrNumber(code, number, "#")}` })
         onSaved?.(id)
         close()
       },

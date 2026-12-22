@@ -217,6 +217,9 @@ export function ApacsTableCard({
                     <TableCell className="py-3 pl-5">
                       <div className="flex flex-col">
                         <span className="font-semibold">{apac.name}</span>
+                        {apac.protocolCode === null ? null : (
+                          <span className="text-[0.8125rem] font-medium tabular-nums">{apac.protocolCode}</span>
+                        )}
                         <span className="text-[0.8125rem] text-muted-foreground">{apac.municipality ?? "—"}</span>
                         {apac.note === null ? null : (
                           <span

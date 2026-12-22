@@ -1,6 +1,7 @@
 import { useState } from "react"
 import { BanIcon, CheckCheckIcon, RotateCcwIcon, SaveIcon, UserXIcon } from "lucide-react"
 
+import { codeOrNumber } from "@/lib/code"
 import type { LabOrderDetail } from "@/api/laboratory"
 import { MAX_TEXT_LENGTH } from "@/lib/field-limits"
 import {
@@ -44,12 +45,19 @@ import { useLabAccess } from "@/hooks/use-laboratory-access"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Textarea } from "@/components/ui/textarea"
 import { toast } from "@/components/ui/toast"
+import { ApacSection } from "@/components/apacs/apac-section"
+import { Separator } from "@/components/ui/separator"
+import { cn } from "@/lib/utils"
 
-function Info({ label, value }: { label: string; value: string | null }) {
+/** Par rótulo/valor em caixa, no mesmo desenho do detalhe da APAC. */
+function Info({ label, value, className }: { label: string; value: string | null; className?: string }) {
+  const empty = value === null || value === ""
   return (
-    <div className="flex flex-col gap-0.5">
+    <div className={cn("flex min-w-0 flex-col gap-0.5 rounded-lg border px-3 py-2", className)}>
       <dt className="text-xs text-muted-foreground">{label}</dt>
-      <dd className="text-sm break-words">{value === null || value === "" ? "—" : value}</dd>
+      <dd className={cn("text-sm font-medium break-words tabular-nums", empty && "font-normal text-muted-foreground")}>
+        {empty ? "Não informado" : value}
+      </dd>
     </div>
   )
 }
@@ -254,14 +262,22 @@ function OrderBody({ order }: { order: LabOrderDetail }) {
       </TabsList>
 
       <TabsContent value="ficha" className="flex flex-col gap-5 pt-3">
-        <dl className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-          <Info label="Documento" value={order.document} />
-          <Info label="Solicitante" value={order.requester} />
-          <Info label="Local" value={LAB_LOCATION_LABEL[order.location]} />
-          <Info label="Telefone" value={order.phone} />
-          <Info label="Endereço da visita" value={order.address} />
-          <Info label="Criada em" value={formatInstant(order.created_at)} />
-        </dl>
+        <ApacSection title="Paciente">
+          <dl className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+            <Info label="Documento" value={order.document} />
+            <Info label="Telefone" value={order.phone} />
+            <Info label="Endereço da visita" value={order.address} className="sm:col-span-2" />
+          </dl>
+        </ApacSection>
+        <Separator />
+        <ApacSection title="Pedido">
+          <dl className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+            <Info label="Solicitante" value={order.requester} />
+            <Info label="Local" value={LAB_LOCATION_LABEL[order.location]} />
+            <Info label="Criada em" value={formatInstant(order.created_at)} />
+          </dl>
+        </ApacSection>
+        <Separator />
         <StatusSection order={order} />
         <ExamsSection order={order} />
         <NotesSection order={order} />
@@ -311,7 +327,9 @@ export function OrderDetailsDialog({
       <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-3xl">
         <DialogHeader>
           <DialogTitle className="flex flex-wrap items-center gap-2">
-            {order === undefined ? "Ficha" : `Ficha #${order.number} · ${order.patient.name}`}
+            {order === undefined
+              ? "Ficha"
+              : `Ficha ${codeOrNumber(order.code, order.number, "#")} · ${order.patient.name}`}
             {order === undefined ? null : (
               <Badge variant={LAB_STATE_BADGE[order.state]}>{LAB_STATE_LABEL[order.state]}</Badge>
             )}

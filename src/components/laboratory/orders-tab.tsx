@@ -11,6 +11,7 @@ import {
   XIcon,
 } from "lucide-react"
 
+import { codeOrNumber } from "@/lib/code"
 import { MAX_SEARCH_LENGTH } from "@/api/pagination"
 import {
   LAB_LOCATION_LABEL,
@@ -212,8 +213,8 @@ export function OrdersTab({ view = "fichas" }: { view?: View }) {
             </InputGroupAddon>
             <InputGroupInput
               type="search"
-              aria-label="Buscar pelo nome do paciente ou número da ficha"
-              placeholder="Nome do paciente ou nº da ficha"
+              aria-label="Buscar pelo nome do paciente ou código da ficha"
+              placeholder="Nome do paciente ou código da ficha"
               maxLength={MAX_SEARCH_LENGTH}
               value={filters.search}
               onChange={(event) => patch({ search: event.target.value })}
@@ -352,7 +353,7 @@ export function OrdersTab({ view = "fichas" }: { view?: View }) {
                   {rows.map((row) => (
                     <TableRow key={row.id} className="cursor-pointer" onClick={() => setOpenId(row.id)}>
                       <TableCell className="py-3 pl-5 font-semibold tabular-nums">
-                        #{row.number}
+                        {codeOrNumber(row.code, row.number, "#")}
                         {row.overbooked ? (
                           <Badge variant="warning" className="ml-2">
                             Encaixe

@@ -68,6 +68,7 @@ export type LabCalendarSlot = {
 export type LabOrderListItem = {
   id: string
   number: number
+  code?: string | null
   state: LabOrderState
   created_at: string
   location: LabLocation
@@ -114,6 +115,7 @@ export type LabSummary = {
 export type LabSearchItem = {
   id: string
   number: number
+  code?: string | null
   overbooked: boolean
   state: LabOrderState
   location: LabLocation
@@ -219,7 +221,7 @@ export type CreateLabOrderPayload = {
 }
 
 export const createLabOrder = (payload: CreateLabOrderPayload) =>
-  post<{ id: string; number: number }>("/laboratory/orders", payload)
+  post<{ id: string; number: number; code?: string | null }>("/laboratory/orders", payload)
 
 export type LabOrderListParams = { page?: number; pageSize?: number; search?: string; status?: LabOrderState }
 

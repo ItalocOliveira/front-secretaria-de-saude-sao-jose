@@ -13,7 +13,10 @@ export function ApacDoctorSection({ apac }: { apac: Apac }) {
 
   return (
     <ApacSection title="Pendências com o médico">
-      <ApacReviewHistory apacId={apac.id} />
+      <ApacReviewHistory
+        apacId={apac.id}
+        onRequestMore={(id) => setTarget({ mode: "more", id, apacId: apac.id, label: apac.name })}
+      />
       <Button
         variant="outline"
         className="self-start"

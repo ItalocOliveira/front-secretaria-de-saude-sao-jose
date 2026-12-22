@@ -266,6 +266,13 @@
   .dark {
     color-scheme: dark;
   }
+  /* O popup do <select> herda o fundo (transparente) do campo e fica branco no
+     Windows, com o texto claro do tema escuro: as opções usam as cores do popover. */
+  select option,
+  select optgroup {
+    background-color: var(--popover);
+    color: var(--popover-foreground);
+  }
 }
 
 /* Tema claro: campos de texto/seleção com fundo acinzentado (baixa visão).

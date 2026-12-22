@@ -12,6 +12,7 @@ import {
 } from "lucide-react"
 import { Fragment, type ReactNode } from "react"
 
+import { codeOrNumber } from "@/lib/code"
 import type { LowStockItemDto, UrgentApacDto, VaccinationAlertDoseDto } from "@/api/notifications"
 import { APAC_STATUS_LABEL } from "@/lib/apac"
 import { useCatalogLabels } from "@/hooks/use-catalog"
@@ -162,7 +163,10 @@ export function NotificationsMenu() {
               <SignalHighIcon className="mt-0.5 text-destructive" />
               <span className="flex min-w-0 flex-col">
                 <span className="truncate font-medium">
-                  <span className="text-muted-foreground tabular-nums">#{apac.protocol_number}</span> · {apac.name}
+                  <span className="text-muted-foreground tabular-nums">
+                    {codeOrNumber(apac.protocol_code, apac.protocol_number, "#")}
+                  </span>{" "}
+                  · {apac.name}
                 </span>
                 <span className="truncate text-xs text-muted-foreground">{procedureLabel(apac.procedure)}</span>
                 <span className="text-xs text-muted-foreground">
