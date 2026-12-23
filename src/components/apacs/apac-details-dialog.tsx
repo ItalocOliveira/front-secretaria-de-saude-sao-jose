@@ -16,7 +16,7 @@ import { Spinner } from "@/components/ui/spinner"
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { ApacSection } from "@/components/apacs/apac-section"
 import { Separator } from "@/components/ui/separator"
-import { cn } from "@/lib/utils"
+import { cn, formatDocument } from "@/lib/utils"
 
 const NOT_PROVIDED = "Não informado"
 
@@ -102,11 +102,11 @@ export function ApacDetailsDialog({
               <dl className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                 <Detail
                   label="CNS"
-                  value={apac.cns === null ? null : <span className="tabular-nums">{apac.cns}</span>}
+                  value={apac.cns === null ? null : <span className="tabular-nums">{formatDocument(apac.cns)}</span>}
                 />
                 <Detail
                   label="CPF"
-                  value={apac.cpf === null ? null : <span className="tabular-nums">{apac.cpf}</span>}
+                  value={apac.cpf === null ? null : <span className="tabular-nums">{formatDocument(apac.cpf)}</span>}
                 />
                 <Detail label="Nascimento" value={formatBirthDate(apac.birthDate)} />
               </dl>
