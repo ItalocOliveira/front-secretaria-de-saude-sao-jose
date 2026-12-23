@@ -1960,8 +1960,7 @@ function parseIntParam(searchParams, name, fallback, min, max) {
 }
 
 /**
- * Filtros extras de `GET /apacs`: `priority`, `municipality` (nome inteiro, sem caixa; `NAO_INFORMADO`
- * = sem município) e `startDate`/`endDate` (`YYYY-MM-DD` = dia inteiro no horário de Brasília, ou ISO
+ * Filtros extras de `GET /apacs`: `priority`, `procedure` (código exato) e `startDate`/`endDate` (`YYYY-MM-DD` = dia inteiro no horário de Brasília, ou ISO
  * com hora; cada um vale sozinho). Formato ou ordem inválidos → 400 em português.
  */
 function parseApacFilters(searchParams) {
@@ -1998,15 +1997,12 @@ function parseApacFilters(searchParams) {
     return { error: { status: 400, body: { error: '"startDate" deve ser anterior ou igual a "endDate".' } } }
   }
 
-  const municipality = searchParams.get("municipality")?.toLowerCase() ?? null
+  const procedure = searchParams.get("procedure")
 
   return {
     matches: (apac) => {
       if (priority !== null && apac.priority !== priority) return false
-      if (municipality !== null) {
-        const value = apac.municipality ? String(apac.municipality).toLowerCase() : null
-        if (municipality === "nao_informado" ? value !== null : value !== municipality) return false
-      }
+      if (procedure !== null && apac.procedure !== procedure) return false
       const created = createdAtMs(apac)
       if (start.value !== null && created < start.value) return false
       if (end.value !== null && created > end.value) return false

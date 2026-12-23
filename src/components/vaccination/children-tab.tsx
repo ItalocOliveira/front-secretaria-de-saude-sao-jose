@@ -13,6 +13,8 @@ import {
 import { MAX_SEARCH_LENGTH } from "@/api/pagination"
 import { ALL } from "@/lib/apac-filters"
 import {
+  CHILD_AGE_RANGE_LIST,
+  CHILD_AGE_RANGES,
   CHILD_STATUS_BADGE,
   CHILD_STATUS_LABEL,
   CHILD_STATUS_LIST,
@@ -21,6 +23,7 @@ import {
   EMPTY_CHILDREN_FILTERS,
   formatDay,
   isChildrenFiltersDirty,
+  type ChildAgeRange,
   type ChildrenFiltersValue,
   type DoseSituation,
   type VaccinationChildStatus,
@@ -72,6 +75,8 @@ export function ChildrenTab() {
     situation: filters.situation === ALL ? undefined : filters.situation,
     nextFrom: toApiDate(filters.period?.from),
     nextTo: toApiDate(filters.period?.to),
+    minAgeMonths: filters.age === ALL ? undefined : CHILD_AGE_RANGES[filters.age].minAgeMonths,
+    maxAgeMonths: filters.age === ALL ? undefined : CHILD_AGE_RANGES[filters.age].maxAgeMonths,
   })
 
   const children = data?.data ?? NO_CHILDREN
@@ -158,6 +163,31 @@ export function ChildrenTab() {
                 {CHILD_STATUS_LIST.map((status) => (
                   <SelectItem key={status} value={status}>
                     {CHILD_STATUS_LABEL[status]}
+                  </SelectItem>
+                ))}
+              </SelectGroup>
+            </SelectContent>
+          </Select>
+        </div>
+
+        <div className="w-full sm:w-44">
+          <Select
+            value={filters.age}
+            onValueChange={(age: string | null) => patch({ age: (age ?? ALL) as ChildAgeRange | typeof ALL })}
+          >
+            <SelectTrigger aria-label="Filtrar por idade" className="w-full">
+              <SelectValue>
+                {(age: string | null) =>
+                  age === null || age === ALL ? "Todas as idades" : CHILD_AGE_RANGES[age as ChildAgeRange].label
+                }
+              </SelectValue>
+            </SelectTrigger>
+            <SelectContent>
+              <SelectGroup>
+                <SelectItem value={ALL}>Todas as idades</SelectItem>
+                {CHILD_AGE_RANGE_LIST.map((age) => (
+                  <SelectItem key={age} value={age}>
+                    {CHILD_AGE_RANGES[age].label}
                   </SelectItem>
                 ))}
               </SelectGroup>

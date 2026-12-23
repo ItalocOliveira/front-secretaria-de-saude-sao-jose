@@ -578,8 +578,25 @@ function listChildren(store: Store, params: URLSearchParams) {
     fail(400, "situation inválida.")
   }
 
+  const [minAge, maxAge] = ["minAgeMonths", "maxAgeMonths"].map((name) => {
+    const raw = params.get(name)
+    if (raw === null) return null
+    const months = Number(raw)
+    if (raw === "" || !Number.isInteger(months) || months < 0 || months > MAX_CHILD_AGE_MONTHS) {
+      fail(400, `${name} inválido.`)
+    }
+    return months
+  })
+  if (minAge !== null && maxAge !== null && minAge > maxAge) {
+    fail(400, '"minAgeMonths" deve ser menor ou igual a "maxAgeMonths".')
+  }
+
   const items = store.children
     .filter((child) => child.status === status)
+    .filter((child) => {
+      const months = completedMonths(child.birthDate)
+      return (minAge === null || months >= minAge) && (maxAge === null || months <= maxAge)
+    })
     .filter(
       (child) =>
         search === "" || normalize(child.name).includes(search) || normalize(child.guardianName).includes(search)

@@ -116,17 +116,14 @@ export type CreateApacResult = {
   uploadUrl: string
 }
 
-/** Valor de `municipality` que traz as APACs sem município (mesma chave do relatório). */
-export const MUNICIPALITY_NOT_INFORMED = "NAO_INFORMADO"
-
 /**
  * Filtros extras de `GET /apacs`, além de `search`/`status`. Combinam entre si e o `total` da
  * paginação considera todos.
  */
 export type ApacListParams = ListParams<ApacStatus> & {
   priority?: ApacPriority
-  /** Nome inteiro, sem diferenciar maiúsculas (acentos contam). `NAO_INFORMADO` = sem município. */
-  municipality?: string
+  /** Código do procedimento, valor exato (comunicado 2026-12-23-apac-filtro-por-procedimento). */
+  procedure?: ApacProcedure
   /**
    * `YYYY-MM-DD`, pela data de criação, no dia inteiro do horário da Paraíba (a API converte o
    * fuso). Cada um funciona sozinho ("a partir de" / "até"); `startDate` depois de `endDate` → 400.
@@ -140,8 +137,8 @@ export type ApacListParams = ListParams<ApacStatus> & {
  * (CPF/CNS não são pesquisáveis — e nem devem ir para a URL).
  */
 export async function listApacs(params: ApacListParams, signal?: AbortSignal) {
-  const { priority, municipality, startDate, endDate, ...list } = params
-  const query = toListQuery(list, { priority, municipality, startDate, endDate })
+  const { priority, procedure, startDate, endDate, ...list } = params
+  const query = toListQuery(list, { priority, procedure, startDate, endDate })
   const page = await call<Paginated<ApacDto>>(`/apacs${query}`, { signal })
   return mapPage(page, toApac)
 }

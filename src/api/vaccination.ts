@@ -177,11 +177,20 @@ export type ChildListParams = ListParams<VaccinationChildStatus> & {
   situation?: DoseSituation
   nextFrom?: string
   nextTo?: string
+  /** Meses completos hoje, 0 a 24, inclusive. */
+  minAgeMonths?: number
+  maxAgeMonths?: number
 }
 
 export function listChildren(params: ChildListParams, signal?: AbortSignal) {
-  const { situation, nextFrom, nextTo, ...list } = params
-  const query = toListQuery(list, { situation, nextFrom, nextTo })
+  const { situation, nextFrom, nextTo, minAgeMonths, maxAgeMonths, ...list } = params
+  const query = toListQuery(list, {
+    situation,
+    nextFrom,
+    nextTo,
+    minAgeMonths: minAgeMonths?.toString(),
+    maxAgeMonths: maxAgeMonths?.toString(),
+  })
   return call<Paginated<ChildListItem>>(`/vaccination/children${query}`, { signal })
 }
 

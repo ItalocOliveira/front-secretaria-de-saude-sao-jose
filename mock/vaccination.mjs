@@ -262,8 +262,22 @@ export function createVaccination({ db, send, readJsonBody }) {
     const nextFrom = params.get("nextFrom")
     const nextTo = params.get("nextTo")
 
+    const [minAge, maxAge] = ["minAgeMonths", "maxAgeMonths"].map((name) =>
+      params.has(name) ? Number(params.get(name) || Number.NaN) : null
+    )
+    if ([minAge, maxAge].some((age) => age !== null && !(Number.isInteger(age) && age >= 0 && age <= 24))) {
+      return send(res, 400, { message: "querystring/minAgeMonths e maxAgeMonths devem ser inteiros de 0 a 24" })
+    }
+    if (minAge !== null && maxAge !== null && minAge > maxAge) {
+      return send(res, 400, { message: '"minAgeMonths" deve ser menor ou igual a "maxAgeMonths".' })
+    }
+
     const items = store.children
       .filter((child) => child.status === status)
+      .filter((child) => {
+        const months = completedMonths(child.birthDate)
+        return (minAge === null || months >= minAge) && (maxAge === null || months <= maxAge)
+      })
       .filter((child) => {
         if (search === "") return true
         const digits = search.replace(/\D/g, "")
