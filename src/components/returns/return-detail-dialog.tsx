@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useState, type ReactNode } from "react"
 
 import type { ReturnDetail, ReturnSide } from "@/api/returns"
 import { useCancelReturn, useRegisterAttendance, useReturn, useScheduleReturn } from "@/hooks/use-returns"
@@ -10,7 +10,7 @@ import {
   RETURN_STATUS_LABEL,
   suggestedPeriod,
 } from "@/lib/returns"
-import { formatPhone } from "@/lib/vaccination"
+import { CopyValue } from "@/components/copy-value"
 import { ConfirmButton, ErrorAlert, ListSkeleton } from "@/components/prontuario/shared"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -22,7 +22,7 @@ import { Spinner } from "@/components/ui/spinner"
 import { Textarea } from "@/components/ui/textarea"
 import { toast } from "@/components/ui/toast"
 
-function Info({ label, children }: { label: string; children: string }) {
+function Info({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="flex flex-col">
       <dt className="text-sm text-muted-foreground">{label}</dt>
@@ -185,9 +185,13 @@ function Content({ id, side }: { id: string; side: ReturnSide }) {
       </div>
 
       <dl className="grid gap-3 sm:grid-cols-2">
-        <Info label="Documento">{item.patient.document ?? "Não informado"}</Info>
+        <Info label="Documento">
+          {item.patient.document ? <CopyValue kind="Documento" value={item.patient.document} /> : "Não informado"}
+        </Info>
         {side === "RECEPCAO" ? (
-          <Info label="Telefone">{item.patient.phone ? formatPhone(item.patient.phone) : "Não informado"}</Info>
+          <Info label="Telefone">
+            {item.patient.phone ? <CopyValue kind="Telefone" value={item.patient.phone} /> : "Não informado"}
+          </Info>
         ) : null}
         <Info label="Médico">{item.doctorName}</Info>
         <Info label="Unidade">{item.unit}</Info>

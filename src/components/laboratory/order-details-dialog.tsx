@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useState, type ReactNode } from "react"
 import { BanIcon, CheckCheckIcon, RotateCcwIcon, SaveIcon, UserXIcon } from "lucide-react"
 
 import { codeOrNumber } from "@/lib/code"
@@ -48,9 +48,10 @@ import { toast } from "@/components/ui/toast"
 import { ApacSection } from "@/components/apacs/apac-section"
 import { Separator } from "@/components/ui/separator"
 import { cn } from "@/lib/utils"
+import { CopyValue } from "@/components/copy-value"
 
 /** Par rótulo/valor em caixa, no mesmo desenho do detalhe da APAC. */
-function Info({ label, value, className }: { label: string; value: string | null; className?: string }) {
+function Info({ label, value, className }: { label: string; value: ReactNode; className?: string }) {
   const empty = value === null || value === ""
   return (
     <div className={cn("flex min-w-0 flex-col gap-0.5 rounded-lg border px-3 py-2", className)}>
@@ -264,8 +265,11 @@ function OrderBody({ order }: { order: LabOrderDetail }) {
       <TabsContent value="ficha" className="flex flex-col gap-5 pt-3">
         <ApacSection title="Paciente">
           <dl className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-            <Info label="Documento" value={order.document} />
-            <Info label="Telefone" value={order.phone} />
+            <Info
+              label="Documento"
+              value={order.document ? <CopyValue kind="Documento" value={order.document} /> : null}
+            />
+            <Info label="Telefone" value={order.phone ? <CopyValue kind="Telefone" value={order.phone} /> : null} />
             <Info label="Endereço da visita" value={order.address} className="sm:col-span-2" />
           </dl>
         </ApacSection>

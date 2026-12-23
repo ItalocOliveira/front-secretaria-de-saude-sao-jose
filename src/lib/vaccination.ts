@@ -169,17 +169,6 @@ export function formatPhone(value: string): string {
   return rest.length <= split ? `(${area}) ${rest}` : `(${area}) ${rest.slice(0, split)}-${rest.slice(split)}`
 }
 
-/** Documento da criança (CPF ou CNS) mascarado só para exibir — nunca vai para URL ou log. */
-export function formatChildDocument(cpf: string | undefined, cns: string | undefined): string {
-  if (cpf !== undefined && cpf !== "") {
-    return `CPF ${cpf.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, "$1.$2.$3-$4")}`
-  }
-  if (cns !== undefined && cns !== "") {
-    return `CNS ${cns.replace(/(\d{3})(\d{4})(\d{4})(\d{4})/, "$1 $2 $3 $4")}`
-  }
-  return "—"
-}
-
 /** Filtros da listagem de crianças. Todos vão na query de `GET /vaccination/children`. */
 export type ChildrenFiltersValue = {
   search: string

@@ -16,7 +16,8 @@ import { Spinner } from "@/components/ui/spinner"
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { ApacSection } from "@/components/apacs/apac-section"
 import { Separator } from "@/components/ui/separator"
-import { cn, formatDocument } from "@/lib/utils"
+import { cn } from "@/lib/utils"
+import { CopyValue } from "@/components/copy-value"
 
 const NOT_PROVIDED = "Não informado"
 
@@ -100,14 +101,8 @@ export function ApacDetailsDialog({
 
             <ApacSection title="Paciente">
               <dl className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-                <Detail
-                  label="CNS"
-                  value={apac.cns === null ? null : <span className="tabular-nums">{formatDocument(apac.cns)}</span>}
-                />
-                <Detail
-                  label="CPF"
-                  value={apac.cpf === null ? null : <span className="tabular-nums">{formatDocument(apac.cpf)}</span>}
-                />
+                <Detail label="CNS" value={apac.cns === null ? null : <CopyValue kind="CNS" value={apac.cns} />} />
+                <Detail label="CPF" value={apac.cpf === null ? null : <CopyValue kind="CPF" value={apac.cpf} />} />
                 <Detail label="Nascimento" value={formatBirthDate(apac.birthDate)} />
               </dl>
             </ApacSection>
