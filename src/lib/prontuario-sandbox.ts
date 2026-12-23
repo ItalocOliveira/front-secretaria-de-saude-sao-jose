@@ -29,6 +29,7 @@ import {
   sandboxDoctorReports,
   sandboxReportMessages,
 } from "@/lib/laboratory-sandbox"
+import { resetPatientSandbox } from "@/lib/patient-sandbox"
 import { PRONTUARIO_SANDBOX_ROLES } from "@/lib/permissions"
 import {
   dayInFortaleza,
@@ -40,6 +41,7 @@ import {
   PRONTUARIO_MAX_TEXT,
   todayInFortaleza,
 } from "@/lib/prontuario"
+import { resetReturnsSandbox } from "@/lib/returns-sandbox"
 import { decodeToken, getToken } from "@/lib/session"
 import { TENANT_SLUG } from "@/lib/tenant"
 
@@ -136,6 +138,8 @@ export function resetProntuarioSandbox() {
   files.clear()
   resetLaboratorySandbox()
   resetApacSandbox()
+  resetPatientSandbox()
+  resetReturnsSandbox()
   cache = buildSeed()
   persist(cache)
 }

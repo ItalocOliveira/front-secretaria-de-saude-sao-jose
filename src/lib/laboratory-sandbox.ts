@@ -21,6 +21,7 @@ import { sandboxOwnAvatarUrl } from "@/lib/account-sandbox"
 import { DOCTOR_PORTRAIT, LABORATORY_PORTRAIT } from "@/lib/sandbox-portraits"
 import { ApiError, type RequestOptions } from "@/api/client"
 import { buildSandboxPdf } from "@/lib/sandbox-pdf"
+import { onSandboxPatientChange, resolveSandboxPatient } from "@/lib/patient-sandbox"
 import { LABORATORY_SANDBOX_ROLES } from "@/lib/permissions"
 import { decodeToken, getToken } from "@/lib/session"
 import { TENANT_SLUG } from "@/lib/tenant"
@@ -67,6 +68,8 @@ type StoredOrder = {
   requester: string
   requesterId: string | null
   documentLabel: string
+  /** Ficha do paciente (ausente nos pedidos de exemplo). */
+  patientId?: string
   phone: string | null
   address: string | null
   notes: string | null
@@ -317,6 +320,27 @@ const sandboxReportPdf = (store: Store, report: StoredReport) => {
   ])
 }
 
+onSandboxPatientChange(({ id: patientId, name }) => {
+  const store = load()
+  for (const order of store.orders) if (order.patientId === patientId) order.name = name
+  persist(store)
+})
+
+/** Paciente com pedido do próprio médico (regra dos retornos), com o telefone do pedido mais recente que o informou. */
+export function sandboxDoctorPatient(patientId: string) {
+  const orders = load()
+    .orders.filter((order) => (order.patientId ?? `${order.name}|${order.documentLabel}`) === patientId)
+    .filter((order) => order.requesterId === currentUserId())
+  if (orders.length === 0) return null
+  const last = orders[orders.length - 1]
+  return {
+    id: patientId,
+    name: last.name,
+    document: last.documentLabel,
+    phone: [...orders].reverse().find((order) => order.phone !== null)?.phone ?? null,
+  }
+}
+
 /** Laudos liberados e vigentes das fichas em que o usuário é o médico solicitante (fila do prontuário). */
 export function sandboxDoctorReports() {
   const store = load()
@@ -329,7 +353,7 @@ export function sandboxDoctorReports() {
         orderId: order.id,
         orderNumber: order.number,
         orderCode: sandboxCode("LAB", order.number),
-        patient: { id: `${order.name}|${order.documentLabel}`, name: order.name },
+        patient: { id: order.patientId ?? `${order.name}|${order.documentLabel}`, name: order.name },
         documentLabel: order.documentLabel,
         exams: examNames(store, report.examIds),
         releasedAt: report.releasedAt,
@@ -725,6 +749,8 @@ function createOrder(store: Store, body: Body) {
   } else if (document.length !== 15) {
     fail(400, "Informe um CPF (11 dígitos) ou um CNS (15 dígitos).")
   }
+  const cpf = document.length === 11 ? document : ""
+  const cns = document.length === 15 ? document : digits(body.cns)
 
   if (!isLocation(body.location)) fail(400, "Local inválido.")
   const doctor = body.requesterId == null ? null : store.doctors.find((item) => item.id === body.requesterId)
@@ -786,6 +812,11 @@ function createOrder(store: Store, body: Body) {
       reason: null,
     })
   }
+
+  // Por último: nada é gravado na ficha do paciente se o pedido for recusado.
+  const patient = resolveSandboxPatient({ name, cpf, cns, phone: order.phone, requireCpf: true })
+  order.patientId = patient.id
+  order.name = patient.name
 
   store.seq.order += 1
   store.orders.push(order)

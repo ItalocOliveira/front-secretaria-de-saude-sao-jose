@@ -2,9 +2,14 @@ import { useState } from "react"
 import { CheckIcon } from "lucide-react"
 
 import { getStepErrors, INITIAL_APAC_FORM, toCreateApacPayload, type ApacFormValues } from "@/lib/apac-form"
+import type { Apac } from "@/api/apacs"
+import { samePatientName } from "@/lib/names"
+import { canUsePatientRecord } from "@/lib/permissions"
 import { cn } from "@/lib/utils"
 import { useAttachApacPdf, useCreateApac } from "@/hooks/use-apacs"
+import { useSession } from "@/hooks/use-session"
 import { useTenantName } from "@/hooks/use-tenant"
+import { PatientConflictAction } from "@/components/patients/patient-record-dialog"
 import { ApacFormPatientStep } from "@/components/apacs/apac-form-patient-step"
 import { ApacFormRequestStep } from "@/components/apacs/apac-form-request-step"
 import { ApacFormReviewStep } from "@/components/apacs/apac-form-review-step"
@@ -77,10 +82,11 @@ export function ApacFormSheet({ open, onOpenChange }: { open: boolean; onOpenCha
   const [validating, setValidating] = useState(false)
   const [pendingUpload, setPendingUpload] = useState<PendingUpload | null>(null)
   const { mutate: createApac, isPending: creating, error: createError, reset: resetCreateMutation } = useCreateApac()
-  // Município da APAC = município do endereço (tenant); não é mais escolhido no formulário.
+  // Padrão do município do paciente = o do endereço (tenant).
   const tenantName = useTenantName()
   const { mutate: uploadPdf, isPending: uploading, error: uploadError, reset: resetUploadMutation } = useAttachApacPdf()
 
+  const { claims } = useSession()
   const isPending = creating || uploading
 
   // Derivado no render: nada de `useEffect` para calcular erro de validação.
@@ -124,14 +130,33 @@ export function ApacFormSheet({ open, onOpenChange }: { open: boolean; onOpenCha
     setValidating(false)
   }
 
+  // O município é do paciente: quem já tem um mantém o registrado. A tela só avisa — a correção é decisão do
+  // usuário, nunca automática.
+  const warnKeptMunicipality = (sent: string | undefined, apac: Apac) => {
+    if (!sent || !apac.municipality || samePatientName(sent, apac.municipality)) return
+
+    const canFix = claims !== null && canUsePatientRecord(claims.role)
+    toast.add({
+      title: "Município do cadastro mantido",
+      description: `O paciente já está registrado em ${apac.municipality}; ${sent} não foi salvo.${
+        canFix ? " Se ele mudou, corrija na ficha do paciente." : ""
+      }`,
+      timeout: 15000,
+    })
+  }
+
   const submit = () => {
-    createApac(toCreateApacPayload(values, tenantName), {
+    const payload = toCreateApacPayload(values, tenantName)
+    createApac(payload, {
       onSuccess: ({ apac, uploadUrl }) => {
+        // Depois do toast de sucesso, para o aviso ficar na frente da pilha.
+        const warn = () => warnKeptMunicipality(payload.municipality, apac)
         if (values.pdfFile === null) {
           toast.add({
             title: "APAC cadastrada",
             description: `A APAC de ${apac.name} entrou na fila da regulação como pendente.`,
           })
+          warn()
           finish()
           return
         }
@@ -145,10 +170,14 @@ export function ApacFormSheet({ open, onOpenChange }: { open: boolean; onOpenCha
                 title: "APAC cadastrada",
                 description: `A APAC de ${apac.name} entrou na fila da regulação como pendente. PDF enviado.`,
               })
+              warn()
               finish()
             },
             // APAC já existe — não recriar. Guarda o arquivo pra permitir só o reenvio do PUT.
-            onError: () => setPendingUpload({ apacId: apac.id, file, apacName: apac.name }),
+            onError: () => {
+              warn()
+              setPendingUpload({ apacId: apac.id, file, apacName: apac.name })
+            },
           }
         )
       },
@@ -210,14 +239,25 @@ export function ApacFormSheet({ open, onOpenChange }: { open: boolean; onOpenCha
                 <Alert variant="destructive">
                   <AlertTitle>Não foi possível cadastrar a APAC</AlertTitle>
                   {/* Só a mensagem, nunca o corpo cru do erro (`ApiError.details`). */}
-                  <AlertDescription>{createError.message}</AlertDescription>
+                  <AlertDescription>
+                    {createError.message}
+                    <PatientConflictAction error={createError} cpf={values.cpf} cns={values.cns} />
+                  </AlertDescription>
                 </Alert>
               )}
 
-              {step === 1 ? <ApacFormPatientStep values={values} errors={errors} onChange={patch} /> : null}
+              {step === 1 ? (
+                <ApacFormPatientStep tenantName={tenantName} values={values} errors={errors} onChange={patch} />
+              ) : null}
               {step === 2 ? <ApacFormRequestStep values={values} errors={errors} onChange={patch} /> : null}
               {step === 3 ? (
-                <ApacFormReviewStep values={values} disabled={isPending} onChange={patch} onEditStep={goToStep} />
+                <ApacFormReviewStep
+                  tenantName={tenantName}
+                  values={values}
+                  disabled={isPending}
+                  onChange={patch}
+                  onEditStep={goToStep}
+                />
               ) : null}
             </div>
           ) : (

@@ -1,14 +1,18 @@
 import { BIRTH_DATE_MAX, BIRTH_DATE_MIN, type ApacFormValues } from "@/lib/apac-form"
+import { MUNICIPALITIES } from "@/data/apacs-mock"
 import { formatCpf, onlyDigits } from "@/lib/utils"
+import { Button } from "@/components/ui/button"
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 import { MAX_NAME_LENGTH } from "@/lib/field-limits"
 
 export function ApacFormPatientStep({
+  tenantName,
   values,
   errors,
   onChange,
 }: {
+  tenantName: string | undefined
   values: ApacFormValues
   errors: Set<string>
   onChange: (partial: Partial<ApacFormValues>) => void
@@ -79,6 +83,47 @@ export function ApacFormPatientStep({
         />
         {errors.has("birthDate") ? <FieldDescription>Informe uma data entre 1900 e 2030.</FieldDescription> : null}
       </Field>
+
+      {values.otherMunicipality === null ? (
+        <Button
+          type="button"
+          variant="link"
+          className="h-auto justify-self-start p-0 sm:col-span-2"
+          onClick={() => onChange({ otherMunicipality: "" })}
+        >
+          Paciente não é de {tenantName ?? "este município"}?
+        </Button>
+      ) : (
+        <Field className="sm:col-span-2">
+          <FieldLabel htmlFor="paciente-municipio">Município do paciente</FieldLabel>
+          <Input
+            id="paciente-municipio"
+            autoFocus
+            autoComplete="off"
+            list="paciente-municipios"
+            maxLength={MAX_NAME_LENGTH}
+            placeholder="Digite o nome do município"
+            value={values.otherMunicipality}
+            onChange={(event) => onChange({ otherMunicipality: event.target.value })}
+          />
+          <datalist id="paciente-municipios">
+            {MUNICIPALITIES.map((municipality) => (
+              <option key={municipality} value={municipality} />
+            ))}
+          </datalist>
+          <FieldDescription>
+            Em branco, vale {tenantName ?? "o município do sistema"}.{" "}
+            <Button
+              type="button"
+              variant="link"
+              className="h-auto p-0"
+              onClick={() => onChange({ otherMunicipality: null })}
+            >
+              O paciente é daqui
+            </Button>
+          </FieldDescription>
+        </Field>
+      )}
     </FieldGroup>
   )
 }

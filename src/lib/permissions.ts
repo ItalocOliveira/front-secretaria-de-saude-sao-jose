@@ -218,6 +218,20 @@ export const PRONTUARIO_ROLES: readonly UserRole[] = ["TESTER"]
 /** Cargos do prontuário em **modo de teste** (sem API, tudo no `sessionStorage`, `src/lib/prontuario-sandbox.ts`). */
 export const PRONTUARIO_SANDBOX_ROLES: readonly UserRole[] = ["TESTER"]
 
+/** Ficha do paciente: consultar e corrigir (comunicado 2026-12-22-ficha-do-paciente). Em teste, só `TESTER`. */
+export const PATIENT_RECORD_ROLES: readonly UserRole[] = ["TESTER"]
+export const PATIENT_SANDBOX_ROLES: readonly UserRole[] = ["TESTER"]
+
+/**
+ * Retornos, lado da recepção (comunicado 2026-12-22-prontuario-retornos). O lado do médico é `PRONTUARIO_ROLES`; o
+ * modo de teste dos dois é `PRONTUARIO_SANDBOX_ROLES`.
+ */
+export const RETURN_RECEPTION_ROLES: readonly UserRole[] = ["TESTER"]
+
+export function canUsePatientRecord(role: UserRole) {
+  return PATIENT_RECORD_ROLES.includes(role)
+}
+
 /**
  * Contas de teste: **nada** do que fazem chega à API (`src/api/client.ts` recusa qualquer rota fora da sessão).
  * Cada tela que elas alcançam precisa de uma resposta local; o que faltar falha com `403`, sem sair do navegador.
@@ -356,6 +370,10 @@ export function resolveDestination(from: string | undefined, role: UserRole) {
 
   if (from.startsWith("/prontuario")) {
     return canUseProntuario(role) ? from : home
+  }
+
+  if (from.startsWith("/retornos")) {
+    return RETURN_RECEPTION_ROLES.includes(role) ? from : home
   }
 
   if (from.startsWith("/usuarios")) {

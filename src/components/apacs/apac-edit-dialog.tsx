@@ -2,7 +2,6 @@ import { useRef, useState, type ChangeEvent } from "react"
 import { CheckIcon, ExternalLinkIcon, FileTextIcon, FileUpIcon } from "lucide-react"
 
 import type { Apac, UpdateApacPayload } from "@/api/apacs"
-import { MUNICIPALITIES } from "@/data/apacs-mock"
 import { APAC_STATUS_LABEL, APAC_STATUS_LIST, type ApacAcs, type ApacProcedure, type ApacStatus } from "@/lib/apac"
 import { APAC_PDF_MIME } from "@/lib/apac-form"
 import { useAttachApacPdf, useOpenApacPdf, useUpdateApac } from "@/hooks/use-apacs"
@@ -27,13 +26,13 @@ import { Separator } from "@/components/ui/separator"
 import { Spinner } from "@/components/ui/spinner"
 import { toast } from "@/components/ui/toast"
 import { Textarea } from "@/components/ui/textarea"
+import { samePatientName } from "@/lib/names"
 import { MAX_NAME_LENGTH, MAX_TEXT_LENGTH } from "@/lib/field-limits"
 
 type FormValues = {
   name: string
   acs: ApacAcs
   procedure: ApacProcedure
-  municipality: string
   note: string
   status: ApacStatus
 }
@@ -43,7 +42,6 @@ function toFormValues(apac: Apac): FormValues {
     name: apac.name,
     acs: apac.acs,
     procedure: apac.procedure,
-    municipality: apac.municipality ?? "",
     note: apac.note ?? "",
     status: apac.status,
   }
@@ -55,7 +53,6 @@ function diffPayload(apac: Apac, values: FormValues): UpdateApacPayload {
   if (values.name !== apac.name) payload.name = values.name
   if (values.acs !== apac.acs) payload.acs = values.acs
   if (values.procedure !== apac.procedure) payload.procedure = values.procedure
-  if (values.municipality !== (apac.municipality ?? "")) payload.municipality = values.municipality
   // A API apara as pontas e trata "" como "apagar".
   if (values.note.trim() !== (apac.note ?? "").trim()) payload.note = values.note.trim()
   if (values.status !== apac.status) payload.status = values.status
@@ -165,6 +162,11 @@ export function ApacEditDialog({ apac, onOpenChange }: { apac: Apac | null; onOp
                   value={current.name}
                   onChange={(event) => setValues({ ...current, name: event.target.value })}
                 />
+                {apac?.patientId && !samePatientName(current.name, apac.name) ? (
+                  <FieldDescription className="text-warning">
+                    Mudar o nome corrige a ficha do paciente: ele muda em todo o sistema.
+                  </FieldDescription>
+                ) : null}
               </Field>
             </ApacSection>
 
@@ -189,28 +191,6 @@ export function ApacEditDialog({ apac, onOpenChange }: { apac: Apac | null; onOp
                     keep={apac?.acs}
                     onValueChange={(acs) => setValues({ ...current, acs: acs ?? current.acs })}
                   />
-                </Field>
-                <Field>
-                  <FieldLabel htmlFor="editar-municipio">Município</FieldLabel>
-                  <Select
-                    value={current.municipality || null}
-                    onValueChange={(municipality: string | null) =>
-                      setValues({ ...current, municipality: municipality ?? "" })
-                    }
-                  >
-                    <SelectTrigger id="editar-municipio" className="w-full">
-                      <SelectValue placeholder="Selecione o município" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectGroup>
-                        {MUNICIPALITIES.map((municipality) => (
-                          <SelectItem key={municipality} value={municipality}>
-                            {municipality}
-                          </SelectItem>
-                        ))}
-                      </SelectGroup>
-                    </SelectContent>
-                  </Select>
                 </Field>
                 <Field>
                   <FieldLabel htmlFor="editar-status">Situação</FieldLabel>

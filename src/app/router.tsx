@@ -12,6 +12,7 @@ import {
   PRONTUARIO_GUIDE_ROLES,
   PRONTUARIO_ROLES,
   REPORT_ROLES,
+  RETURN_RECEPTION_ROLES,
   USER_MANAGEMENT_ROLES,
   VACCINATION_ROLES,
 } from "@/lib/permissions"
@@ -35,6 +36,8 @@ import { DoctorReviewsTab } from "@/components/prontuario/doctor-reviews-tab"
 import { ExamsTab } from "@/components/prontuario/exams-tab"
 import { ApacReviewsPage } from "@/pages/apac-reviews-page"
 import { PRONTUARIO_DEFAULT_PATH } from "@/lib/prontuario-sections"
+import { DoctorReturnsTab } from "@/components/prontuario/returns-tab"
+import { ReturnsPage } from "@/pages/returns-page"
 import { ReportsPage } from "@/pages/reports-page"
 import { UsersPage } from "@/pages/users-page"
 import { VaccinationPage } from "@/pages/vaccination-page"
@@ -120,9 +123,14 @@ export const router = createBrowserRouter([
                       { index: true, element: <Navigate to={PRONTUARIO_DEFAULT_PATH} replace /> },
                       { path: "exames", element: <ExamsTab /> },
                       { path: "pendencias", element: <DoctorReviewsTab /> },
+                      { path: "retornos", element: <DoctorReturnsTab /> },
                     ],
                   },
                 ],
+              },
+              {
+                element: <RequireRole allowed={RETURN_RECEPTION_ROLES} />,
+                children: [{ path: "/retornos", element: <ReturnsPage />, errorElement: <RouteErrorBoundary /> }],
               },
               {
                 element: <RequireRole allowed={LABORATORY_ROLES} />,

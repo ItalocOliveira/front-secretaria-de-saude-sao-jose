@@ -15,6 +15,7 @@ import { ApacFilters } from "@/components/apacs/apac-filters"
 import { ApacFlow } from "@/components/apacs/apac-flow"
 import { ApacFormSheet } from "@/components/apacs/apac-form-sheet"
 import { ApacsTableCard } from "@/components/apacs/apacs-table-card"
+import { PatientRecordButton } from "@/components/patients/patient-record-dialog"
 import { ApacStats } from "@/components/apacs/apac-stats"
 import { Button } from "@/components/ui/button"
 
@@ -72,10 +73,13 @@ export function ApacsPage() {
             <h1 className="font-heading text-[1.625rem] leading-tight font-bold tracking-tight">APACs</h1>
             <p className="text-muted-foreground">Autorizações de procedimentos ambulatoriais de alta complexidade.</p>
           </div>
-          <Button size="lg" className="hidden md:inline-flex" onClick={openForm}>
-            <PlusIcon data-icon="inline-start" />
-            Nova APAC
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <PatientRecordButton />
+            <Button size="lg" className="hidden md:inline-flex" onClick={openForm}>
+              <PlusIcon data-icon="inline-start" />
+              Nova APAC
+            </Button>
+          </div>
         </div>
 
         <ProntuarioSandboxNotice />
