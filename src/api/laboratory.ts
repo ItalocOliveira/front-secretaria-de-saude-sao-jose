@@ -208,7 +208,10 @@ export const listLabExams = (signal?: AbortSignal) => call<LabExam[]>("/laborato
 
 export type CreateLabOrderPayload = {
   name: string
+  /** CPF do paciente (a API ainda aceita o CNS de quem já tem ficha). */
   document: string
+  /** CNS junto do CPF — comunicado 2026-12-22-laboratorio-cpf-obrigatorio. */
+  cns?: string
   requester: string | null
   requesterId: string | null
   location: LabLocation

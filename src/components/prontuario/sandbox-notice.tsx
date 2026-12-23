@@ -26,7 +26,7 @@ export function ProntuarioSandboxNotice() {
         <p>
           Pacientes, laudos e APACs são fictícios. O que você faz fica só nesta aba do navegador, some quando você sai
           ou fecha a aba e nunca vai para o banco de dados nem para a auditoria. Os anexos ficam só na memória (somem ao
-          recarregar a página).
+          recarregar a página). Ficha de exemplo para testar: CPF 529.982.247-25.
         </p>
         <ConfirmButton
           trigger={
@@ -36,7 +36,7 @@ export function ProntuarioSandboxNotice() {
             </Button>
           }
           title="Restaurar os dados de exemplo?"
-          description="Leituras, análises, evoluções, pendências e anexos feitos neste navegador serão apagados."
+          description="Leituras, análises, evoluções, pendências, retornos, fichas e anexos feitos neste navegador serão apagados."
           action="Restaurar"
           onConfirm={() => {
             resetProntuarioSandbox()

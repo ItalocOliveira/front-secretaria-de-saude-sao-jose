@@ -8,6 +8,7 @@ import type { ApacDto } from "@/api/apacs"
 import type { CatalogItemDto } from "@/api/catalog"
 import { APAC_ACS_LABEL, APAC_PROCEDURE_LABEL } from "@/lib/apac"
 import { normalizeCode, sandboxCode } from "@/lib/code"
+import { onSandboxPatientChange, resolveSandboxPatient, updateSandboxPatient } from "@/lib/patient-sandbox"
 import { APAC_SANDBOX_ROLES } from "@/lib/permissions"
 import { buildSandboxPdf } from "@/lib/sandbox-pdf"
 import { decodeToken, getToken } from "@/lib/session"
@@ -59,6 +60,7 @@ function buildSeed(): Store {
     id: `apac-exemplo-${index}`,
     protocol: 4820 + index,
     name,
+    patientId: `paciente-exemplo-${index}`,
     cpf: `••• 000${index}`,
     procedure,
     priority,
@@ -98,6 +100,14 @@ function readStored(): Store | null {
     return null
   }
 }
+
+onSandboxPatientChange((patient) => {
+  const store = load()
+  for (const item of store.apacs) {
+    if (item.patientId === patient.id) Object.assign(item, { name: patient.name, municipality: patient.municipality })
+  }
+  persist(store)
+})
 
 /** Preenche o código de quem não tem (exemplos e APACs gravadas antes de ele existir). */
 function withCodes(store: Store) {
@@ -207,13 +217,22 @@ const catalog = (labels: Record<string, string>): CatalogItemDto[] =>
 
 function create(store: Store, body: Body) {
   if (text(body.name) === "") fail(400, "Informe o nome do paciente.")
-  if (text(body.cns) === "" && text(body.cpf) === "") fail(400, "Informe o CNS ou o CPF.")
+  if (text(body.cns) === "" && text(body.cpf) === "") fail(400, "Informe o CPF ou o CNS.")
+  const patient = resolveSandboxPatient({
+    name: text(body.name),
+    cpf: text(body.cpf),
+    cns: text(body.cns),
+    birthDate: text(body.birth_date).slice(0, 10),
+    municipality: text(body.municipality),
+    requireCpf: false,
+  })
   store.seq += 1
   const apac: SandboxApac = {
     id: crypto.randomUUID(),
     protocol: store.seq,
     protocol_code: sandboxCode("APAC", store.seq),
-    name: text(body.name),
+    name: patient.name,
+    patientId: patient.id,
     cns: mask(body.cns),
     cpf: mask(body.cpf),
     procedure: text(body.procedure),
@@ -221,7 +240,8 @@ function create(store: Store, body: Body) {
     status: "PENDENTE",
     acs: text(body.acs),
     birth_date: text(body.birth_date) || null,
-    municipality: text(body.municipality) || null,
+    // Como na API: o município é o do paciente; o enviado só vale para quem ainda não tem.
+    municipality: patient.municipality,
     note: text(body.note) || null,
     createdAt: nowIso(),
     updatedAt: nowIso(),
@@ -268,7 +288,9 @@ function route(store: Store, path: string, method: string, body: Body): unknown 
     return undefined
   }
   if (method === "PATCH") {
-    for (const field of ["name", "acs", "procedure", "municipality", "status"] as const) {
+    // O nome é da ficha: corrigir aqui muda em todo lugar (o listener acima atualiza as APACs).
+    if (typeof body.name === "string" && apac.patientId) updateSandboxPatient(apac.patientId, { name: body.name })
+    for (const field of ["name", "acs", "procedure", "status"] as const) {
       if (body[field] !== undefined) Object.assign(apac, { [field]: body[field] })
     }
     if (body.note !== undefined) apac.note = text(body.note) || null

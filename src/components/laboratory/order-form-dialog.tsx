@@ -5,9 +5,10 @@ import { codeOrNumber } from "@/lib/code"
 import type { CreateLabOrderPayload, LabExam } from "@/api/laboratory"
 import { MAX_NAME_LENGTH, MAX_TEXT_LENGTH } from "@/lib/field-limits"
 import { LAB_LOCATION_LABEL, type LabLocation } from "@/lib/laboratory"
-import { isValidCpf, onlyDigits } from "@/lib/utils"
+import { formatCpf, isValidCpf, onlyDigits } from "@/lib/utils"
 import { formatPhone } from "@/lib/vaccination"
 import { useCreateLabOrder, useLabDoctors, useLabExams, useLabSlots } from "@/hooks/use-laboratory"
+import { PatientConflictAction } from "@/components/patients/patient-record-dialog"
 import { SlotPicker } from "@/components/laboratory/slot-picker"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
@@ -26,6 +27,7 @@ const OTHER_DOCTOR = "__outro__"
 type FormValues = {
   name: string
   document: string
+  cns: string
   doctorId: string
   requester: string
   location: LabLocation
@@ -43,6 +45,7 @@ type FormValues = {
 const EMPTY: FormValues = {
   name: "",
   document: "",
+  cns: "",
   doctorId: "",
   requester: "",
   location: "UNIDADE",
@@ -57,17 +60,14 @@ const EMPTY: FormValues = {
   notes: "",
 }
 
-type Errors = Partial<Record<"name" | "document" | "requester" | "visit" | "exams", string>>
+type Errors = Partial<Record<"name" | "document" | "cns" | "requester" | "visit" | "exams", string>>
 
 function validate(values: FormValues): Errors {
   const errors: Errors = {}
   if (values.name.trim() === "") errors.name = "Informe o nome do paciente."
 
-  if (values.document.length === 11) {
-    if (!isValidCpf(values.document)) errors.document = "CPF inválido."
-  } else if (values.document.length !== 15) {
-    errors.document = "Informe um CPF (11 dígitos) ou um CNS (15 dígitos)."
-  }
+  if (!isValidCpf(values.document)) errors.document = values.document === "" ? "Informe o CPF." : "CPF inválido."
+  if (values.cns !== "" && values.cns.length !== 15) errors.cns = "O CNS tem 15 dígitos."
 
   if ((values.doctorId === "" || values.doctorId === OTHER_DOCTOR) && values.requester.trim() === "") {
     errors.requester = "Informe o solicitante."
@@ -132,6 +132,7 @@ export function OrderFormDialog({
     const payload: CreateLabOrderPayload = {
       name: values.name.trim(),
       document: values.document,
+      ...(values.cns === "" ? {} : { cns: values.cns }),
       requester: needsRequesterText ? values.requester.trim() : null,
       requesterId: needsRequesterText ? null : values.doctorId,
       location: values.location,
@@ -171,7 +172,10 @@ export function OrderFormDialog({
           {create.error === null ? null : (
             <Alert variant="destructive">
               <AlertTitle>Não foi possível salvar</AlertTitle>
-              <AlertDescription>{create.error.message}</AlertDescription>
+              <AlertDescription>
+                {create.error.message}
+                <PatientConflictAction error={create.error} cpf={values.document} cns={values.cns} />
+              </AlertDescription>
             </Alert>
           )}
 
@@ -192,18 +196,36 @@ export function OrderFormDialog({
             </Field>
 
             <Field data-invalid={errors.document !== undefined}>
-              <FieldLabel htmlFor="lab-documento">CPF ou CNS</FieldLabel>
+              <FieldLabel htmlFor="lab-documento">CPF</FieldLabel>
               <Input
                 id="lab-documento"
                 inputMode="numeric"
+                autoComplete="off"
+                placeholder="000.000.000-00"
+                maxLength={14}
+                aria-invalid={errors.document !== undefined}
+                value={formatCpf(values.document)}
+                onChange={(event) => patch({ document: onlyDigits(event.target.value, 11) })}
+              />
+              {errors.document === undefined ? null : (
+                <FieldDescription className="text-destructive">{errors.document}</FieldDescription>
+              )}
+            </Field>
+
+            <Field data-invalid={errors.cns !== undefined}>
+              <FieldLabel htmlFor="lab-cns">CNS</FieldLabel>
+              <Input
+                id="lab-cns"
+                inputMode="numeric"
+                autoComplete="off"
                 placeholder="Somente números"
                 maxLength={15}
-                aria-invalid={errors.document !== undefined}
-                value={values.document}
-                onChange={(event) => patch({ document: onlyDigits(event.target.value, 15) })}
+                aria-invalid={errors.cns !== undefined}
+                value={values.cns}
+                onChange={(event) => patch({ cns: onlyDigits(event.target.value, 15) })}
               />
-              <FieldDescription className={errors.document === undefined ? undefined : "text-destructive"}>
-                {errors.document ?? "11 dígitos (CPF) ou 15 (CNS)."}
+              <FieldDescription className={errors.cns === undefined ? undefined : "text-destructive"}>
+                {errors.cns ?? "Opcional."}
               </FieldDescription>
             </Field>
 

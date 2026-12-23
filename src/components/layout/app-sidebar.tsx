@@ -27,6 +27,7 @@ import {
   PRONTUARIO_GUIDE_ROLES,
   PRONTUARIO_ROLES,
   REPORT_ROLES,
+  RETURN_RECEPTION_ROLES,
   VACCINATION_ROLES,
 } from "@/lib/permissions"
 import { LABORATORY_SECTIONS } from "@/lib/laboratory-sections"
@@ -129,6 +130,7 @@ const NAV_ITEMS: NavItem[] = [
       url: `/prontuario/${section.slug}`,
     })),
   },
+  { title: "Retornos", icon: AgendaIcon, url: "/retornos", roles: RETURN_RECEPTION_ROLES },
   // Temporário, durante os testes do prontuário.
   { title: "Guia do fluxo", icon: WorkflowIcon, url: "/guia", roles: PRONTUARIO_GUIDE_ROLES },
   { title: "Almoxarifado", icon: AlmoxarifadoIcon, url: "/almoxarifado", roles: ITEM_ROLES },

@@ -54,11 +54,13 @@ function ReviewSection({
 }
 
 export function ApacFormReviewStep({
+  tenantName,
   values,
   disabled = false,
   onChange,
   onEditStep,
 }: {
+  tenantName: string | undefined
   values: ApacFormValues
   disabled?: boolean
   onChange: (partial: Partial<ApacFormValues>) => void
@@ -85,6 +87,7 @@ export function ApacFormReviewStep({
           { label: "CNS", value: values.cns || NOT_PROVIDED },
           { label: "CPF", value: values.cpf ? formatCpf(values.cpf) : NOT_PROVIDED },
           { label: "Data de nascimento", value: values.birthDate || NOT_PROVIDED },
+          { label: "Município", value: values.otherMunicipality?.trim() || tenantName || NOT_PROVIDED },
         ]}
       />
 

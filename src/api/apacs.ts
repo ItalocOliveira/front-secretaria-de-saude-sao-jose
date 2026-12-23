@@ -21,6 +21,7 @@ export type ApacDto = {
   cns?: string | null
   /** Texto puro, quando informado — mesmo cuidado do `cns`. */
   cpf?: string | null
+  patientId?: string | null
   procedure: ApacProcedure
   priority: ApacPriority
   status: ApacStatus
@@ -52,6 +53,8 @@ export type Apac = {
   /** `null` = sem CNS (basta o CPF). */
   cns: string | null
   cpf: string | null
+  /** Ficha do paciente; `null` nas APACs antigas sem vínculo. */
+  patientId: string | null
   procedure: ApacProcedure
   priority: ApacPriority
   status: ApacStatus
@@ -77,6 +80,7 @@ export function toApac(dto: ApacDto): Apac {
     protocolCode: dto.protocol_code || null,
     cns: dto.cns ?? null,
     cpf: dto.cpf ?? null,
+    patientId: dto.patientId ?? null,
     procedure: dto.procedure,
     priority: dto.priority,
     status: dto.status,
@@ -155,7 +159,6 @@ export type UpdateApacPayload = {
   name?: string
   acs?: ApacAcs
   procedure?: ApacProcedure
-  municipality?: string
   /** Texto grava/substitui; `""` (ou `null`) apaga; ausente não mexe. */
   note?: string | null
   status?: ApacStatus

@@ -20,6 +20,8 @@ export type ApacFormValues = {
   cpf: string
   /** `yyyy-MM-dd`, como vem de `<input type="date">`. */
   birthDate: string
+  /** Só para quem mora fora: `null` = município do sistema (o padrão). */
+  otherMunicipality: string | null
   procedure: ApacProcedure | ""
   priority: ApacPriority
   /** ACS (Agente Comunitário de Saúde) responsável — obrigatório pela API. */
@@ -38,6 +40,7 @@ export const INITIAL_APAC_FORM: ApacFormValues = {
   cns: "",
   cpf: "",
   birthDate: "",
+  otherMunicipality: null,
   procedure: "",
   priority: APAC_PRIORITY.ELETIVO,
   acs: "",
@@ -49,7 +52,7 @@ export const INITIAL_APAC_FORM: ApacFormValues = {
 export const APAC_PDF_MIME = "application/pdf"
 
 /** Campos de texto do formulário — exclui `pdfFile`, que não tem `.trim()`. */
-type ApacFormTextField = Exclude<keyof ApacFormValues, "pdfFile">
+type ApacFormTextField = Exclude<keyof ApacFormValues, "pdfFile" | "otherMunicipality">
 
 /** Obrigatórios segundo a API. `priority` já nasce preenchida. */
 const REQUIRED_BY_STEP: Record<number, ApacFormTextField[]> = {
@@ -107,13 +110,13 @@ function toIsoDate(value: string) {
 }
 
 /**
- * `municipality` não é digitado: é o município do endereço (tenant), preenchido pelo chamador com o nome de
- * `GET /auth/tenant`. Sem o nome carregado, o campo simplesmente não viaja.
+ * `municipality` é o digitado em "Paciente não é de …?" ou, sem isso, o do endereço (tenant), que o chamador traz de
+ * `GET /auth/tenant`. A API o grava no paciente, salvo se ele já tiver um — por isso a tela confere a resposta.
  */
 export function toCreateApacPayload(values: ApacFormValues, tenantName?: string): CreateApacPayload {
   const cns = onlyDigits(values.cns)
   const cpf = onlyDigits(values.cpf)
-  const municipality = tenantName?.trim() ?? ""
+  const municipality = values.otherMunicipality?.trim() || (tenantName?.trim() ?? "")
   const note = values.note.trim()
 
   return {
