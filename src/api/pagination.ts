@@ -62,7 +62,7 @@ export function toListQuery(params: ListParams, extra: Record<string, string | u
     query.set("status", params.status)
   }
 
-  // Filtros próprios de cada recurso (ex.: `priority`/`municipality`/`startDate` em `GET /apacs`).
+  // Filtros próprios de cada recurso (ex.: `priority`/`procedure`/`startDate` em `GET /apacs`).
   for (const [key, value] of Object.entries(extra)) {
     if (value !== undefined && value !== "") {
       query.set(key, value)

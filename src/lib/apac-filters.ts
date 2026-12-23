@@ -16,8 +16,8 @@ export type ApacFiltersValue = {
   search: string
   status: ApacStatus | typeof ALL
   priority: ApacPriority | typeof ALL
-  /** Nome do município, `MUNICIPALITY_NOT_INFORMED` ou `ALL`. */
-  municipality: string
+  /** Código do procedimento (`GET /procedures`) ou `ALL`. */
+  procedure: string
   period: DateRange | undefined
 }
 
@@ -25,7 +25,7 @@ export const EMPTY_FILTERS: ApacFiltersValue = {
   search: "",
   status: ALL,
   priority: ALL,
-  municipality: ALL,
+  procedure: ALL,
   period: undefined,
 }
 
@@ -34,7 +34,7 @@ export function isFiltersDirty(value: ApacFiltersValue) {
     value.search !== "" ||
     value.status !== ALL ||
     value.priority !== ALL ||
-    value.municipality !== ALL ||
+    value.procedure !== ALL ||
     value.period !== undefined
   )
 }
@@ -50,7 +50,7 @@ export function toApacListFilters(value: ApacFiltersValue): Omit<ApacListParams,
   return {
     status: value.status === ALL ? undefined : value.status,
     priority: value.priority === ALL ? undefined : value.priority,
-    municipality: value.municipality === ALL ? undefined : value.municipality,
+    procedure: value.procedure === ALL ? undefined : value.procedure,
     startDate: toApiDate(value.period?.from),
     endDate: toApiDate(value.period?.to),
   }

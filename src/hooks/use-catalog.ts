@@ -61,6 +61,12 @@ export function useProcedureOptions(keep?: string) {
   return { ...query, options: toOptions(query.data, keep, fallbackProcedureLabel) }
 }
 
+/** Filtro da listagem: todos os procedimentos, inclusive desativados (há APACs antigas com eles). */
+export function useProcedureFilterOptions() {
+  const query = useProcedures()
+  return { ...query, options: (query.data ?? []).map(toOption) }
+}
+
 export function useAcsOptions(keep?: string) {
   const query = useHealthAgents()
   return { ...query, options: toOptions(query.data, keep, fallbackAcsLabel) }

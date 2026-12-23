@@ -78,12 +78,12 @@ O módulo ainda **não existe** na API real (só a fase 1, banco). O mock (`mock
 
 ### Query params
 
-As listagens (`GET /apacs`, `/documents`, `/itens`, `/users`) seguem o contrato paginado da API real (`.docs/temp/MUDANCAS_CONTRATO_SEGURANCA.md`): respondem `{ data, pagination }` e aceitam só `page`, `pageSize` (1–100, padrão 50), `search` (nome) e `status` (em `/users`, filtra o `role`). `GET /apacs` aceita também `priority`, `municipality` (`NAO_INFORMADO` = sem município) e `startDate`/`endDate` (`YYYY-MM-DD`). Valor fora da regra → `400`.
+As listagens (`GET /apacs`, `/documents`, `/itens`, `/users`) seguem o contrato paginado da API real (`.docs/temp/MUDANCAS_CONTRATO_SEGURANCA.md`): respondem `{ data, pagination }` e aceitam só `page`, `pageSize` (1–100, padrão 50), `search` (nome) e `status` (em `/users`, filtra o `role`). `GET /apacs` aceita também `priority`, `procedure` (código) e `startDate`/`endDate` (`YYYY-MM-DD`). Valor fora da regra → `400`.
 
 ```
 GET /apacs?page=2&pageSize=20
 GET /apacs?search=maria&status=PENDENTE
-GET /apacs?priority=URGENTE&municipality=Sapé&startDate=2026-11-01
+GET /apacs?priority=URGENTE&procedure=CONSULTA_EM_CARDIOLOGIA&startDate=2026-11-01
 GET /users?status=RECEPCIONISTA
 ```
 

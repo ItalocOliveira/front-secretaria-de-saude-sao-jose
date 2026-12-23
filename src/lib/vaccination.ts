@@ -170,10 +170,22 @@ export function formatPhone(value: string): string {
 }
 
 /** Filtros da listagem de crianças. Todos vão na query de `GET /vaccination/children`. */
+/** Faixas do filtro de idade (meses completos, inclusive) — comunicado 2026-12-23-vacinacao-filtro-por-idade. */
+export const CHILD_AGE_RANGES = {
+  UP_TO_5: { label: "Até 5 meses", minAgeMonths: undefined, maxAgeMonths: 5 },
+  FROM_6_TO_11: { label: "6 a 11 meses", minAgeMonths: 6, maxAgeMonths: 11 },
+  FROM_12_TO_24: { label: "12 a 24 meses", minAgeMonths: 12, maxAgeMonths: 24 },
+} as const
+
+export type ChildAgeRange = keyof typeof CHILD_AGE_RANGES
+
+export const CHILD_AGE_RANGE_LIST = Object.keys(CHILD_AGE_RANGES) as ChildAgeRange[]
+
 export type ChildrenFiltersValue = {
   search: string
   status: VaccinationChildStatus
   situation: DoseSituation | typeof ALL
+  age: ChildAgeRange | typeof ALL
   /** Período da data da próxima dose (`nextFrom`/`nextTo`). */
   period: DateRange | undefined
 }
@@ -182,6 +194,7 @@ export const EMPTY_CHILDREN_FILTERS: ChildrenFiltersValue = {
   search: "",
   status: CHILD_STATUS.EM_ACOMPANHAMENTO,
   situation: ALL,
+  age: ALL,
   period: undefined,
 }
 
@@ -190,6 +203,7 @@ export function isChildrenFiltersDirty(value: ChildrenFiltersValue): boolean {
     value.search !== "" ||
     value.status !== EMPTY_CHILDREN_FILTERS.status ||
     value.situation !== ALL ||
+    value.age !== ALL ||
     value.period !== undefined
   )
 }

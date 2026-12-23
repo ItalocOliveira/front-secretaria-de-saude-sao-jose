@@ -1,8 +1,6 @@
 import { SearchIcon, XIcon } from "lucide-react"
 
-import { MUNICIPALITY_NOT_INFORMED } from "@/api/apacs"
 import { MAX_SEARCH_LENGTH } from "@/api/pagination"
-import { MUNICIPALITIES } from "@/data/apacs-mock"
 import {
   APAC_PRIORITY_LABEL,
   APAC_PRIORITY_LIST,
@@ -12,6 +10,7 @@ import {
   type ApacStatus,
 } from "@/lib/apac"
 import { ALL, EMPTY_FILTERS, isFiltersDirty, type ApacFiltersValue } from "@/lib/apac-filters"
+import { ApacProcedureFilter } from "@/components/apacs/apac-procedure-filter"
 import { DateRangePicker } from "@/components/apacs/date-range-picker"
 import { Button } from "@/components/ui/button"
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@/components/ui/input-group"
@@ -104,33 +103,7 @@ export function ApacFilters({
         </SelectContent>
       </Select>
 
-      <Select
-        value={value.municipality}
-        onValueChange={(municipality: string | null) => patch({ municipality: municipality ?? ALL })}
-      >
-        <SelectTrigger aria-label="Município" className="w-full sm:w-48">
-          <SelectValue>
-            {(municipality: string) =>
-              municipality === ALL
-                ? "Todos os municípios"
-                : municipality === MUNICIPALITY_NOT_INFORMED
-                  ? "Sem município"
-                  : municipality
-            }
-          </SelectValue>
-        </SelectTrigger>
-        <SelectContent>
-          <SelectGroup>
-            <SelectItem value={ALL}>Todos os municípios</SelectItem>
-            {MUNICIPALITIES.map((municipality) => (
-              <SelectItem key={municipality} value={municipality}>
-                {municipality}
-              </SelectItem>
-            ))}
-            <SelectItem value={MUNICIPALITY_NOT_INFORMED}>Sem município</SelectItem>
-          </SelectGroup>
-        </SelectContent>
-      </Select>
+      <ApacProcedureFilter value={value.procedure} onValueChange={(procedure) => patch({ procedure })} />
 
       <div className="w-full sm:w-56">
         <DateRangePicker value={value.period} onValueChange={(period) => patch({ period })} />
