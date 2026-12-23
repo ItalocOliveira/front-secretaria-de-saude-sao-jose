@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { lazy, Suspense, useState } from "react"
 import { ptBR } from "date-fns/locale"
 import { format } from "date-fns"
 
@@ -8,8 +8,10 @@ import { dayInFortaleza, todayInFortaleza } from "@/lib/prontuario"
 import { formatReturnDay } from "@/lib/returns"
 import { ErrorAlert } from "@/components/prontuario/shared"
 import { ReturnList } from "@/components/returns/return-list"
-import { Calendar } from "@/components/ui/calendar"
 import { Card, CardContent } from "@/components/ui/card"
+import { Skeleton } from "@/components/ui/skeleton"
+
+const Calendar = lazy(() => import("@/components/ui/calendar").then((module) => ({ default: module.Calendar })))
 
 const toDay = (date: Date) => format(date, "yyyy-MM-dd")
 /** Meio-dia local: o dia não muda com o fuso do navegador. */
@@ -32,17 +34,19 @@ export function ReturnCalendar({ side }: { side: ReturnSide }) {
     <div className="flex flex-col gap-4 xl:flex-row xl:items-start">
       <Card className="self-start">
         <CardContent className="flex flex-col gap-2">
-          <Calendar
-            mode="single"
-            required
-            locale={ptBR}
-            month={month}
-            onMonthChange={setMonth}
-            selected={toDate(day)}
-            onSelect={(date) => setDay(toDay(date))}
-            modifiers={{ busy }}
-            modifiersClassNames={{ busy: "font-bold underline underline-offset-4" }}
-          />
+          <Suspense fallback={<Skeleton className="h-72 w-64" />}>
+            <Calendar
+              mode="single"
+              required
+              locale={ptBR}
+              month={month}
+              onMonthChange={setMonth}
+              selected={toDate(day)}
+              onSelect={(date) => setDay(toDay(date))}
+              modifiers={{ busy }}
+              modifiersClassNames={{ busy: "font-bold underline underline-offset-4" }}
+            />
+          </Suspense>
           <p className="text-sm text-muted-foreground">Dias sublinhados têm retorno marcado.</p>
           <ErrorAlert error={monthly.error} title="Não foi possível carregar o mês" />
         </CardContent>
