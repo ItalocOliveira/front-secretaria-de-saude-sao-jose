@@ -30,6 +30,16 @@ export function formatCpf(value: string) {
   return [p1, p2 && `.${p2}`, p3 && `.${p3}`, p4 && `-${p4}`].filter(Boolean).join("")
 }
 
+/**
+ * CPF (`000.000.000-00`) ou CNS (`000 0000 0000 0000`) completo, só para exibição.
+ * Qualquer outra coisa volta como veio — ex.: o `••• 1234` do modo de teste.
+ */
+export function formatDocument(value: string) {
+  if (/^\d{11}$/.test(value)) return formatCpf(value)
+  if (/^\d{15}$/.test(value)) return value.replace(/^(\d{3})(\d{4})(\d{4})(\d{4})$/, "$1 $2 $3 $4")
+  return value
+}
+
 /** Confere os dois dígitos verificadores e recusa sequências repetidas (`11111111111`) — igual à API. */
 export function isValidCpf(value: string) {
   const digits = onlyDigits(value)
