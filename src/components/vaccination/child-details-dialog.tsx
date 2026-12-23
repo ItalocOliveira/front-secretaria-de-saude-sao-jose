@@ -22,9 +22,7 @@ import {
   CHILD_STATUS_BADGE,
   CHILD_STATUS_LABEL,
   formatApplied,
-  formatChildDocument,
   formatDay,
-  formatPhone,
   formatSchedule,
   groupByAge,
   MAX_OUTSIDE_NOTE_LENGTH,
@@ -50,6 +48,8 @@ import { Spinner } from "@/components/ui/spinner"
 import { Textarea } from "@/components/ui/textarea"
 import { toast } from "@/components/ui/toast"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
+import { CopyValue } from "@/components/copy-value"
+import { ChildDocument } from "@/components/vaccination/child-document"
 
 function Section({ title, children, action }: { title: string; children: React.ReactNode; action?: React.ReactNode }) {
   return (
@@ -237,10 +237,14 @@ export function ChildDetailsDialog({
                 <dl className="grid grid-cols-2 gap-x-4 gap-y-3 lg:grid-cols-4">
                   <Info label="Nascimento">{formatDay(child.birthDate)}</Info>
                   <Info label="Idade">{ageLabel(child.birthDate)}</Info>
-                  <Info label="CPF ou CNS">{formatChildDocument(child.cpf, child.cns)}</Info>
+                  <Info label="CPF ou CNS">
+                    <ChildDocument cpf={child.cpf} cns={child.cns} />
+                  </Info>
                   <Info label="1ª dose aplicada em">{formatApplied(child.startedAt)}</Info>
                   <Info label="Responsável">{child.guardianName}</Info>
-                  <Info label="Telefone">{formatPhone(child.guardianPhone)}</Info>
+                  <Info label="Telefone">
+                    <CopyValue kind="Telefone" value={child.guardianPhone} />
+                  </Info>
                   <div className="col-span-2">
                     <Info label="Observações">
                       {child.notes === null ? (

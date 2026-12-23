@@ -19,9 +19,7 @@ import {
   DOSE_SITUATION_LABEL,
   CHILD_SITUATION_LIST,
   EMPTY_CHILDREN_FILTERS,
-  formatChildDocument,
   formatDay,
-  formatPhone,
   isChildrenFiltersDirty,
   type ChildrenFiltersValue,
   type DoseSituation,
@@ -45,6 +43,8 @@ import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectVa
 import { Skeleton } from "@/components/ui/skeleton"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
+import { CopyValue } from "@/components/copy-value"
+import { ChildDocument } from "@/components/vaccination/child-document"
 
 const PAGE_SIZE = 10
 const SKELETON_ROWS = 5
@@ -290,8 +290,8 @@ export function ChildrenTab() {
                           {child.ageLabel} · nasc. {formatDay(child.birthDate)}
                         </span>
                         {child.cpf === undefined && child.cns === undefined ? null : (
-                          <span className="text-[0.8125rem] text-muted-foreground tabular-nums">
-                            {formatChildDocument(child.cpf, child.cns)}
+                          <span className="text-[0.8125rem] text-muted-foreground">
+                            <ChildDocument cpf={child.cpf} cns={child.cns} />
                           </span>
                         )}
                         {child.hasAllergy ? (
@@ -313,8 +313,8 @@ export function ChildrenTab() {
                     <TableCell>
                       <div className="flex flex-col">
                         <span>{child.guardianName}</span>
-                        <span className="text-[0.8125rem] text-muted-foreground tabular-nums">
-                          {formatPhone(child.guardianPhone)}
+                        <span className="text-[0.8125rem] text-muted-foreground">
+                          <CopyValue kind="Telefone" value={child.guardianPhone} />
                         </span>
                       </div>
                     </TableCell>

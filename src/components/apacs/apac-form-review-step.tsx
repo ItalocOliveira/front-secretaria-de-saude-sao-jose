@@ -3,7 +3,8 @@ import { CircleAlertIcon, FileTextIcon, XIcon } from "lucide-react"
 import { APAC_PRIORITY_LABEL, APAC_STATUS_LABEL } from "@/lib/apac"
 import { useCatalogLabels } from "@/hooks/use-catalog"
 import { APAC_PDF_MIME, type ApacFormValues } from "@/lib/apac-form"
-import { formatCpf, formatFileSize } from "@/lib/utils"
+import { formatFileSize } from "@/lib/utils"
+import { CopyValue } from "@/components/copy-value"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import {
   Attachment,
@@ -84,8 +85,8 @@ export function ApacFormReviewStep({
         onEdit={() => onEditStep(1)}
         rows={[
           { label: "Nome", value: values.name || NOT_PROVIDED },
-          { label: "CNS", value: values.cns || NOT_PROVIDED },
-          { label: "CPF", value: values.cpf ? formatCpf(values.cpf) : NOT_PROVIDED },
+          { label: "CNS", value: values.cns ? <CopyValue kind="CNS" value={values.cns} /> : NOT_PROVIDED },
+          { label: "CPF", value: values.cpf ? <CopyValue kind="CPF" value={values.cpf} /> : NOT_PROVIDED },
           { label: "Data de nascimento", value: values.birthDate || NOT_PROVIDED },
           { label: "Município", value: values.otherMunicipality?.trim() || tenantName || NOT_PROVIDED },
         ]}
