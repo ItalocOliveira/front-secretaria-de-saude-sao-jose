@@ -100,8 +100,12 @@ export function ApacDetailsDialog({
             <Separator />
 
             <ApacSection title="Paciente">
-              <dl className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-                <Detail label="CNS" value={apac.cns === null ? null : <CopyValue kind="CNS" value={apac.cns} />} />
+              <dl className="grid grid-cols-2 gap-2 sm:grid-cols-[1.5fr_1.2fr_1fr]">
+                <Detail
+                  label="CNS"
+                  value={apac.cns === null ? null : <CopyValue kind="CNS" value={apac.cns} />}
+                  className="col-span-2 sm:col-span-1"
+                />
                 <Detail label="CPF" value={apac.cpf === null ? null : <CopyValue kind="CPF" value={apac.cpf} />} />
                 <Detail label="Nascimento" value={formatBirthDate(apac.birthDate)} />
               </dl>
