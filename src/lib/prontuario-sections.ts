@@ -1,6 +1,6 @@
 import type { ComponentType } from "react"
 
-import { AgendaIcon, AgendamentosIcon, ResultadosIcon } from "@/components/icons/icos-icons"
+import { AgendaIcon, PendenciasIcon, ResultadosIcon } from "@/components/icons/icos-icons"
 
 export const PRONTUARIO_BASE_PATH = "/prontuario"
 
@@ -17,14 +17,14 @@ export const PRONTUARIO_SECTIONS: readonly ProntuarioSection[] = [
   {
     slug: "retornos",
     title: "Retornos",
-    description: "Peça o retorno do paciente e acompanhe o que a recepção combinou.",
+    description: "Pedidos de retorno do paciente: busque por nome ou situação.",
     icon: AgendaIcon,
   },
   {
     slug: "pendencias",
     title: "Pendências de APACs",
     description: "APACs que a Regulação devolveu para você complementar.",
-    icon: AgendamentosIcon,
+    icon: PendenciasIcon,
   },
 ]
 

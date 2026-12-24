@@ -84,3 +84,7 @@ export function dayInFortaleza(value: string) {
 export function formatDay(value: string) {
   return dayInFortaleza(value).split("-").reverse().join("/")
 }
+
+/** `location.state` do sino para abrir uma pendência (`reviewId` é o da rodada). Nada disso vai para a URL. */
+export type DoctorReviewLocationState = { reviewId: string }
+export type SentReviewLocationState = { apacId: string; label: string; patientName: string }

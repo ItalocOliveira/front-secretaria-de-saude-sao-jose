@@ -228,6 +228,17 @@ export function AgendamentosIcon(props: IcosIconProps) {
   )
 }
 
+/** Documento devolvido: a seta volta para quem precisa completar. */
+export function PendenciasIcon(props: IcosIconProps) {
+  return (
+    <IcosIcon {...props}>
+      <path d="M7 3h7l5 5v11a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z" />
+      <path d="M14 3v4a1 1 0 0 0 1 1h4" />
+      <path className={ACCENT} d="m10.8 10.5-2.3 2.3 2.3 2.3M8.5 12.8h4.3a2.7 2.7 0 0 1 0 5.4h-1.6" />
+    </IcosIcon>
+  )
+}
+
 /** Laudo com a lupa sobre o resultado. */
 export function ResultadosIcon(props: IcosIconProps) {
   return (

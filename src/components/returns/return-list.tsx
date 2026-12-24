@@ -17,11 +17,8 @@ import { Input } from "@/components/ui/input"
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 
-/**
- * Lista de retornos. Com `status` fixo (a fila sem horário) ou `day` (agenda do dia), os filtros correspondentes
- * somem.
- */
-export function ReturnList({ side, status, day }: { side: ReturnSide; status?: ReturnStatus; day?: string }) {
+/** Lista de retornos, com busca por paciente e filtro de situação. */
+export function ReturnList({ side }: { side: ReturnSide }) {
   const [search, setSearch] = useState("")
   const [chosen, setChosen] = useState<ReturnStatus | "">("")
   const [page, setPage] = useState(1)
@@ -32,9 +29,7 @@ export function ReturnList({ side, status, day }: { side: ReturnSide; status?: R
     page,
     pageSize: 20,
     search: debounced || undefined,
-    status: status ?? (chosen || undefined),
-    from: day,
-    to: day,
+    status: chosen || undefined,
   }
   const list = useReturns(side, params)
 
@@ -53,27 +48,25 @@ export function ReturnList({ side, status, day }: { side: ReturnSide; status?: R
             }}
           />
         </Field>
-        {status === undefined && day === undefined ? (
-          <Field className="w-full sm:w-56">
-            <FieldLabel htmlFor="retornos-situacao">Situação</FieldLabel>
-            <NativeSelect
-              id="retornos-situacao"
-              className="w-full"
-              value={chosen}
-              onChange={(event) => {
-                setChosen(event.target.value as ReturnStatus | "")
-                setPage(1)
-              }}
-            >
-              <NativeSelectOption value="">Todas</NativeSelectOption>
-              {Object.entries(RETURN_STATUS_LABEL).map(([value, label]) => (
-                <NativeSelectOption key={value} value={value}>
-                  {label}
-                </NativeSelectOption>
-              ))}
-            </NativeSelect>
-          </Field>
-        ) : null}
+        <Field className="w-full sm:w-56">
+          <FieldLabel htmlFor="retornos-situacao">Situação</FieldLabel>
+          <NativeSelect
+            id="retornos-situacao"
+            className="w-full"
+            value={chosen}
+            onChange={(event) => {
+              setChosen(event.target.value as ReturnStatus | "")
+              setPage(1)
+            }}
+          >
+            <NativeSelectOption value="">Todas</NativeSelectOption>
+            {Object.entries(RETURN_STATUS_LABEL).map(([value, label]) => (
+              <NativeSelectOption key={value} value={value}>
+                {label}
+              </NativeSelectOption>
+            ))}
+          </NativeSelect>
+        </Field>
       </div>
 
       <ErrorAlert error={list.error} title="Não foi possível carregar os retornos" />

@@ -2,17 +2,23 @@ import { useMutation, useQuery, useQueryClient, keepPreviousData } from "@tansta
 
 import * as api from "@/api/prontuario"
 import { LABORATORY_QUERY_KEY } from "@/hooks/use-laboratory"
+import { NOTIFICATIONS_QUERY_KEY } from "@/hooks/use-notifications"
 
 export const PRONTUARIO_QUERY_KEY = ["prontuario"] as const
 
 const key = (...parts: unknown[]) => [...PRONTUARIO_QUERY_KEY, ...parts]
 
-/** A leitura e a análise também aparecem nos laudos do laboratório: os dois módulos são recarregados juntos. */
+/**
+ * A leitura e a análise também aparecem nos laudos do laboratório: os dois módulos são recarregados juntos. O sino
+ * vai junto por causa das pendências de APAC.
+ */
 export function useInvalidateProntuario() {
   const queryClient = useQueryClient()
   return () =>
     Promise.all(
-      [PRONTUARIO_QUERY_KEY, LABORATORY_QUERY_KEY].map((queryKey) => queryClient.invalidateQueries({ queryKey }))
+      [PRONTUARIO_QUERY_KEY, LABORATORY_QUERY_KEY, NOTIFICATIONS_QUERY_KEY].map((queryKey) =>
+        queryClient.invalidateQueries({ queryKey })
+      )
     )
 }
 

@@ -451,7 +451,12 @@ function regulationDetail(review: StoredReview): ReviewDetail {
   }
 }
 
-const doctorDetail = (review: StoredReview): ReviewDetail => ({ ...review, ...doctorItem(review) })
+const doctorDetail = (review: StoredReview): ReviewDetail => ({
+  ...review,
+  ...doctorItem(review),
+  // Quem pediu pelo próprio tester leva a foto do perfil dele; o exemplo, o retrato da Regulação.
+  requestedByAvatarUrl: (review.requestedByName === TESTER_NAME ? sandboxOwnAvatarUrl() : null) ?? REGULATION_PORTRAIT,
+})
 
 const findReview = (store: Store, id: string) =>
   store.reviews.find((item) => item.id === id) ?? fail(404, "Pendência não encontrada.")
@@ -542,6 +547,15 @@ function doctorQueue(store: Store, params: URLSearchParams) {
     ...paginate(rows.map(doctorItem), params),
     summary: { open: open.length, responded: responded.length },
   }
+}
+
+/** Grupos `apacReviewsToAnswer`/`apacReviewsToCheck` do sino: até 10 itens, `count` é o total. */
+export function sandboxApacReviewNotifications() {
+  const store = load()
+  const group = (items: ReviewListItem[]) => ({ count: items.length, items: structuredClone(items.slice(0, 10)) })
+  const toAnswer = doctorQueue(store, new URLSearchParams({ state: "OPEN", pageSize: "100" })).data
+  const toCheck = sentReviews(store, new URLSearchParams({ state: "REVISADA", pageSize: "100" })).data
+  return { apacReviewsToAnswer: group(toAnswer), apacReviewsToCheck: group(toCheck) }
 }
 
 // Anexos ---------------------------------------------------------------------

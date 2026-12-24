@@ -374,12 +374,17 @@ export function resolveDestination(from: string | undefined, role: UserRole) {
     return canAccessLaboratory(role) ? from : home
   }
 
-  if (from.startsWith("/prontuario")) {
-    return canUseProntuario(role) ? from : home
+  // Tela da recepção: antes do `/prontuario`, que é só do médico.
+  if (from.startsWith("/prontuario/agendamentos") || from.startsWith("/retornos")) {
+    return RETURN_RECEPTION_ROLES.includes(role) ? from : home
   }
 
-  if (from.startsWith("/retornos")) {
-    return RETURN_RECEPTION_ROLES.includes(role) ? from : home
+  if (from.startsWith("/prontuario/retornos") && RETURN_RECEPTION_ROLES.includes(role)) {
+    return from
+  }
+
+  if (from.startsWith("/prontuario")) {
+    return canUseProntuario(role) ? from : home
   }
 
   if (from.startsWith("/usuarios")) {

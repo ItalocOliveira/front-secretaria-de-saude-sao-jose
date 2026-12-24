@@ -1,10 +1,16 @@
 import { useState } from "react"
+import { useLocation } from "react-router"
 import { ArchiveIcon, ArrowLeftIcon, CheckCheckIcon, CornerUpLeftIcon, EyeIcon, HistoryIcon } from "lucide-react"
 
 import type { ReviewListItem, ReviewState } from "@/api/prontuario"
 import { useDebouncedValue } from "@/hooks/use-debounced-value"
 import { useConcludeReview, useSentReviews } from "@/hooks/use-prontuario"
-import { REVIEW_REASON_LABEL, REVIEW_STATE_BADGE, REVIEW_STATE_LABEL } from "@/lib/prontuario"
+import {
+  REVIEW_REASON_LABEL,
+  REVIEW_STATE_BADGE,
+  REVIEW_STATE_LABEL,
+  type SentReviewLocationState,
+} from "@/lib/prontuario"
 import { initialsOf } from "@/lib/profile"
 import { cn } from "@/lib/utils"
 import { AppHeader } from "@/components/layout/app-header"
@@ -43,11 +49,14 @@ const describeApac = (apac: { protocol: number; protocolCode?: string | null; pa
 
 /** APACs → Pendências: o que a Regulação encaminhou aos médicos. */
 export function ApacReviewsPage() {
-  const [state, setState] = useState<ReviewState | "">("")
-  const [term, setTerm] = useState("")
+  const location = useLocation()
+  const fromBell = location.state as SentReviewLocationState | null
+  const [locationKey, setLocationKey] = useState(location.key)
+  const [state, setState] = useState<ReviewState | "">(fromBell === null ? "" : "REVISADA")
+  const [term, setTerm] = useState(fromBell?.patientName ?? "")
   const [page, setPage] = useState(1)
   const [target, setTarget] = useState<ForwardTarget | null>(null)
-  const [historyOf, setHistoryOf] = useState<{ apacId: string; label: string } | null>(null)
+  const [historyOf, setHistoryOf] = useState<{ apacId: string; label: string } | null>(fromBell)
   // Concluídas ficam arquivadas: fora da lista principal, para não misturar com o que ainda espera alguém.
   const [archived, setArchived] = useState(false)
   const search = useDebouncedValue(term.trim())
@@ -58,6 +67,18 @@ export function ApacReviewsPage() {
     page,
   })
   const conclude = useConcludeReview()
+
+  // Clique no sino já estando na tela: ajuste durante o render, sem `useEffect`.
+  if (location.key !== locationKey) {
+    setLocationKey(location.key)
+    if (fromBell !== null) {
+      setState("REVISADA")
+      setTerm(fromBell.patientName)
+      setPage(1)
+      setArchived(false)
+      setHistoryOf(fromBell)
+    }
+  }
 
   return (
     <>

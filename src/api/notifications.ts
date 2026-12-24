@@ -1,7 +1,9 @@
 import type { ApacStatus } from "@/lib/apac"
 import type { ItemType } from "@/lib/itens"
+import type { ReviewListItem } from "@/api/prontuario"
 import { request } from "@/api/client"
 import { isLaboratorySandbox, sandboxLabLowStock } from "@/lib/laboratory-sandbox"
+import { isProntuarioSandbox, sandboxApacReviewNotifications } from "@/lib/prontuario-sandbox"
 import { sandboxVaccinationNotifications, isVaccinationSandbox } from "@/lib/vaccination-sandbox"
 
 /**
@@ -116,7 +118,17 @@ export type LabLowStockDto = {
   }[]
 }
 
+/**
+ * Pendências de APAC (comunicado 2026-12-24-notificacoes-pendencias-apac). `items`: até 10, sem o texto do pedido nem
+ * da resposta; `id` é o da rodada. `hasDraft` só vem no lado do médico.
+ */
+export type ApacReviewAlertDto = { count: number; items: ReviewListItem[] }
+
 export type NotificationsDto = {
+  /** Lado do médico: designadas a mim e não respondidas. Só `TESTER`; os outros recebem `null`. */
+  apacReviewsToAnswer?: ApacReviewAlertDto | null
+  /** Lado da Regulação: respostas reenviadas e não conferidas. Só `TESTER`; os outros recebem `null`. */
+  apacReviewsToCheck?: ApacReviewAlertDto | null
   /** Só `TESTER`; os outros cargos recebem `null` (e `undefined` numa API anterior). */
   labLowStock?: LabLowStockDto | null
   /** Número do badge: soma só os grupos que o cargo enxerga — `support` não conta. */
@@ -141,10 +153,13 @@ export async function getNotifications(signal?: AbortSignal): Promise<Notificati
     return { total, lowStock: null, urgentApacs: null, support: null, vaccination }
   }
 
-  // O `TESTER` não chama a API: o sino dele é o do laboratório, calculado com os dados de teste.
-  if (isLaboratorySandbox()) {
-    const labLowStock = sandboxLabLowStock()
-    return { total: labLowStock.count, lowStock: null, urgentApacs: null, support: null, labLowStock }
+  // O `TESTER` não chama a API: o sino dele (laboratório e pendências de APAC) sai dos dados de teste.
+  if (isLaboratorySandbox() || isProntuarioSandbox()) {
+    const labLowStock = isLaboratorySandbox() ? sandboxLabLowStock() : null
+    const reviews = isProntuarioSandbox() ? sandboxApacReviewNotifications() : null
+    const total =
+      (labLowStock?.count ?? 0) + (reviews?.apacReviewsToAnswer.count ?? 0) + (reviews?.apacReviewsToCheck.count ?? 0)
+    return { total, lowStock: null, urgentApacs: null, support: null, labLowStock, ...reviews }
   }
 
   return request<NotificationsDto>("/notifications", { signal })

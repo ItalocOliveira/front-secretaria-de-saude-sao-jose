@@ -4,13 +4,14 @@ import { WorkflowIcon, ChevronDownIcon } from "lucide-react"
 
 import {
   AlmoxarifadoIcon,
-  AgendaIcon,
+  AgendamentosIcon,
   ApacsIcon,
   DashboardIcon,
   DocumentosIcon,
   EmailIcon,
   FichasIcon,
   LaboratorioIcon,
+  PendenciasIcon,
   RelatoriosIcon,
   VacinacaoIcon,
   WhatsappIcon,
@@ -90,7 +91,7 @@ const NAV_ITEMS: NavItem[] = [
     // Sem a segunda página (cargo fora do prontuário), o item continua um link simples.
     children: [
       { title: "APACs", icon: ApacsIcon, url: "/apacs" },
-      { title: "Pendências", icon: AgendaIcon, url: "/apacs/pendencias", roles: PRONTUARIO_ROLES },
+      { title: "Pendências", icon: PendenciasIcon, url: "/apacs/pendencias", roles: PRONTUARIO_ROLES },
     ],
   },
   {
@@ -123,14 +124,18 @@ const NAV_ITEMS: NavItem[] = [
     title: "Prontuário",
     icon: FichasIcon,
     url: "/prontuario",
-    roles: PRONTUARIO_ROLES,
-    children: PRONTUARIO_SECTIONS.map((section) => ({
-      title: section.title,
-      icon: section.icon,
-      url: `/prontuario/${section.slug}`,
-    })),
+    // Médico (`PRONTUARIO_ROLES`) e recepção (`RETURN_RECEPTION_ROLES`): cada página diz quem a vê.
+    roles: [...new Set([...PRONTUARIO_ROLES, ...RETURN_RECEPTION_ROLES])],
+    children: [
+      ...PRONTUARIO_SECTIONS.map((section) => ({
+        title: section.title,
+        icon: section.icon,
+        url: `/prontuario/${section.slug}`,
+        roles: section.slug === "retornos" ? [...PRONTUARIO_ROLES, ...RETURN_RECEPTION_ROLES] : PRONTUARIO_ROLES,
+      })),
+      { title: "Agendamentos", icon: AgendamentosIcon, url: "/prontuario/agendamentos", roles: RETURN_RECEPTION_ROLES },
+    ],
   },
-  { title: "Retornos", icon: AgendaIcon, url: "/retornos", roles: RETURN_RECEPTION_ROLES },
   // Temporário, durante os testes do prontuário.
   { title: "Guia do fluxo", icon: WorkflowIcon, url: "/guia", roles: PRONTUARIO_GUIDE_ROLES },
   { title: "Almoxarifado", icon: AlmoxarifadoIcon, url: "/almoxarifado", roles: ITEM_ROLES },
