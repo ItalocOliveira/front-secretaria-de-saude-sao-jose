@@ -4,7 +4,7 @@ import type { ReturnListParams, ReturnSide, ReturnStatus } from "@/api/returns"
 import { useDebouncedValue } from "@/hooks/use-debounced-value"
 import { useReturns } from "@/hooks/use-returns"
 import { formatProntuarioInstant } from "@/lib/prontuario"
-import { RETURN_STATUS_BADGE, RETURN_STATUS_LABEL, suggestedPeriod } from "@/lib/returns"
+import { RETURN_STATUS_BADGE, RETURN_STATUS_LABEL, suggestedPeriod, returnPlace } from "@/lib/returns"
 import { ErrorAlert, ListSkeleton } from "@/components/prontuario/shared"
 import { ReturnDetailDialog } from "@/components/returns/return-detail-dialog"
 import { ListPagination } from "@/components/list-pagination"
@@ -96,7 +96,7 @@ export function ReturnList({ side, status, day }: { side: ReturnSide; status?: R
               <TableHeader>
                 <TableRow>
                   <TableHead>Paciente</TableHead>
-                  <TableHead>{side === "MEDICO" ? "Unidade" : "Médico"}</TableHead>
+                  <TableHead>{side === "MEDICO" ? "Local" : "Médico"}</TableHead>
                   <TableHead>Período sugerido</TableHead>
                   <TableHead>Horário</TableHead>
                   <TableHead>Situação</TableHead>
@@ -109,7 +109,7 @@ export function ReturnList({ side, status, day }: { side: ReturnSide; status?: R
                 {list.data.data.map((item) => (
                   <TableRow key={item.id}>
                     <TableCell className="font-medium">{item.patient.name}</TableCell>
-                    <TableCell>{side === "MEDICO" ? item.unit : item.doctorName}</TableCell>
+                    <TableCell>{side === "MEDICO" ? returnPlace(item) : item.doctorName}</TableCell>
                     <TableCell className="tabular-nums">{suggestedPeriod(item)}</TableCell>
                     <TableCell className="tabular-nums">{formatProntuarioInstant(item.scheduledAt)}</TableCell>
                     <TableCell>

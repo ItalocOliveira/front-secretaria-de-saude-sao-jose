@@ -1,11 +1,13 @@
 import { useState } from "react"
-import { PlusIcon, WrenchIcon } from "lucide-react"
+import { PencilIcon, PlusIcon, Trash2Icon, WrenchIcon } from "lucide-react"
 
 import type { LabAsset } from "@/api/laboratory"
 import { MAX_NAME_LENGTH } from "@/lib/field-limits"
 import { formatSlot, nowInFortaleza } from "@/lib/laboratory"
 import {
   useCreateLabAsset,
+  useDeleteLabAsset,
+  useEditLabAsset,
   useFinishLabAssetRepair,
   useLabAssets,
   useLabStock,
@@ -13,6 +15,7 @@ import {
   useStartLabAssetRepair,
 } from "@/hooks/use-laboratory"
 import { MutationError } from "@/components/laboratory/mutation-error"
+import { ConfirmButton } from "@/components/prontuario/shared"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { useLabAccess } from "@/hooks/use-laboratory-access"
@@ -28,14 +31,26 @@ import { Spinner } from "@/components/ui/spinner"
 import { Textarea } from "@/components/ui/textarea"
 import { toast } from "@/components/ui/toast"
 
-function NewAssetDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
-  const [name, setName] = useState("")
-  const [sector, setSector] = useState("")
-  const [code, setCode] = useState("")
+function AssetDialog({
+  asset,
+  open,
+  onOpenChange,
+}: {
+  /** `null` = equipamento novo. */
+  asset: LabAsset | null
+  open: boolean
+  onOpenChange: (open: boolean) => void
+}) {
+  const [name, setName] = useState(asset?.name ?? "")
+  const [sector, setSector] = useState(asset?.sector ?? "")
+  const [code, setCode] = useState(asset?.code ?? "")
   const create = useCreateLabAsset()
+  const edit = useEditLabAsset()
+  const pending = create.isPending || edit.isPending
 
   const close = () => {
     create.reset()
+    edit.reset()
     setName("")
     setSector("")
     setCode("")
@@ -46,9 +61,9 @@ function NewAssetDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (
     <Dialog open={open} onOpenChange={(next) => (next ? null : close())}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Novo equipamento</DialogTitle>
+          <DialogTitle>{asset === null ? "Novo equipamento" : `Editar ${asset.name}`}</DialogTitle>
         </DialogHeader>
-        <MutationError error={create.error} title="Não foi possível cadastrar" />
+        <MutationError error={create.error ?? edit.error} title="Não foi possível salvar" />
         <FieldGroup>
           <Field>
             <FieldLabel htmlFor="lab-eq-nome">Nome</FieldLabel>
@@ -80,21 +95,19 @@ function NewAssetDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (
             }
           />
           <Button
-            disabled={create.isPending || name.trim() === "" || sector.trim() === "" || code.trim() === ""}
-            onClick={() =>
-              create.mutate(
-                { name: name.trim(), sector: sector.trim(), code: code.trim() },
-                {
-                  onSuccess: () => {
-                    toast.add({ title: "Equipamento cadastrado" })
-                    close()
-                  },
-                }
-              )
-            }
+            disabled={pending || name.trim() === "" || sector.trim() === "" || code.trim() === ""}
+            onClick={() => {
+              const values = { name: name.trim(), sector: sector.trim(), code: code.trim() }
+              const done = (title: string) => {
+                toast.add({ title })
+                close()
+              }
+              if (asset === null) create.mutate(values, { onSuccess: () => done("Equipamento cadastrado") })
+              else edit.mutate({ id: asset.id, ...values }, { onSuccess: () => done("Equipamento atualizado") })
+            }}
           >
-            {create.isPending ? <Spinner data-icon="inline-start" /> : null}
-            Cadastrar
+            {pending ? <Spinner data-icon="inline-start" /> : null}
+            {asset === null ? "Cadastrar" : "Salvar"}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -199,7 +212,17 @@ function RepairDialog({ asset, onOpenChange }: { asset: LabAsset | null; onOpenC
   )
 }
 
-function AssetCard({ asset, onRepair }: { asset: LabAsset; onRepair: (asset: LabAsset) => void }) {
+function AssetCard({
+  asset,
+  onRepair,
+  onEdit,
+}: {
+  asset: LabAsset
+  onRepair: (asset: LabAsset) => void
+  onEdit: (asset: LabAsset) => void
+}) {
+  const { manage: canManage } = useLabAccess()
+  const remove = useDeleteLabAsset()
   const stock = useLabStock()
   const link = useLinkLabAssetSupply()
   const finish = useFinishLabAssetRepair()
@@ -220,9 +243,9 @@ function AssetCard({ asset, onRepair }: { asset: LabAsset; onRepair: (asset: Lab
           )}
         </CardTitle>
         <CardDescription>Setor: {asset.sector}</CardDescription>
-        {canWrite ? (
-          <CardAction>
-            {open === undefined ? (
+        {canWrite || canManage ? (
+          <CardAction className="flex items-center gap-1">
+            {!canWrite ? null : open === undefined ? (
               <Button size="sm" variant="outline" onClick={() => onRepair(asset)}>
                 <WrenchIcon data-icon="inline-start" />
                 Registrar manutenção
@@ -239,6 +262,39 @@ function AssetCard({ asset, onRepair }: { asset: LabAsset; onRepair: (asset: Lab
                 Encerrar manutenção
               </Button>
             )}
+            {canManage ? (
+              <>
+                <Button
+                  size="icon-sm"
+                  variant="ghost"
+                  aria-label={`Editar ${asset.name}`}
+                  onClick={() => onEdit(asset)}
+                >
+                  <PencilIcon />
+                </Button>
+                <ConfirmButton
+                  trigger={
+                    <Button
+                      size="icon-sm"
+                      variant="ghost"
+                      aria-label={`Excluir ${asset.name}`}
+                      disabled={remove.isPending}
+                    >
+                      <Trash2Icon />
+                    </Button>
+                  }
+                  title={`Excluir ${asset.name}?`}
+                  description="Só dá para excluir um equipamento sem nenhuma manutenção registrada."
+                  action="Excluir"
+                  onConfirm={() =>
+                    remove.mutate(asset.id, {
+                      onSuccess: () => toast.add({ title: "Equipamento excluído" }),
+                      onError: (error) => toast.add({ title: "Não foi possível excluir", description: error.message }),
+                    })
+                  }
+                />
+              </>
+            ) : null}
           </CardAction>
         ) : null}
       </CardHeader>
@@ -295,6 +351,7 @@ function AssetCard({ asset, onRepair }: { asset: LabAsset; onRepair: (asset: Lab
 export function AssetsTab() {
   const { data, isPending, error } = useLabAssets()
   const [creating, setCreating] = useState(false)
+  const [editing, setEditing] = useState<LabAsset | null>(null)
   const [repairing, setRepairing] = useState<LabAsset | null>(null)
   const { reports: canWrite } = useLabAccess()
 
@@ -325,10 +382,19 @@ export function AssetsTab() {
         </Empty>
       ) : null}
       {(data ?? []).map((asset) => (
-        <AssetCard key={asset.id} asset={asset} onRepair={setRepairing} />
+        <AssetCard key={asset.id} asset={asset} onRepair={setRepairing} onEdit={setEditing} />
       ))}
 
-      <NewAssetDialog open={creating} onOpenChange={setCreating} />
+      <AssetDialog
+        key={editing?.id ?? "new"}
+        asset={editing}
+        open={creating || editing !== null}
+        onOpenChange={(open) => {
+          if (open) return
+          setCreating(false)
+          setEditing(null)
+        }}
+      />
       <RepairDialog
         key={repairing?.id ?? "none"}
         asset={repairing}

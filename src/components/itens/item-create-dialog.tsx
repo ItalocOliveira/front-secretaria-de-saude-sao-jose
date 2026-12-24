@@ -38,7 +38,6 @@ const INITIAL_FORM = {
   name: "",
   description: "",
   type: null as ItemType | null,
-  amount: "",
   minAmount: "",
   imageFile: null as File | null,
 }
@@ -50,10 +49,8 @@ const INITIAL_FORM = {
 type PendingUpload = { itemId: string; file: File; itemName: string }
 
 /**
- * Cadastro de produto no catálogo. A quantidade inicial é opcional: vazia/`0`
- * cria o produto sem estoque e sem movimento; `> 0` faz a API registrar uma
- * `ENTRADA` "Estoque inicial" no histórico, em nome de quem cadastrou. Depois
- * disso, o estoque só muda por entrada/saída (`ItemDetailsDialog`).
+ * Cadastro de produto no catálogo. Ele nasce **zerado** (comunicado 2026-12-24-almoxarifado): o saldo só entra por
+ * entrada, nos detalhes do produto (`ItemDetailsDialog`).
  */
 export function ItemCreateDialog() {
   const [open, setOpen] = useState(false)
@@ -87,9 +84,8 @@ export function ItemCreateDialog() {
   const submit = (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault()
 
-    const amount = form.amount.trim() === "" ? 0 : parseItemAmount(form.amount, 0)
     const minAmount = form.minAmount.trim() === "" ? 0 : parseItemAmount(form.minAmount, 0)
-    if (form.type === null || amount === null || minAmount === null) {
+    if (form.type === null || minAmount === null) {
       return
     }
 
@@ -98,7 +94,6 @@ export function ItemCreateDialog() {
         name: form.name,
         description: form.description === "" ? undefined : form.description,
         type: form.type,
-        amount,
         min_amount: minAmount,
       },
       {
@@ -169,8 +164,7 @@ export function ItemCreateDialog() {
             <DialogHeader>
               <DialogTitle>Novo produto</DialogTitle>
               <DialogDescription>
-                Cadastra o produto no almoxarifado. Informe a quantidade inicial ou lance uma entrada depois, nos
-                detalhes do produto.
+                O produto é cadastrado sem saldo. Depois, lance uma entrada nos detalhes dele.
               </DialogDescription>
             </DialogHeader>
 
@@ -225,25 +219,6 @@ export function ItemCreateDialog() {
                     </SelectGroup>
                   </SelectContent>
                 </Select>
-              </Field>
-
-              <Field>
-                <FieldLabel htmlFor="item-quantidade">Quantidade inicial</FieldLabel>
-                <Input
-                  id="item-quantidade"
-                  type="number"
-                  inputMode="numeric"
-                  min={0}
-                  max={MAX_ITEM_AMOUNT}
-                  step={1}
-                  placeholder="0"
-                  disabled={isPending}
-                  value={form.amount}
-                  onChange={(event) => patch({ amount: event.target.value })}
-                />
-                <FieldDescription>
-                  Opcional. Número inteiro; se maior que zero, entra no extrato como estoque inicial em seu nome.
-                </FieldDescription>
               </Field>
 
               <Field>

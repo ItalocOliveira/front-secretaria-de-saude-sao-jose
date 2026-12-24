@@ -1536,17 +1536,9 @@ async function createItem(req, res, user) {
   if (!ITEM_TYPES.includes(body.type)) details.type = `Valores aceitos: ${ITEM_TYPES.join(", ")}.`
   if (Object.keys(details).length > 0) return fail(details)
 
-  // Como na API real: inteiro de 0 a 1.000.000 (`null`/ausente = 0), erro no formato do validador de schema.
-  const amount = body.amount != null ? Number(body.amount) : 0
-  const amountError = validateAmount(amount, 0)
-  if (amountError) return send(res, 400, { statusCode: 400, error: "Bad Request", message: amountError })
-
   const minAmount = body.min_amount != null ? Number(body.min_amount) : 0
   const minAmountError = validateAmount(minAmount, 0)?.replace("amount", "min_amount")
   if (minAmountError) return send(res, 400, { statusCode: 400, error: "Bad Request", message: minAmountError })
-
-  const author = db.data.users.find((entry) => entry.id === user.id)
-  if (!author) return send(res, 404, { error: "Usuário não encontrado." })
 
   const name = String(body.name)
 
@@ -1554,29 +1546,13 @@ async function createItem(req, res, user) {
     id: randomUUID(),
     name,
     status: "DISPONIVEL", // definido no backend, não vem do cliente
-    amount,
+    amount: 0, // nasce zerado; `amount` no corpo é ignorado, como na API
     min_amount: minAmount,
     has_image: false, // só vira `true` no `POST /itens/:id/image/confirm`
     type: body.type,
     ...(body.description ? { description: String(body.description) } : {}),
-    // `amount: 0` representa "produto sem estoque ainda" — sem movimento no histórico.
-    movements:
-      amount > 0
-        ? [
-            {
-              id: randomUUID(),
-              itemId: "", // preenchido abaixo, depois que o id do item existe
-              userId: user.id,
-              movementType: "ENTRADA",
-              amount,
-              destination: "Estoque inicial",
-              description: `${author.name} cadastrou o item ${name} no estoque com ${amount} unidades.`,
-              dateTime: new Date().toISOString(),
-            },
-          ]
-        : [],
+    movements: [],
   }
-  if (item.movements[0]) item.movements[0].itemId = item.id
 
   db.data.itens.push(item)
   await db.write()

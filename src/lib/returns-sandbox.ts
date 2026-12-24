@@ -4,6 +4,7 @@
  */
 import { ApiError, type RequestOptions } from "@/api/client"
 import type { ReturnDetail, ReturnStatus, ReturnSummary } from "@/api/returns"
+import { VISIT_FIELDS, type Visit } from "@/lib/address"
 import { sandboxDoctorPatient } from "@/lib/laboratory-sandbox"
 import { onSandboxPatientChange } from "@/lib/patient-sandbox"
 import { dayInFortaleza, todayInFortaleza } from "@/lib/prontuario"
@@ -43,7 +44,10 @@ function seedReturn(index: number, name: string, scheduled: boolean): StoredRetu
     requestId: `retorno-exemplo-${index}`,
     patient: { id: `paciente-exemplo-${index}`, name, document: `CPF ••• 000${index}`, phone: "83999990000" },
     doctorName: TESTER_NAME,
+    location: "UNIDADE",
     unit: "UBS Centro",
+    visit: null,
+    address: null,
     suggestedFrom: addDays(scheduled ? 0 : 7),
     suggestedTo: addDays(scheduled ? 5 : 14),
     status: scheduled ? "AGENDADO" : "AGUARDANDO_CONTATO",
@@ -123,6 +127,8 @@ function summaryFor(item: StoredReturn, doctor: boolean): ReturnSummary {
   const copy: Partial<ReturnDetail> = detailFor(item, doctor)
   delete copy.reason
   delete copy.notes
+  delete copy.visit
+  delete copy.address
   delete copy.history
   return copy as ReturnSummary
 }
@@ -155,6 +161,37 @@ function list(store: Store, params: URLSearchParams, doctor: boolean) {
   }
 }
 
+/** Valida o "local" com as regras do contrato, na criação e na correção. */
+function placeFrom(body: Body) {
+  if (body.location !== "DOMICILIO") {
+    return {
+      location: "UNIDADE" as const,
+      unit: required(body.unit, "a unidade", RETURN_MAX_UNIT),
+      visit: null,
+      address: null,
+    }
+  }
+  const raw = (body.visit ?? {}) as Body
+  for (const [field, label, max] of VISIT_FIELDS) {
+    if (field !== "reference" && text(raw[field]) === "") fail(400, `Informe ${label.toLowerCase()}.`)
+    if (text(raw[field]).length > max) fail(400, `O texto passa de ${max} caracteres.`)
+  }
+  const visit: Visit = {
+    street: text(raw.street),
+    number: text(raw.number),
+    district: text(raw.district),
+    city: text(raw.city),
+    reference: text(raw.reference) || null,
+  }
+  const address = `${visit.street}, ${visit.number}, ${visit.district}, ${visit.city}`
+  return {
+    location: "DOMICILIO" as const,
+    unit: null,
+    visit,
+    address: visit.reference === null ? address : `${address} (${visit.reference})`,
+  }
+}
+
 function create(store: Store, body: Body) {
   const requestId = required(body.requestId, "o identificador do pedido", 100)
   const patientId = text(body.patientId)
@@ -175,7 +212,7 @@ function create(store: Store, body: Body) {
     requestId,
     patient,
     doctorName: TESTER_NAME,
-    unit: required(body.unit, "a unidade", RETURN_MAX_UNIT),
+    ...placeFrom(body),
     reason: required(body.reason, "o motivo", RETURN_MAX_REASON),
     suggestedFrom,
     suggestedTo,
@@ -198,7 +235,10 @@ function change(item: StoredReturn, action: string, body: Body) {
   let entry: StoredReturn["history"][number]
   const base = { actorName: TESTER_NAME, createdAt: now, note: null }
 
-  if (action === "schedule") {
+  if (action === "address") {
+    Object.assign(item, placeFrom(body))
+    entry = { ...base, action: "LOCAL_ALTERADO", scheduledAt: item.scheduledAt }
+  } else if (action === "schedule") {
     const when = fromLocal(text(body.scheduledAt))
     if (Number.isNaN(when.getTime()) || when.getTime() <= Date.now()) fail(400, "Escolha um horário futuro.")
     entry = {
@@ -236,11 +276,11 @@ function route(store: Store, path: string, method: string, body: Body): unknown 
   if (key === "GET /returns") return list(store, url.searchParams, doctor)
   if (key === "POST /returns" && doctor) return create(store, body)
 
-  const found = /^(GET|POST) \/returns\/([^/]+)(?:\/(schedule|attendance|cancel))?$/.exec(key)
+  const found = /^(GET|POST|PATCH) \/returns\/([^/]+)(?:\/(schedule|attendance|cancel|address))?$/.exec(key)
   const item = store.returns.find((entry) => entry.id === found?.[2]) ?? fail(404, "Retorno não encontrado.")
   const action = found?.[3]
   if (action !== undefined) {
-    if (doctor && action !== "cancel") fail(404, "Retorno não encontrado.")
+    if (doctor && action !== "cancel" && action !== "address") fail(404, "Retorno não encontrado.")
     change(item, action, body)
   }
   return detailFor(item, doctor)

@@ -300,6 +300,7 @@ export function OrderFormDialog({
                   <FieldLabel htmlFor="lab-rua">Rua</FieldLabel>
                   <Input
                     id="lab-rua"
+                    maxLength={130}
                     aria-invalid={errors.visit !== undefined}
                     value={values.street}
                     onChange={(event) => patch({ street: event.target.value })}
@@ -309,6 +310,7 @@ export function OrderFormDialog({
                   <FieldLabel htmlFor="lab-numero">Número</FieldLabel>
                   <Input
                     id="lab-numero"
+                    maxLength={20}
                     aria-invalid={errors.visit !== undefined}
                     value={values.number}
                     onChange={(event) => patch({ number: event.target.value })}
@@ -318,6 +320,7 @@ export function OrderFormDialog({
                   <FieldLabel htmlFor="lab-bairro">Bairro</FieldLabel>
                   <Input
                     id="lab-bairro"
+                    maxLength={80}
                     aria-invalid={errors.visit !== undefined}
                     value={values.district}
                     onChange={(event) => patch({ district: event.target.value })}
@@ -327,6 +330,7 @@ export function OrderFormDialog({
                   <FieldLabel htmlFor="lab-cidade">Cidade</FieldLabel>
                   <Input
                     id="lab-cidade"
+                    maxLength={80}
                     aria-invalid={errors.visit !== undefined}
                     value={values.city}
                     onChange={(event) => patch({ city: event.target.value })}
@@ -336,6 +340,7 @@ export function OrderFormDialog({
                   <FieldLabel htmlFor="lab-referencia">Ponto de referência</FieldLabel>
                   <Input
                     id="lab-referencia"
+                    maxLength={150}
                     value={values.reference}
                     onChange={(event) => patch({ reference: event.target.value })}
                   />

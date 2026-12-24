@@ -1,5 +1,6 @@
 import {
   LABORATORY_CONFIG_ROLES,
+  LABORATORY_MANAGE_ROLES,
   LABORATORY_OVERBOOK_ROLES,
   LABORATORY_RELEASE_ROLES,
   LABORATORY_REPORT_ROLES,
@@ -25,6 +26,8 @@ export function useLabAccess() {
     stock: has(LABORATORY_STOCK_ROLES),
     /** Liberar, devolver e retificar laudo. */
     release: has(LABORATORY_RELEASE_ROLES),
+    /** Editar o nome e excluir insumo/equipamento. */
+    manage: has(LABORATORY_MANAGE_ROLES),
     /** Encaixe em horário lotado. */
     overbook: has(LABORATORY_OVERBOOK_ROLES),
   }

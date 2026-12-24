@@ -15,6 +15,7 @@
  * - No lançamento, esvazie `LABORATORY_SANDBOX_ROLES` (`@/lib/permissions`) e o módulo volta a falar com a API.
  */
 
+import { VISIT_FIELDS, type Visit } from "@/lib/address"
 import { stripAccents } from "@/lib/names"
 import { normalizeCode, sandboxCode } from "@/lib/code"
 import type { LabMessage, LabThread, MessageSide } from "@/api/report-messages"
@@ -73,6 +74,7 @@ type StoredOrder = {
   patientId?: string
   phone: string | null
   address: string | null
+  visit?: Visit | null
   notes: string | null
   examIds: string[]
   slotId: string | null
@@ -561,6 +563,10 @@ function buildSeed(): Store {
     documentLabel,
     phone: "83999990000",
     address: location === "DOMICILIO" ? "Rua das Flores, 10, Centro, São José dos Ramos" : null,
+    visit:
+      location === "DOMICILIO"
+        ? { street: "Rua das Flores", number: "10", district: "Centro", city: "São José dos Ramos", reference: null }
+        : null,
     notes: null,
     examIds: examNames.map((examName) => exams.find((exam) => exam.name === examName)?.id ?? ""),
     slotId,
@@ -759,19 +765,7 @@ function createOrder(store: Store, body: Body) {
   const requester = stripAccents(doctor?.name ?? text(body.requester))
   if (requester === "") fail(400, "Informe o solicitante.")
 
-  let address: string | null = null
-  if (body.location === "DOMICILIO") {
-    const visit = (body.visit ?? null) as Record<string, unknown> | null
-    if (visit !== null && typeof visit === "object") {
-      const parts = ["street", "number", "district", "city"].map((key) => text(visit[key]))
-      if (parts.some((part) => part === "")) fail(400, "Informe rua, número, bairro e cidade da visita.")
-      const reference = optional(visit.reference)
-      address = `${parts[0]}, ${parts[1]}, ${parts[2]}, ${parts[3]}${reference === null ? "" : ` (${reference})`}`
-    } else {
-      address = optional(body.address)
-      if (address === null) fail(400, "Informe o endereço da visita domiciliar.")
-    }
-  }
+  const { address, visit } = addressFrom(body, true)
 
   const examIds = Array.isArray(body.exams) ? [...new Set(body.exams.map(String))] : []
   if (examIds.length === 0) fail(400, "Selecione ao menos um exame.")
@@ -791,6 +785,7 @@ function createOrder(store: Store, body: Body) {
     documentLabel: documentLabel(document),
     phone: optional(digits(body.phone)),
     address,
+    visit,
     notes: optional(textLimit(text(body.notes), "A anotação")),
     examIds,
     slotId: null,
@@ -822,6 +817,40 @@ function createOrder(store: Store, body: Body) {
   store.seq.order += 1
   store.orders.push(order)
   return { id: order.id, number: order.number, code: sandboxCode("LAB", order.number) }
+}
+
+/** Endereço da visita. Texto livre só no cadastro: a correção exige as partes. */
+function addressFrom(body: Body, allowText: boolean): { address: string | null; visit: Visit | null } {
+  if (body.location !== "DOMICILIO") return { address: null, visit: null }
+  const raw = (body.visit ?? null) as Record<string, unknown> | null
+  if (raw === null || typeof raw !== "object") {
+    const address = allowText ? optional(body.address) : null
+    if (address === null) fail(400, "Informe o endereço da visita domiciliar.")
+    return { address, visit: null }
+  }
+  for (const [field, , max] of VISIT_FIELDS) {
+    if (field !== "reference" && text(raw[field]) === "") fail(400, "Informe rua, número, bairro e cidade da visita.")
+    if (text(raw[field]).length > max) fail(400, `O texto passa de ${max} caracteres.`)
+  }
+  const visit: Visit = {
+    street: text(raw.street),
+    number: text(raw.number),
+    district: text(raw.district),
+    city: text(raw.city),
+    reference: optional(raw.reference),
+  }
+  const address = `${visit.street}, ${visit.number}, ${visit.district}, ${visit.city}`
+  return { address: visit.reference === null ? address : `${address} (${visit.reference})`, visit }
+}
+
+function updateAddress(store: Store, order: StoredOrder, body: Body) {
+  if (!isLocation(body.location)) fail(400, "Local inválido.")
+  if (order.state !== "ABERTO") fail(409, "Só é possível mudar o endereço de um pedido aberto.")
+  const slot = slotOf(store, order)
+  if (slot !== null && slot.location !== body.location) fail(409, "A ficha está agendada em um horário de outro local.")
+  Object.assign(order, { location: body.location }, addressFrom(body, false))
+  addEvent(order, "ENDERECO_ALTERADO")
+  return { id: order.id, location: order.location, address: order.address, visit: order.visit ?? null }
 }
 
 const listItemOf = (store: Store, order: StoredOrder) => {
@@ -865,6 +894,7 @@ function orderDetail(store: Store, order: StoredOrder) {
     document: order.documentLabel,
     phone: order.phone,
     address: order.address,
+    visit: order.visit ?? null,
     notes: order.notes,
     exams: examNames(store, order.examIds),
     selections: order.examIds.map((id, index) => ({
@@ -1387,6 +1417,74 @@ function updateStockItem(store: Store, body: Body) {
   return { item_id: item.id }
 }
 
+function editStockItem(store: Store, body: Body) {
+  const item = store.stock.find((candidate) => candidate.id === body.id) ?? fail(404, "Insumo não encontrado.")
+  const name = text(body.name)
+  if (name === "") fail(400, "Informe o nome do insumo.")
+  textLimit(name, "O nome", 200)
+  if (store.stock.some((other) => other.id !== item.id && normalize(other.name) === normalize(name))) {
+    fail(409, "Registro já existente.")
+  }
+  Object.assign(item, { name }, stockSettings(body))
+  for (const movement of store.movements) if (movement.item_id === item.id) movement.name = name
+  return { item_id: item.id }
+}
+
+function deleteStockItem(store: Store, body: Body) {
+  const item = store.stock.find((candidate) => candidate.id === body.id) ?? fail(404, "Insumo não encontrado.")
+  // Lote só nasce de movimentação; os de exemplo não têm extrato, mas contam como histórico.
+  const hasHistory = [...store.movements, ...store.lots].some((entry) => entry.item_id === item.id)
+  if (hasHistory) {
+    fail(409, "Insumo com movimentações não pode ser excluído.")
+  }
+  store.stock = store.stock.filter((candidate) => candidate.id !== item.id)
+  store.lots = store.lots.filter((lot) => lot.item_id !== item.id)
+  for (const asset of store.assets) asset.supplies = asset.supplies.filter((id) => id !== item.id)
+  return { id: item.id }
+}
+
+function editAsset(store: Store, body: Body) {
+  const asset = assetOf(store, body.id)
+  const name = text(body.name)
+  const sector = text(body.sector)
+  const code = text(body.code).toUpperCase()
+  if (name === "" || sector === "" || code === "") fail(400, "Informe o nome, o setor e o código do equipamento.")
+  if (store.assets.some((other) => other.id !== asset.id && other.code === code)) fail(409, "Registro já existente.")
+  Object.assign(asset, { name, sector, code })
+  return { id: asset.id }
+}
+
+function deleteAsset(store: Store, body: Body) {
+  const asset = assetOf(store, body.id)
+  if (asset.services.length > 0) fail(409, "Equipamento com manutenção registrada não pode ser excluído.")
+  store.assets = store.assets.filter((candidate) => candidate.id !== asset.id)
+  return { id: asset.id }
+}
+
+/** `labLowStock` do sino: saldo utilizável (lote vencido não conta) abaixo do mínimo. */
+export function sandboxLabLowStock() {
+  const store = load()
+  const day = today()
+  const low = store.stock
+    .map((item) => {
+      const lots = store.lots.filter((lot) => lot.item_id === item.id)
+      const sum = (expired: boolean) =>
+        lots.filter((lot) => lot.expiry < day === expired).reduce((total, lot) => total + lot.amount, 0)
+      return {
+        id: item.id,
+        name: item.name,
+        protocol_number: item.protocol_number,
+        unit: item.unit,
+        amount: sum(false),
+        expired_amount: sum(true),
+        min_amount: item.minimum,
+      }
+    })
+    .filter((item) => item.amount < item.min_amount)
+    .sort((a, b) => a.amount - b.amount)
+  return { count: low.length, items: low.slice(0, 10) }
+}
+
 function moveStock(store: Store, body: Body) {
   const item = store.stock.find((candidate) => candidate.id === body.id) ?? fail(404, "Insumo não encontrado.")
   const operation = body.operation
@@ -1541,6 +1639,9 @@ export function laboratorySandboxCall(path: string, options: RequestOptions = {}
       if (method === "POST" && sub === undefined) return createOrder(store, body())
       if (get && sub === undefined) return listOrders(store, params)
       if (get && sub !== undefined) return orderDetail(store, findOrder(store, sub))
+      if (method === "PATCH" && sub !== undefined && url.pathname.endsWith("/address")) {
+        return updateAddress(store, findOrder(store, sub), body())
+      }
     }
     if (area === "notes" && method === "POST") return saveNotes(store, body())
     if (area === "selection" && method === "POST") return saveSelection(store, body())
@@ -1579,6 +1680,8 @@ export function laboratorySandboxCall(path: string, options: RequestOptions = {}
       if (get) return listStock(store)
       if (method === "POST" && sub === undefined) return updateStockItem(store, body())
       if (method === "POST" && sub === "new") return createStockItem(store, body())
+      if (method === "POST" && sub === "edit") return editStockItem(store, body())
+      if (method === "POST" && sub === "delete") return deleteStockItem(store, body())
       if (method === "POST" && sub === "move") return moveStock(store, body())
       if (method === "POST" && sub === "history") return stockHistory(store, body())
     }
@@ -1586,6 +1689,8 @@ export function laboratorySandboxCall(path: string, options: RequestOptions = {}
     if (area === "assets") {
       if (get) return listAssets(store)
       if (method === "POST" && sub === undefined) return createAsset(store, body())
+      if (method === "POST" && sub === "edit") return editAsset(store, body())
+      if (method === "POST" && sub === "delete") return deleteAsset(store, body())
       if (method === "POST" && sub === "supply") return linkSupply(store, body())
       if (method === "POST" && sub === "repair") return startRepair(store, body())
       if (method === "POST" && sub === "return") return finishRepair(store, body())

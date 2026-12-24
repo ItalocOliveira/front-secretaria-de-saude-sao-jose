@@ -50,6 +50,13 @@ export const ACTIVITY_ACTION = {
   LAB_REPORT_RELEASED: "LAB_REPORT_RELEASED",
   LAB_REPORT_VIEWED: "LAB_REPORT_VIEWED",
   LAB_STOCK_MOVEMENT: "LAB_STOCK_MOVEMENT",
+  LAB_STOCK_UPDATED: "LAB_STOCK_UPDATED",
+  LAB_STOCK_DELETED: "LAB_STOCK_DELETED",
+  LAB_ASSET_UPDATED: "LAB_ASSET_UPDATED",
+  LAB_ASSET_DELETED: "LAB_ASSET_DELETED",
+  // Endereço na ficha e no retorno (comunicado 2026-12-24-endereco-ficha-e-retorno-resposta).
+  LAB_ORDER_ADDRESS_UPDATED: "LAB_ORDER_ADDRESS_UPDATED",
+  PRONTUARIO_RETURN_ADDRESS_UPDATED: "PRONTUARIO_RETURN_ADDRESS_UPDATED",
   // Assistente de ajuda (comunicado 2026-12-17-assistente-de-ajuda): só o bloqueio fica registrado.
   ASSISTANT_MESSAGE_BLOCKED: "ASSISTANT_MESSAGE_BLOCKED",
   // Perfil do usuário (comunicado 2026-12-20-perfil-do-usuario).
@@ -78,6 +85,7 @@ export type ActivityArea =
   | "almoxarifado"
   | "vacinacao"
   | "laboratorio"
+  | "prontuario"
   | "assistente"
   | "suporte"
 
@@ -90,6 +98,7 @@ export const ACTIVITY_AREA_LABEL: Record<ActivityArea, string> = {
   almoxarifado: "Almoxarifado",
   vacinacao: "Vacinação infantil",
   laboratorio: "Laboratório",
+  prontuario: "Prontuário",
   assistente: "Assistente",
   suporte: "Suporte da plataforma",
 }
@@ -141,6 +150,12 @@ export const ACTIVITY_ACTION_META: Record<ActivityAction, { label: string; area:
   LAB_REPORT_RELEASED: { label: "Liberou laudo", area: "laboratorio" },
   LAB_REPORT_VIEWED: { label: "Abriu PDF de laudo", area: "laboratorio" },
   LAB_STOCK_MOVEMENT: { label: "Movimentou estoque do laboratório", area: "laboratorio" },
+  LAB_STOCK_UPDATED: { label: "Editou insumo do laboratório", area: "laboratorio" },
+  LAB_STOCK_DELETED: { label: "Excluiu insumo do laboratório", area: "laboratorio" },
+  LAB_ASSET_UPDATED: { label: "Editou equipamento do laboratório", area: "laboratorio" },
+  LAB_ASSET_DELETED: { label: "Excluiu equipamento do laboratório", area: "laboratorio" },
+  LAB_ORDER_ADDRESS_UPDATED: { label: "Alterou o endereço da ficha", area: "laboratorio" },
+  PRONTUARIO_RETURN_ADDRESS_UPDATED: { label: "Alterou o local de um retorno", area: "prontuario" },
   ASSISTANT_MESSAGE_BLOCKED: { label: "Mensagem bloqueada no assistente", area: "assistente" },
   PLATFORM_TENANT_CREATED: { label: "Cadastrou o município", area: "suporte" },
   PLATFORM_USER_CREATED: { label: "Criou usuário", area: "suporte" },

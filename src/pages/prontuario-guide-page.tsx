@@ -85,7 +85,7 @@ const QUESTION_STEPS: Step[] = [
     module: "Prontuário",
     who: "Médico",
     action: "Abre o laudo e pergunta em “Esclarecimento com o laboratório”.",
-    effect: "A pergunta entra em “Perguntas de médicos”, em Resultados de exames, como “1 nova”.",
+    effect: "A pergunta entra em “Perguntas de médicos”, em Laudos, como “1 nova”.",
   },
   {
     module: "Laboratório",
@@ -194,7 +194,7 @@ const USE_CASES: { title: string; scenario: string; steps: string[]; to: string;
       "O laboratório responde em “Perguntas de médicos” ou em “Conversa com o médico”, na ficha.",
       "Se o laudo for retificado, a conversa antiga fica só para leitura.",
     ],
-    to: "/laboratorio/resultados",
+    to: "/laboratorio/laudos",
     linkLabel: "Ir para Perguntas de médicos",
   },
   {
@@ -205,8 +205,8 @@ const USE_CASES: { title: string; scenario: string; steps: string[]; to: string;
       "Ela volta à fila do médico como não visualizada.",
       "A leitura e a análise da versão antiga continuam guardadas.",
     ],
-    to: "/laboratorio/resultados",
-    linkLabel: "Ir para Resultados de exames",
+    to: "/laboratorio/laudos",
+    linkLabel: "Ir para Laudos",
   },
   {
     title: "Arquivo anexado por engano",

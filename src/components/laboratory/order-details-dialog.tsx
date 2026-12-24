@@ -1,19 +1,12 @@
 import { useState, type ReactNode } from "react"
-import { BanIcon, CheckCheckIcon, RotateCcwIcon, SaveIcon, UserXIcon } from "lucide-react"
+import { MapPinIcon, PencilIcon, SaveIcon } from "lucide-react"
 
+import { VISIT_FIELDS } from "@/lib/address"
 import { codeOrNumber } from "@/lib/code"
 import type { LabOrderDetail } from "@/api/laboratory"
 import { MAX_TEXT_LENGTH } from "@/lib/field-limits"
+import { LAB_EVENT_LABEL, LAB_LOCATION_LABEL, LAB_STATE_BADGE, LAB_STATE_LABEL, formatInstant } from "@/lib/laboratory"
 import {
-  LAB_EVENT_LABEL,
-  LAB_LOCATION_LABEL,
-  LAB_STATE_BADGE,
-  LAB_STATE_LABEL,
-  formatInstant,
-  type LabStatusAction,
-} from "@/lib/laboratory"
-import {
-  useChangeLabStatus,
   useLabExams,
   useLabOrder,
   useSaveLabNotes,
@@ -21,23 +14,22 @@ import {
   useSaveLabSelection,
 } from "@/hooks/use-laboratory"
 import { MutationError } from "@/components/laboratory/mutation-error"
+import { OrderAddressDialog } from "@/components/laboratory/order-address-dialog"
+import { OrderEditDialog } from "@/components/laboratory/order-edit-dialog"
 import { OrderReportsPanel } from "@/components/laboratory/order-reports-panel"
 import { OrderSchedulePanel } from "@/components/laboratory/order-schedule-panel"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Spinner } from "@/components/ui/spinner"
@@ -183,79 +175,10 @@ function ExamsSection({ order }: { order: LabOrderDetail }) {
   )
 }
 
-function StatusSection({ order }: { order: LabOrderDetail }) {
-  const change = useChangeLabStatus()
-  const onConflict = useReloadOnConflict()
-  const [confirmCancel, setConfirmCancel] = useState(false)
-
-  const run = (action: LabStatusAction) =>
-    change.mutate(
-      { id: order.id, action, slotId: order.slot?.id ?? null },
-      { onSuccess: () => toast.add({ title: "Situação atualizada" }), onError: onConflict }
-    )
-
-  return (
-    <section className="flex flex-col gap-2">
-      <h3 className="text-sm font-medium">Situação do pedido</h3>
-      <MutationError error={change.error} title="Não foi possível mudar a situação" />
-      <div className="flex flex-wrap gap-2">
-        {order.state === "ABERTO" ? (
-          <>
-            <Button size="sm" disabled={change.isPending} onClick={() => run("REALIZADO")}>
-              <CheckCheckIcon data-icon="inline-start" />
-              Marcar como realizado
-            </Button>
-            <Button size="sm" variant="outline" disabled={change.isPending} onClick={() => run("AUSENTE")}>
-              <UserXIcon data-icon="inline-start" />
-              Paciente ausente
-            </Button>
-            <Button size="sm" variant="destructive" disabled={change.isPending} onClick={() => setConfirmCancel(true)}>
-              <BanIcon data-icon="inline-start" />
-              Cancelar pedido
-            </Button>
-          </>
-        ) : null}
-        {order.state === "CANCELADO" || order.state === "AUSENTE" ? (
-          <Button size="sm" variant="outline" disabled={change.isPending} onClick={() => run("REABERTO")}>
-            <RotateCcwIcon data-icon="inline-start" />
-            Reabrir pedido
-          </Button>
-        ) : null}
-        {order.state === "REALIZADO" ? (
-          <p className="text-sm text-muted-foreground">Pedido realizado. Os laudos seguem na aba Laudos.</p>
-        ) : null}
-      </div>
-
-      <AlertDialog open={confirmCancel} onOpenChange={setConfirmCancel}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Cancelar este pedido?</AlertDialogTitle>
-            <AlertDialogDescription>
-              O pedido deixa de aceitar laudos. Dá para reabri-lo depois, se preciso.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Voltar</AlertDialogCancel>
-            <AlertDialogAction
-              variant="destructive"
-              onClick={() => {
-                setConfirmCancel(false)
-                run("CANCELADO")
-              }}
-            >
-              Cancelar pedido
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-    </section>
-  )
-}
-
-function OrderBody({ order }: { order: LabOrderDetail }) {
+function OrderBody({ order, initialTab }: { order: LabOrderDetail; initialTab: "ficha" | "laudos" }) {
   const { reports: canSeeReports } = useLabAccess()
   return (
-    <Tabs defaultValue="ficha">
+    <Tabs defaultValue={initialTab}>
       <TabsList>
         <TabsTrigger value="ficha">Ficha</TabsTrigger>
         <TabsTrigger value="agenda">Agenda</TabsTrigger>
@@ -270,7 +193,11 @@ function OrderBody({ order }: { order: LabOrderDetail }) {
               value={order.document ? <CopyValue kind="Documento" value={order.document} /> : null}
             />
             <Info label="Telefone" value={order.phone ? <CopyValue kind="Telefone" value={order.phone} /> : null} />
-            <Info label="Endereço da visita" value={order.address} className="sm:col-span-2" />
+            {order.visit ? (
+              VISIT_FIELDS.map(([field, label]) => <Info key={field} label={label} value={order.visit?.[field]} />)
+            ) : (
+              <Info label="Endereço da visita" value={order.address} className="sm:col-span-2" />
+            )}
           </dl>
         </ApacSection>
         <Separator />
@@ -278,11 +205,10 @@ function OrderBody({ order }: { order: LabOrderDetail }) {
           <dl className="grid grid-cols-1 gap-2 sm:grid-cols-3">
             <Info label="Solicitante" value={order.requester} />
             <Info label="Local" value={LAB_LOCATION_LABEL[order.location]} />
-            <Info label="Criada em" value={formatInstant(order.created_at)} />
+            <Info label="Criada em" value={formatInstant(order.created_at, "dd/MM/yyyy 'às' HH:mm")} />
           </dl>
         </ApacSection>
         <Separator />
-        <StatusSection order={order} />
         <ExamsSection order={order} />
         <NotesSection order={order} />
         {order.events.length === 0 ? null : (
@@ -320,11 +246,16 @@ function OrderBody({ order }: { order: LabOrderDetail }) {
 export function OrderDetailsDialog({
   orderId,
   onOpenChange,
+  initialTab = "ficha",
 }: {
   orderId: string | null
   onOpenChange: (open: boolean) => void
+  /** Aba em que a ficha abre. */
+  initialTab?: "ficha" | "laudos"
 }) {
   const { data: order, isPending, error } = useLabOrder(orderId)
+  const [editing, setEditing] = useState(false)
+  const [editingAddress, setEditingAddress] = useState(false)
 
   return (
     <Dialog open={orderId !== null} onOpenChange={onOpenChange}>
@@ -348,7 +279,25 @@ export function OrderDetailsDialog({
           </Alert>
         )}
         {isPending && orderId !== null ? <Skeleton className="h-64 w-full" /> : null}
-        {order === undefined ? null : <OrderBody order={order} />}
+        {order === undefined ? null : (
+          <>
+            <OrderBody order={order} initialTab={initialTab} />
+            <DialogFooter>
+              {order.state === "ABERTO" ? (
+                <Button variant="outline" onClick={() => setEditingAddress(true)}>
+                  <MapPinIcon data-icon="inline-start" />
+                  Editar local
+                </Button>
+              ) : null}
+              <Button variant="outline" onClick={() => setEditing(true)}>
+                <PencilIcon data-icon="inline-start" />
+                Editar
+              </Button>
+            </DialogFooter>
+          </>
+        )}
+        <OrderAddressDialog order={editingAddress ? (order ?? null) : null} onClose={() => setEditingAddress(false)} />
+        <OrderEditDialog order={editing ? (order ?? null) : null} onClose={() => setEditing(false)} />
       </DialogContent>
     </Dialog>
   )

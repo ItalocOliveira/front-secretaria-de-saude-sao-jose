@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router"
 import {
   CalendarDaysIcon,
   InboxIcon,
+  PencilIcon,
   PlusIcon,
   RefreshCwIcon,
   SearchIcon,
@@ -22,6 +23,7 @@ import {
   LAB_STATE_BADGE,
   LAB_STATE_LABEL,
   LAB_STATE_LIST,
+  formatInstant,
   formatSlot,
   type LabLocation,
   type LabOrderState,
@@ -40,7 +42,9 @@ import { useLabSearch, useLabSummary } from "@/hooks/use-laboratory"
 import { LabMetrics } from "@/components/laboratory/lab-metrics"
 import { ListPagination } from "@/components/list-pagination"
 import { OrderDetailsDialog } from "@/components/laboratory/order-details-dialog"
+import { OrderEditDialog } from "@/components/laboratory/order-edit-dialog"
 import { OrderFormDialog } from "@/components/laboratory/order-form-dialog"
+import { OrderReportAction } from "@/components/laboratory/order-report-action"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -56,7 +60,7 @@ const PAGE_SIZE = 10
 const SKELETON_ROWS = 5
 const NO_ROWS: never[] = []
 
-type View = "fichas" | "resultados"
+type View = "fichas" | "laudos"
 
 type Filters = {
   search: string
@@ -76,36 +80,38 @@ const FICHAS_METRICS = [
   { key: "done", label: "Realizados hoje", field: "done", target: true },
 ] as const
 
-const RESULTADOS_METRICS = [
-  { key: "all", label: "Total de pedidos", field: "all" },
+const LAUDOS_METRICS = [
+  { key: "all", label: "Todas as fichas", field: "all" },
   { key: "missing", label: "Aguardando PDF", field: "missing" },
-  { key: "pending", label: "Aguardando revisão", field: "pending" },
-  { key: "released", label: "Com liberação", field: "released" },
+  { key: "pending", label: "Para revisar", field: "pending" },
+  { key: "released", label: "Liberados", field: "released" },
   { key: "corrected", label: "Retificados", field: "corrected" },
 ] as const
 
 /**
- * Páginas "Fichas" e "Resultados de exames": indicadores clicáveis, busca (nome ou número da ficha), filtros e tabela
- * paginada pela API. "Fichas" lista os pedidos e cadastra; "Resultados de exames" foca nos laudos (`mode: results`) e
- * filtra pela revisão. A linha abre a ficha — e só então o detalhe é pedido (na API real cada abertura fica na auditoria).
+ * Páginas "Fichas" e "Laudos": indicadores clicáveis, busca (nome ou número da ficha), filtros e tabela paginada pela
+ * API. "Fichas" lista os pedidos, cadastra e edita a situação; "Laudos" (`mode: results`) filtra pela situação do laudo
+ * e traz em cada linha o próximo passo (`OrderReportAction`). A linha abre a ficha — e só então o detalhe é pedido (na
+ * API real cada abertura fica na auditoria).
  */
 export function OrdersTab({ view = "fichas" }: { view?: View }) {
-  const results = view === "resultados"
+  const reportsView = view === "laudos"
   const navigate = useNavigate()
   const { config: canConfig, reports: canSeeReports } = useLabAccess()
   const { claims } = useSession()
-  const showQuestions = results && canSeeReports && claims !== null && canUseReportMessages(claims.role)
+  const showQuestions = reportsView && canSeeReports && claims !== null && canUseReportMessages(claims.role)
   const [filters, setFilters] = useState<Filters>(EMPTY_FILTERS)
   const [metric, setMetric] = useState("all")
   const [showFilters, setShowFilters] = useState(false)
   const [page, setPage] = useState(1)
   const [openId, setOpenId] = useState<string | null>(null)
+  const [editingId, setEditingId] = useState<string | null>(null)
   const [creating, setCreating] = useState(false)
   const query = useDebouncedValue(filters.search)
 
   const summary = useLabSummary()
-  const mode: LabSearchMode = results ? "results" : metric === "waiting" ? "waiting" : "all"
-  const review = results && metric !== "all" ? (metric as LabReviewFilter) : null
+  const mode: LabSearchMode = reportsView ? "results" : metric === "waiting" ? "waiting" : "all"
+  const review = reportsView && metric !== "all" ? (metric as LabReviewFilter) : null
   const { data, isPending, isFetching, error, refetch } = useLabSearch({
     query,
     mode,
@@ -127,14 +133,14 @@ export function OrdersTab({ view = "fichas" }: { view?: View }) {
     setPage(1)
   }
 
-  const metrics = (results ? RESULTADOS_METRICS : FICHAS_METRICS).map((item) => ({
-    key: item.key,
-    label: item.label,
-    value: summary.data?.[item.field],
+  const metrics = (reportsView ? LAUDOS_METRICS : FICHAS_METRICS).map(({ key, label, field }) => ({
+    key,
+    label,
+    value: summary.data?.[field],
   }))
 
   const selectMetric = (key: string) => {
-    if (!results && FICHAS_METRICS.some((item) => item.key === key && "target" in item)) {
+    if (!reportsView && FICHAS_METRICS.some((item) => item.key === key && "target" in item)) {
       void navigate(`${LABORATORY_BASE_PATH}/agendamentos`)
       return
     }
@@ -146,12 +152,12 @@ export function OrdersTab({ view = "fichas" }: { view?: View }) {
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap justify-end gap-2">
-        {!results && canConfig ? (
+        {!reportsView && canConfig ? (
           <Button variant="ghost" nativeButton={false} render={<Link to={`${LABORATORY_BASE_PATH}/catalogo`} />}>
             Catálogo
           </Button>
         ) : null}
-        {results ? null : (
+        {reportsView ? null : (
           <>
             <Button
               variant="outline"
@@ -176,7 +182,7 @@ export function OrdersTab({ view = "fichas" }: { view?: View }) {
       <Card className="gap-0 pb-0">
         <CardHeader className="pb-3.5">
           <CardTitle className="flex items-center gap-2 text-base font-semibold">
-            {results ? "Resultados" : "Fichas de pacientes"}
+            {reportsView ? "Laudos" : "Fichas de pacientes"}
             {pagination === undefined ? null : (
               <Badge variant="secondary" className="tabular-nums">
                 {pagination.total}
@@ -322,10 +328,12 @@ export function OrdersTab({ view = "fichas" }: { view?: View }) {
                 <EmptyDescription>
                   {dirty
                     ? "Nenhuma ficha corresponde aos filtros. Ajuste a busca ou limpe os filtros."
-                    : "Cadastre a primeira ficha para começar."}
+                    : reportsView
+                      ? "As fichas cadastradas em Fichas aparecem aqui."
+                      : "Cadastre a primeira ficha para começar."}
                 </EmptyDescription>
               </EmptyHeader>
-              {dirty || results ? null : (
+              {dirty || reportsView ? null : (
                 <EmptyContent>
                   <Button onClick={() => setCreating(true)}>
                     <PlusIcon data-icon="inline-start" />
@@ -343,10 +351,19 @@ export function OrdersTab({ view = "fichas" }: { view?: View }) {
                   <TableRow>
                     <TableHead className="pl-5">Ficha</TableHead>
                     <TableHead>Paciente</TableHead>
-                    <TableHead>Atendimento</TableHead>
-                    <TableHead>Situação</TableHead>
+                    {reportsView ? (
+                      <TableHead>Atualizada em</TableHead>
+                    ) : (
+                      <>
+                        <TableHead>Atendimento</TableHead>
+                        <TableHead>Situação</TableHead>
+                      </>
+                    )}
                     <TableHead>Resultado</TableHead>
-                    <TableHead className="pr-5">Laudo</TableHead>
+                    <TableHead>Laudo</TableHead>
+                    <TableHead className="pr-5 text-right">
+                      <span className="sr-only">Ações</span>
+                    </TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -364,6 +381,9 @@ export function OrdersTab({ view = "fichas" }: { view?: View }) {
                         <div className="flex flex-col">
                           <span className="flex items-center gap-1.5 font-medium">
                             {row.patient.name}
+                            {reportsView && (row.state === "CANCELADO" || row.state === "AUSENTE") ? (
+                              <Badge variant={LAB_STATE_BADGE[row.state]}>{LAB_STATE_LABEL[row.state]}</Badge>
+                            ) : null}
                             {row.hasNotes ? (
                               <StickyNoteIcon
                                 className="size-3.5 text-muted-foreground"
@@ -376,19 +396,25 @@ export function OrdersTab({ view = "fichas" }: { view?: View }) {
                           </span>
                         </div>
                       </TableCell>
-                      <TableCell>
-                        <div className="flex flex-col">
-                          <span>{LAB_LOCATION_LABEL[row.location]}</span>
-                          <span className="text-[0.8125rem] text-muted-foreground tabular-nums">
-                            {row.scheduled_for === null ? "Sem horário" : formatSlot(row.scheduled_for)}
-                          </span>
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        <Badge variant={LAB_STATE_BADGE[row.state]}>{LAB_STATE_LABEL[row.state]}</Badge>
-                      </TableCell>
+                      {reportsView ? (
+                        <TableCell className="tabular-nums">{formatInstant(row.updated_at, "dd/MM/yyyy")}</TableCell>
+                      ) : (
+                        <>
+                          <TableCell>
+                            <div className="flex flex-col">
+                              <span>{LAB_LOCATION_LABEL[row.location]}</span>
+                              <span className="text-[0.8125rem] text-muted-foreground tabular-nums">
+                                {row.scheduled_for === null ? "Sem horário" : formatSlot(row.scheduled_for)}
+                              </span>
+                            </div>
+                          </TableCell>
+                          <TableCell>
+                            <Badge variant={LAB_STATE_BADGE[row.state]}>{LAB_STATE_LABEL[row.state]}</Badge>
+                          </TableCell>
+                        </>
+                      )}
                       <TableCell>{LAB_RESULT_LABEL[row.result]}</TableCell>
-                      <TableCell className="pr-5">
+                      <TableCell>
                         <div className="flex items-center gap-2">
                           <Badge variant={LAB_REVIEW_BADGE[row.review]}>{LAB_REVIEW_LABEL[row.review]}</Badge>
                           {row.pdfs > 0 ? (
@@ -396,6 +422,32 @@ export function OrdersTab({ view = "fichas" }: { view?: View }) {
                           ) : null}
                         </div>
                       </TableCell>
+                      {reportsView ? (
+                        <TableCell className="pr-5 text-right">
+                          <OrderReportAction row={row} onOpenReports={() => setOpenId(row.id)} />
+                        </TableCell>
+                      ) : (
+                        <TableCell className="pr-5 text-right">
+                          <Tooltip>
+                            <TooltipTrigger
+                              render={
+                                <Button
+                                  variant="ghost"
+                                  size="icon-sm"
+                                  aria-label={`Editar ficha de ${row.patient.name}`}
+                                  onClick={(event) => {
+                                    event.stopPropagation()
+                                    setEditingId(row.id)
+                                  }}
+                                >
+                                  <PencilIcon />
+                                </Button>
+                              }
+                            />
+                            <TooltipContent>Editar</TooltipContent>
+                          </Tooltip>
+                        </TableCell>
+                      )}
                     </TableRow>
                   ))}
                 </TableBody>
@@ -408,7 +460,12 @@ export function OrdersTab({ view = "fichas" }: { view?: View }) {
           ) : null}
         </CardContent>
 
-        <OrderDetailsDialog orderId={openId} onOpenChange={(open) => (open ? null : setOpenId(null))} />
+        <OrderDetailsDialog
+          orderId={openId}
+          initialTab={reportsView && canSeeReports ? "laudos" : "ficha"}
+          onOpenChange={(open) => (open ? null : setOpenId(null))}
+        />
+        <OrderEditDialog order={rows.find((row) => row.id === editingId) ?? null} onClose={() => setEditingId(null)} />
         <OrderFormDialog open={creating} onOpenChange={setCreating} onSaved={(id) => setOpenId(id)} />
       </Card>
     </div>

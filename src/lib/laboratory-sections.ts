@@ -36,9 +36,9 @@ export const LABORATORY_SECTIONS: readonly LaboratorySection[] = [
     icon: AgendamentosIcon,
   },
   {
-    slug: "resultados",
-    title: "Resultados de exames",
-    description: "Acompanhe os exames e consulte o histórico de versões dos laudos.",
+    slug: "laudos",
+    title: "Laudos",
+    description: "Envie, revise e consulte os laudos em PDF.",
     icon: ResultadosIcon,
   },
   {

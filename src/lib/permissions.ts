@@ -203,6 +203,12 @@ export const LABORATORY_RELEASE_ROLES: readonly UserRole[] = [
 /** **Encaixe**: autorizar encaixe em horário lotado. Fora do acesso total. */
 export const LABORATORY_OVERBOOK_ROLES: readonly UserRole[] = ["COORDENADOR_LABORATORIO", "TESTER"]
 
+/** Editar o nome e excluir insumo/equipamento (comunicado 2026-12-24-almoxarifado): em teste, só `TESTER`. */
+export const LABORATORY_MANAGE_ROLES: readonly UserRole[] = ["TESTER"]
+
+/** Alerta de estoque baixo do laboratório no sino (`labLowStock`): em teste, só `TESTER`. */
+export const LABORATORY_ALERT_ROLES: readonly UserRole[] = ["TESTER"]
+
 /**
  * Cargos que trabalham o laboratório em **modo de teste** (sem API, tudo no `sessionStorage`, `src/lib/laboratory-sandbox.ts`).
  * O `TESTER` usa este modo para testar o prontuário; os demais cargos usam a API.
@@ -294,7 +300,7 @@ export function canAccessReports(role: UserRole) {
 }
 
 export function canSeeNotifications(role: UserRole) {
-  return NOTIFICATION_ROLES.includes(role)
+  return NOTIFICATION_ROLES.includes(role) || LABORATORY_ALERT_ROLES.includes(role)
 }
 
 export function canAccessDashboard(role: UserRole) {
