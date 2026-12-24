@@ -4,6 +4,7 @@ import type { ReviewListItem } from "@/api/prontuario"
 import { request } from "@/api/client"
 import { isLaboratorySandbox, sandboxLabLowStock } from "@/lib/laboratory-sandbox"
 import { isProntuarioSandbox, sandboxApacReviewNotifications } from "@/lib/prontuario-sandbox"
+import { sandboxReturnsToContact } from "@/lib/returns-sandbox"
 import { sandboxVaccinationNotifications, isVaccinationSandbox } from "@/lib/vaccination-sandbox"
 
 /**
@@ -124,7 +125,23 @@ export type LabLowStockDto = {
  */
 export type ApacReviewAlertDto = { count: number; items: ReviewListItem[] }
 
+/**
+ * Retorno que a recepção precisa contatar (comunicado 2026-12-24-notificacoes-retornos): sem documento, telefone nem
+ * motivo clínico.
+ */
+export type ReturnToContactDto = {
+  id: string
+  patientName: string
+  doctorName: string
+  status: "AGUARDANDO_CONTATO" | "AUSENTE"
+  /** `YYYY-MM-DD`. */
+  suggestedFrom: string
+  suggestedTo: string | null
+}
+
 export type NotificationsDto = {
+  /** Só `TESTER`; os outros recebem `null`. `items`: até 10, período sugerido mais antigo primeiro. */
+  returnsToContact?: { count: number; items: ReturnToContactDto[] } | null
   /** Lado do médico: designadas a mim e não respondidas. Só `TESTER`; os outros recebem `null`. */
   apacReviewsToAnswer?: ApacReviewAlertDto | null
   /** Lado da Regulação: respostas reenviadas e não conferidas. Só `TESTER`; os outros recebem `null`. */
@@ -153,13 +170,17 @@ export async function getNotifications(signal?: AbortSignal): Promise<Notificati
     return { total, lowStock: null, urgentApacs: null, support: null, vaccination }
   }
 
-  // O `TESTER` não chama a API: o sino dele (laboratório e pendências de APAC) sai dos dados de teste.
+  // O `TESTER` não chama a API: o sino dele (laboratório, pendências de APAC e retornos) sai dos dados de teste.
   if (isLaboratorySandbox() || isProntuarioSandbox()) {
     const labLowStock = isLaboratorySandbox() ? sandboxLabLowStock() : null
     const reviews = isProntuarioSandbox() ? sandboxApacReviewNotifications() : null
+    const returnsToContact = isProntuarioSandbox() ? sandboxReturnsToContact() : null
     const total =
-      (labLowStock?.count ?? 0) + (reviews?.apacReviewsToAnswer.count ?? 0) + (reviews?.apacReviewsToCheck.count ?? 0)
-    return { total, lowStock: null, urgentApacs: null, support: null, labLowStock, ...reviews }
+      (labLowStock?.count ?? 0) +
+      (reviews?.apacReviewsToAnswer.count ?? 0) +
+      (reviews?.apacReviewsToCheck.count ?? 0) +
+      (returnsToContact?.count ?? 0)
+    return { total, lowStock: null, urgentApacs: null, support: null, labLowStock, returnsToContact, ...reviews }
   }
 
   return request<NotificationsDto>("/notifications", { signal })

@@ -161,6 +161,18 @@ function list(store: Store, params: URLSearchParams, doctor: boolean) {
   }
 }
 
+/** Grupo `returnsToContact` do sino: quem aguarda contato ou faltou, período sugerido mais antigo primeiro. */
+export function sandboxReturnsToContact() {
+  const rows = load()
+    .returns.flatMap(({ id, patient, doctorName, status, suggestedFrom, suggestedTo }) =>
+      status === "AGUARDANDO_CONTATO" || status === "AUSENTE"
+        ? [{ id, patientName: patient.name, doctorName, status, suggestedFrom, suggestedTo }]
+        : []
+    )
+    .sort((a, b) => a.suggestedFrom.localeCompare(b.suggestedFrom))
+  return { count: rows.length, items: rows.slice(0, 10) }
+}
+
 /** Valida o "local" com as regras do contrato, na criação e na correção. */
 function placeFrom(body: Body) {
   if (body.location !== "DOMICILIO") {

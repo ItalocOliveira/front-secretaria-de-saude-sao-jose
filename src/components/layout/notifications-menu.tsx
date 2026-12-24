@@ -9,6 +9,7 @@ import {
   ClipboardCheckIcon,
   ClipboardPenIcon,
   PackageIcon,
+  PhoneCallIcon,
   SignalHighIcon,
   TriangleAlertIcon,
 } from "lucide-react"
@@ -16,6 +17,7 @@ import { Fragment, type ReactNode } from "react"
 
 import { codeOrNumber } from "@/lib/code"
 import type { ReviewListItem } from "@/api/prontuario"
+import { RETURN_STATUS_LABEL, suggestedPeriod, type ReturnsLocationState } from "@/lib/returns"
 import { REVIEW_REASON_LABEL, type DoctorReviewLocationState, type SentReviewLocationState } from "@/lib/prontuario"
 import type { LowStockItemDto, UrgentApacDto, VaccinationAlertDoseDto } from "@/api/notifications"
 import { APAC_STATUS_LABEL } from "@/lib/apac"
@@ -81,7 +83,7 @@ function VaccinationDoseItem({
 
 /**
  * Sino do header (`GET /notifications`): itens com estoque abaixo do mínimo, APACs urgentes ainda
- * na fila, pendências de APAC e vacinas atrasadas/do dia/conclusões pendentes (cada grupo vem `null` para quem não o vê). Não há "marcar como lida" — o alerta some sozinho quando o problema é resolvido. Some
+ * na fila, pendências de APAC, retornos a contatar e vacinas atrasadas/do dia/conclusões pendentes (cada grupo vem `null` para quem não o vê). Não há "marcar como lida" — o alerta some sozinho quando o problema é resolvido. Some
  * para quem não tem acesso à rota (`RECEPCIONISTA` recebe `403`).
  */
 export function NotificationsMenu() {
@@ -133,6 +135,12 @@ export function NotificationsMenu() {
       patientName: review.patientName,
     }
     void navigate("/apacs/pendencias", { state })
+  }
+
+  const openReturns = (target?: ReturnsLocationState["target"]) => {
+    // O contato é feito pela tela de retornos, na visão da recepção.
+    const state: ReturnsLocationState = { view: "RECEPCAO", target }
+    void navigate("/prontuario/retornos", { state })
   }
 
   const lowStock = data?.lowStock ?? null
@@ -260,6 +268,41 @@ export function NotificationsMenu() {
           {alert.count > alert.items.length ? (
             <DropdownMenuItem className="justify-center text-muted-foreground" onClick={() => navigate(group.path)}>
               Ver todas ({alert.count} pendências)
+            </DropdownMenuItem>
+          ) : null}
+        </DropdownMenuGroup>
+      ),
+    })
+  }
+
+  const returnsToContact = data?.returnsToContact ?? null
+  if (returnsToContact !== null && returnsToContact.count > 0) {
+    sections.push({
+      key: "returnsToContact",
+      node: (
+        <DropdownMenuGroup>
+          <DropdownMenuLabel>Retornos a contatar · {returnsToContact.count}</DropdownMenuLabel>
+          {returnsToContact.items.map((item) => (
+            <DropdownMenuItem
+              key={item.id}
+              className="items-start"
+              onClick={() => openReturns({ id: item.id, name: item.patientName })}
+            >
+              <PhoneCallIcon
+                className={cn("mt-0.5", item.status === "AUSENTE" ? "text-destructive" : "text-warning")}
+              />
+              <span className="flex min-w-0 flex-col">
+                <span className="truncate font-medium">{item.patientName}</span>
+                <span className="truncate text-xs text-muted-foreground">{item.doctorName}</span>
+                <span className="text-xs text-muted-foreground tabular-nums">
+                  {RETURN_STATUS_LABEL[item.status]} · {suggestedPeriod(item)}
+                </span>
+              </span>
+            </DropdownMenuItem>
+          ))}
+          {returnsToContact.count > returnsToContact.items.length ? (
+            <DropdownMenuItem className="justify-center text-muted-foreground" onClick={() => openReturns()}>
+              Ver retornos ({returnsToContact.count} a contatar)
             </DropdownMenuItem>
           ) : null}
         </DropdownMenuGroup>

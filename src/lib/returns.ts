@@ -43,3 +43,6 @@ export function suggestedPeriod(item: { suggestedFrom: string; suggestedTo: stri
   const from = formatReturnDay(item.suggestedFrom)
   return item.suggestedTo === null ? from : `${from} a ${formatReturnDay(item.suggestedTo)}`
 }
+
+/** `location.state` do sino: abre Retornos na visão da recepção e, com `target`, o retorno. O nome não vai para a URL. */
+export type ReturnsLocationState = { view: "RECEPCAO"; target?: { id: string; name: string } }

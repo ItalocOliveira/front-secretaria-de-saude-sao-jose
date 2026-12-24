@@ -1,6 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 
 import * as api from "@/api/returns"
+import { NOTIFICATIONS_QUERY_KEY } from "@/hooks/use-notifications"
 import { PRONTUARIO_QUERY_KEY } from "@/hooks/use-prontuario"
 
 /** Sob a chave do prontuário: restaurar o modo de teste recarrega os retornos junto. */
@@ -16,10 +17,14 @@ export const useReturns = (side: api.ReturnSide, params: api.ReturnListParams) =
 export const useReturn = (side: api.ReturnSide, id: string) =>
   useQuery({ queryKey: key(side, "detail", id), queryFn: ({ signal }) => api.getReturn(side, id, signal) })
 
-/** Com sucesso ou erro, recarrega: um `409` quer dizer que o retorno mudou. */
+/** Com sucesso ou erro, recarrega (lista e sino): um `409` quer dizer que o retorno mudou. */
 function useReturnMutation<TVariables, TData>(mutationFn: (variables: TVariables) => Promise<TData>) {
   const queryClient = useQueryClient()
-  return useMutation({ mutationFn, onSettled: () => queryClient.invalidateQueries({ queryKey: key() }) })
+  return useMutation({
+    mutationFn,
+    onSettled: () =>
+      Promise.all([key(), NOTIFICATIONS_QUERY_KEY].map((queryKey) => queryClient.invalidateQueries({ queryKey }))),
+  })
 }
 
 export const useRequestReturn = () => useReturnMutation(api.requestReturn)
