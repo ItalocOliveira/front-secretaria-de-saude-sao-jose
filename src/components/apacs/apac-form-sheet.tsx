@@ -3,7 +3,7 @@ import { CheckIcon } from "lucide-react"
 
 import { getStepErrors, INITIAL_APAC_FORM, toCreateApacPayload, type ApacFormValues } from "@/lib/apac-form"
 import type { Apac } from "@/api/apacs"
-import { samePatientName } from "@/lib/names"
+import { sameText } from "@/lib/names"
 import { canUsePatientRecord } from "@/lib/permissions"
 import { cn } from "@/lib/utils"
 import { useAttachApacPdf, useCreateApac } from "@/hooks/use-apacs"
@@ -133,7 +133,7 @@ export function ApacFormSheet({ open, onOpenChange }: { open: boolean; onOpenCha
   // O município é do paciente: quem já tem um mantém o registrado. A tela só avisa — a correção é decisão do
   // usuário, nunca automática.
   const warnKeptMunicipality = (sent: string | undefined, apac: Apac) => {
-    if (!sent || !apac.municipality || samePatientName(sent, apac.municipality)) return
+    if (!sent || !apac.municipality || sameText(sent, apac.municipality)) return
 
     const canFix = claims !== null && canUsePatientRecord(claims.role)
     toast.add({

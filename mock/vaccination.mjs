@@ -85,6 +85,8 @@ function isValidCpf(value) {
   return check(9) === Number(digits[9]) && check(10) === Number(digits[10])
 }
 
+const stripAccents = (text) => text.normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+
 const normalize = (text) =>
   String(text)
     .normalize("NFD")
@@ -354,11 +356,11 @@ export function createVaccination({ db, send, readJsonBody }) {
 
     const child = {
       id: randomUUID(),
-      name: body.name.trim().toUpperCase(),
+      name: stripAccents(body.name.trim().toUpperCase()),
       birthDate: body.birth_date,
       cpf,
       cns,
-      guardianName: body.guardian_name.trim().toUpperCase(),
+      guardianName: stripAccents(body.guardian_name.trim().toUpperCase()),
       guardianPhone: String(body.guardian_phone).replace(/\D/g, ""),
       hasAllergy: body.has_allergy,
       allergyDescription: body.has_allergy ? String(body.allergy_description).trim() : null,
@@ -381,9 +383,9 @@ export function createVaccination({ db, send, readJsonBody }) {
     const invalid = validateChild({ ...toBodyShape(child), ...body }, { creating: false })
     if (invalid) return send(res, 400, { message: invalid })
 
-    if (body.name !== undefined) child.name = body.name.trim().toUpperCase()
+    if (body.name !== undefined) child.name = stripAccents(body.name.trim().toUpperCase())
     if (body.birth_date !== undefined) child.birthDate = body.birth_date
-    if (body.guardian_name !== undefined) child.guardianName = body.guardian_name.trim().toUpperCase()
+    if (body.guardian_name !== undefined) child.guardianName = stripAccents(body.guardian_name.trim().toUpperCase())
     if (body.guardian_phone !== undefined) child.guardianPhone = String(body.guardian_phone).replace(/\D/g, "")
     if (body.has_allergy !== undefined) {
       child.hasAllergy = body.has_allergy
@@ -549,7 +551,7 @@ export function createVaccination({ db, send, readJsonBody }) {
 
   async function createProfessional(req, res) {
     const body = await readJsonBody(req)
-    const name = String(body?.name ?? "").trim()
+    const name = stripAccents(String(body?.name ?? "").trim())
     if (name === "") return send(res, 400, { message: "name é obrigatório." })
     if (store.professionals.some((entry) => normalize(entry.name) === normalize(name))) {
       return send(res, 409, { message: "Já existe um profissional com este nome." })
@@ -564,7 +566,7 @@ export function createVaccination({ db, send, readJsonBody }) {
     const body = await readJsonBody(req)
     if (!body) return send(res, 400, { message: "Corpo da requisição deve ser um objeto JSON." })
     if (body.name !== undefined) {
-      const name = String(body.name).trim()
+      const name = stripAccents(String(body.name).trim())
       if (name === "") return send(res, 400, { message: "name não pode ficar vazio." })
       if (store.professionals.some((entry) => entry.id !== professional.id && normalize(entry.name) === normalize(name))) {
         return send(res, 409, { message: "Já existe um profissional com este nome." })

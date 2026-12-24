@@ -13,7 +13,13 @@ export function firstName(fullName: string) {
   return first.split("-").map(capitalize).join("-")
 }
 
-const normalizeName = (value: string) => value.normalize("NFC").trim().replace(/\s+/g, " ").toLocaleUpperCase("pt-BR")
+/** Como a API grava nomes de pessoas: sem acento e sem cedilha (comunicado 2026-12-23). */
+export const stripAccents = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "")
 
-/** Comparação da ficha do paciente: ignora maiúsculas e espaços repetidos; acento conta. */
-export const samePatientName = (a: string, b: string) => normalizeName(a) === normalizeName(b)
+const normalizeText = (value: string) => value.normalize("NFC").trim().replace(/\s+/g, " ").toLocaleUpperCase("pt-BR")
+
+/** Ignora maiúsculas e espaços repetidos; acento conta. Para o que não é nome de pessoa (ex.: município). */
+export const sameText = (a: string, b: string) => normalizeText(a) === normalizeText(b)
+
+/** Comparação de nomes de pessoas: como a API, ignora também acentos e cedilha. */
+export const samePersonName = (a: string, b: string) => sameText(stripAccents(a), stripAccents(b))

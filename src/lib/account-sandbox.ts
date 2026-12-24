@@ -3,6 +3,7 @@
  * foto ficam no `sessionStorage`, presos ao login; senha nunca é guardada e o que se pergunta ao assistente é
  * descartado.
  */
+import { stripAccents } from "@/lib/names"
 import type { AuthenticatedUser } from "@/api/auth"
 import type { FaqItem } from "@/api/assistant"
 import { API_BLOCKED_ROLES } from "@/lib/permissions"
@@ -54,7 +55,7 @@ export function applySandboxProfile(user: AuthenticatedUser): AuthenticatedUser 
 export const sandboxOwnAvatarUrl = () => readOverrides().avatarUrl ?? null
 
 export function sandboxUpdateName(name: string) {
-  const upper = name.trim().toLocaleUpperCase("pt-BR")
+  const upper = stripAccents(name.trim()).toLocaleUpperCase("pt-BR")
   saveOverrides({ name: upper })
   return { name: upper, nameChangeAvailableAt: new Date().toISOString() }
 }
