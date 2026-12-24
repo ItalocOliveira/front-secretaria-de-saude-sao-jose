@@ -6,6 +6,8 @@ import {
   BellIcon,
   BellOffIcon,
   CalendarClockIcon,
+  ClipboardCheckIcon,
+  ClipboardPenIcon,
   PackageIcon,
   SignalHighIcon,
   TriangleAlertIcon,
@@ -13,6 +15,8 @@ import {
 import { Fragment, type ReactNode } from "react"
 
 import { codeOrNumber } from "@/lib/code"
+import type { ReviewListItem } from "@/api/prontuario"
+import { REVIEW_REASON_LABEL, type DoctorReviewLocationState, type SentReviewLocationState } from "@/lib/prontuario"
 import type { LowStockItemDto, UrgentApacDto, VaccinationAlertDoseDto } from "@/api/notifications"
 import { APAC_STATUS_LABEL } from "@/lib/apac"
 import { useCatalogLabels } from "@/hooks/use-catalog"
@@ -77,7 +81,7 @@ function VaccinationDoseItem({
 
 /**
  * Sino do header (`GET /notifications`): itens com estoque abaixo do mínimo, APACs urgentes ainda
- * na fila e vacinas atrasadas/do dia/conclusões pendentes (cada grupo vem `null` para quem não o vê). Não há "marcar como lida" — o alerta some sozinho quando o problema é resolvido. Some
+ * na fila, pendências de APAC e vacinas atrasadas/do dia/conclusões pendentes (cada grupo vem `null` para quem não o vê). Não há "marcar como lida" — o alerta some sozinho quando o problema é resolvido. Some
  * para quem não tem acesso à rota (`RECEPCIONISTA` recebe `403`).
  */
 export function NotificationsMenu() {
@@ -113,6 +117,22 @@ export function NotificationsMenu() {
     // A listagem aceita um `status` por vez: abre no primeiro da fila (hoje `PENDENTE`).
     const state: ApacsLocationState = { priority: "URGENTE", status: data?.urgentApacs?.statuses[0] ?? "PENDENTE" }
     void navigate("/apacs", { state })
+  }
+
+  const openReviewToAnswer = (review: ReviewListItem) => {
+    const state: DoctorReviewLocationState = { reviewId: review.id }
+    void navigate("/prontuario/pendencias", { state })
+  }
+
+  const openReviewToCheck = (review: ReviewListItem) => {
+    // Nome do paciente vai no `state`, não na URL.
+    const code = codeOrNumber(review.protocolCode, review.protocol, "APAC nº ")
+    const state: SentReviewLocationState = {
+      apacId: review.apacId,
+      label: `${code} · ${review.patientName}`,
+      patientName: review.patientName,
+    }
+    void navigate("/apacs/pendencias", { state })
   }
 
   const lowStock = data?.lowStock ?? null
@@ -181,6 +201,65 @@ export function NotificationsMenu() {
               onClick={() => navigate("/laboratorio/almoxarifado")}
             >
               Ver almoxarifado ({labLowStock.count} insumos)
+            </DropdownMenuItem>
+          ) : null}
+        </DropdownMenuGroup>
+      ),
+    })
+  }
+
+  const reviewGroups = [
+    {
+      key: "apacReviewsToAnswer",
+      title: "Pendências para responder",
+      alert: data?.apacReviewsToAnswer,
+      icon: ClipboardPenIcon,
+      iconClass: "text-warning",
+      path: "/prontuario/pendencias",
+      onOpen: openReviewToAnswer,
+    },
+    {
+      key: "apacReviewsToCheck",
+      title: "Respostas para conferir",
+      alert: data?.apacReviewsToCheck,
+      icon: ClipboardCheckIcon,
+      iconClass: "text-success",
+      path: "/apacs/pendencias",
+      onOpen: openReviewToCheck,
+    },
+  ]
+
+  for (const group of reviewGroups) {
+    const alert = group.alert
+    if (!alert || alert.count === 0) continue
+    sections.push({
+      key: group.key,
+      node: (
+        <DropdownMenuGroup>
+          <DropdownMenuLabel>
+            {group.title} · {alert.count}
+          </DropdownMenuLabel>
+          {alert.items.map((review) => (
+            <DropdownMenuItem key={review.id} className="items-start" onClick={() => group.onOpen(review)}>
+              <group.icon className={cn("mt-0.5", group.iconClass)} />
+              <span className="flex min-w-0 flex-col">
+                <span className="truncate font-medium">
+                  <span className="text-muted-foreground tabular-nums">
+                    {codeOrNumber(review.protocolCode, review.protocol, "#")}
+                  </span>{" "}
+                  · {review.patientName}
+                </span>
+                <span className="truncate text-xs text-muted-foreground">{procedureLabel(review.procedure)}</span>
+                <span className="truncate text-xs text-muted-foreground">
+                  {review.priority === "URGENTE" ? "Urgente · " : ""}
+                  {REVIEW_REASON_LABEL[review.reason]} {waitingFor(review.respondedAt ?? review.requestedAt)}
+                </span>
+              </span>
+            </DropdownMenuItem>
+          ))}
+          {alert.count > alert.items.length ? (
+            <DropdownMenuItem className="justify-center text-muted-foreground" onClick={() => navigate(group.path)}>
+              Ver todas ({alert.count} pendências)
             </DropdownMenuItem>
           ) : null}
         </DropdownMenuGroup>

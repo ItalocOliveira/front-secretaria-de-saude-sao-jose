@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react"
 import { SendIcon } from "lucide-react"
+import { useLocation } from "react-router"
 
 import type { DoctorReviewState, ReviewDetail } from "@/api/prontuario"
 import { useDebouncedValue } from "@/hooks/use-debounced-value"
@@ -17,7 +18,9 @@ import {
   REVIEW_REASON_LABEL,
   REVIEW_STATE_BADGE,
   REVIEW_STATE_LABEL,
+  type DoctorReviewLocationState,
 } from "@/lib/prontuario"
+import { Message } from "@/components/prontuario/apac-review-history"
 import { Attachments } from "@/components/prontuario/attachments"
 import { ConfirmButton, ErrorAlert, ListSkeleton } from "@/components/prontuario/shared"
 import { ListPagination } from "@/components/list-pagination"
@@ -27,6 +30,7 @@ import { Card, CardContent } from "@/components/ui/card"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty"
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field"
+import { Separator } from "@/components/ui/separator"
 import { Spinner } from "@/components/ui/spinner"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Textarea } from "@/components/ui/textarea"
@@ -124,20 +128,28 @@ function ReviewBody({ id }: { id: string }) {
     <div className="flex flex-col gap-4">
       <ErrorAlert error={read.error} />
       {review.statusMessage === null ? null : <p className="text-sm font-medium">{review.statusMessage}</p>}
-      <div className="flex flex-col gap-1 rounded-lg border p-3">
-        <span className="text-sm font-medium">
-          {REVIEW_REASON_LABEL[review.reason]} · pedido por {review.requestedByName} em{" "}
-          {formatProntuarioInstant(review.requestedAt)}
-        </span>
-        <p className="text-sm whitespace-pre-wrap">{review.request}</p>
+      <div className="flex flex-col gap-3">
+        <p className="text-sm text-muted-foreground">{REVIEW_REASON_LABEL[review.reason]}</p>
+        <Message
+          emphasis
+          kind="Pedido"
+          from={review.requestedByName}
+          fromRole="Regulação"
+          photo={review.requestedByAvatarUrl}
+          to="você"
+          at={formatProntuarioInstant(review.requestedAt)}
+          text={review.request}
+        >
+          <Attachments
+            reviewId={review.id}
+            side="PEDIDO"
+            openAs="RESPOSTA"
+            attachments={review.attachments}
+            canAttach={false}
+          />
+        </Message>
       </div>
-      <Attachments
-        reviewId={review.id}
-        side="PEDIDO"
-        openAs="RESPOSTA"
-        attachments={review.attachments}
-        canAttach={false}
-      />
+      <Separator />
       <ResponseForm review={review} />
     </div>
   )
@@ -146,7 +158,21 @@ function ReviewBody({ id }: { id: string }) {
 export function DoctorReviewsTab() {
   const [state, setState] = useState<DoctorReviewState>("OPEN")
   const [page, setPage] = useState(1)
-  const [selected, setSelected] = useState<string | null>(null)
+  const location = useLocation()
+  const fromBell = (location.state as DoctorReviewLocationState | null)?.reviewId ?? null
+  const [locationKey, setLocationKey] = useState(location.key)
+  const [selected, setSelected] = useState<string | null>(fromBell)
+
+  // Clique no sino já estando na tela: ajuste durante o render, sem `useEffect`.
+  if (location.key !== locationKey) {
+    setLocationKey(location.key)
+    if (fromBell !== null) {
+      setState("OPEN")
+      setPage(1)
+      setSelected(fromBell)
+    }
+  }
+
   const queue = useDoctorReviews({ state, page })
   const current = queue.data?.data.find((item) => item.id === selected)
 

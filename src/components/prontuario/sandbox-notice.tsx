@@ -2,6 +2,7 @@ import { useQueryClient } from "@tanstack/react-query"
 import { FlaskConicalIcon, RotateCcwIcon } from "lucide-react"
 
 import { useSession } from "@/hooks/use-session"
+import { NOTIFICATIONS_QUERY_KEY } from "@/hooks/use-notifications"
 import { PRONTUARIO_QUERY_KEY } from "@/hooks/use-prontuario"
 import { PRONTUARIO_SANDBOX_ROLES } from "@/lib/permissions"
 import { resetProntuarioSandbox } from "@/lib/prontuario-sandbox"
@@ -41,6 +42,7 @@ export function ProntuarioSandboxNotice() {
           onConfirm={() => {
             resetProntuarioSandbox()
             void queryClient.resetQueries({ queryKey: PRONTUARIO_QUERY_KEY })
+            void queryClient.invalidateQueries({ queryKey: NOTIFICATIONS_QUERY_KEY })
           }}
         />
       </AlertDescription>

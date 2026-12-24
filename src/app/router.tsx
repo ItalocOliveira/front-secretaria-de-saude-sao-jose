@@ -36,7 +36,7 @@ import { DoctorReviewsTab } from "@/components/prontuario/doctor-reviews-tab"
 import { ExamsTab } from "@/components/prontuario/exams-tab"
 import { ApacReviewsPage } from "@/pages/apac-reviews-page"
 import { PRONTUARIO_DEFAULT_PATH } from "@/lib/prontuario-sections"
-import { DoctorReturnsTab } from "@/components/prontuario/returns-tab"
+import { ReturnsTab } from "@/components/prontuario/returns-tab"
 import { ReturnsPage } from "@/pages/returns-page"
 import { ReportsPage } from "@/pages/reports-page"
 import { UsersPage } from "@/pages/users-page"
@@ -115,22 +115,37 @@ export const router = createBrowserRouter([
                 element: <RequireRole allowed={PRONTUARIO_ROLES} />,
                 children: [
                   { path: "/apacs/pendencias", element: <ApacReviewsPage />, errorElement: <RouteErrorBoundary /> },
+                ],
+              },
+              {
+                // Médico e recepção; as páginas só do médico têm a própria guarda.
+                element: <RequireRole allowed={[...PRONTUARIO_ROLES, ...RETURN_RECEPTION_ROLES]} />,
+                children: [
                   {
                     path: "/prontuario",
                     element: <ProntuarioPage />,
                     errorElement: <RouteErrorBoundary />,
                     children: [
                       { index: true, element: <Navigate to={PRONTUARIO_DEFAULT_PATH} replace /> },
-                      { path: "exames", element: <ExamsTab /> },
-                      { path: "pendencias", element: <DoctorReviewsTab /> },
-                      { path: "retornos", element: <DoctorReturnsTab /> },
+                      {
+                        element: <RequireRole allowed={PRONTUARIO_ROLES} />,
+                        children: [
+                          { path: "exames", element: <ExamsTab /> },
+                          { path: "pendencias", element: <DoctorReviewsTab /> },
+                        ],
+                      },
+                      { path: "retornos", element: <ReturnsTab /> },
                     ],
                   },
                 ],
               },
               {
                 element: <RequireRole allowed={RETURN_RECEPTION_ROLES} />,
-                children: [{ path: "/retornos", element: <ReturnsPage />, errorElement: <RouteErrorBoundary /> }],
+                children: [
+                  { path: "/prontuario/agendamentos", element: <ReturnsPage />, errorElement: <RouteErrorBoundary /> },
+                  // Endereço antigo, de quando a tela era um módulo à parte.
+                  { path: "/retornos", element: <Navigate to="/prontuario/agendamentos" replace /> },
+                ],
               },
               {
                 element: <RequireRole allowed={LABORATORY_ROLES} />,

@@ -1,11 +1,15 @@
 import { useState } from "react"
-import { ClipboardListIcon, FileSearchIcon } from "lucide-react"
+import type { DateRange } from "react-day-picker"
+import { format } from "date-fns"
+import { ClipboardListIcon, FileSearchIcon, SearchIcon, SlidersHorizontalIcon, XIcon } from "lucide-react"
 
 import { codeOrNumber, isNumberOrCode } from "@/lib/code"
+import { MAX_SEARCH_LENGTH } from "@/api/pagination"
 import type { LabReportQueueItem, LabReportQueueParams } from "@/api/prontuario"
 import { useDebouncedValue } from "@/hooks/use-debounced-value"
 import { useDoctorReports } from "@/hooks/use-prontuario"
 import { ANALYSIS_STATUS_BADGE, ANALYSIS_STATUS_LABEL, formatProntuarioInstant } from "@/lib/prontuario"
+import { DateRangePicker } from "@/components/apacs/date-range-picker"
 import { EvolutionsSheet } from "@/components/prontuario/evolutions-sheet"
 import { ReportDialog } from "@/components/prontuario/report-dialog"
 import { ErrorAlert, ListSkeleton } from "@/components/prontuario/shared"
@@ -14,12 +18,19 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty"
-import { Field, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
+import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@/components/ui/input-group"
 import { NativeSelect, NativeSelectOption } from "@/components/ui/native-select"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 
-const EMPTY_FILTERS = { search: "", document: "", order: "", read: "", analysis: "", from: "", to: "" }
+const EMPTY_FILTERS = {
+  search: "",
+  document: "",
+  order: "",
+  read: "",
+  analysis: "",
+  period: undefined as DateRange | undefined,
+}
 
 const COUNTERS = [
   ["unread", "Não visualizados"],
@@ -28,11 +39,14 @@ const COUNTERS = [
   ["analyzed", "Analisados"],
 ] as const
 
+const toDay = (date: Date | undefined) => (date === undefined ? undefined : format(date, "yyyy-MM-dd"))
+
 export function ExamsTab() {
   const [filters, setFilters] = useState(EMPTY_FILTERS)
   const [page, setPage] = useState(1)
   const [report, setReport] = useState<LabReportQueueItem | null>(null)
   const [patient, setPatient] = useState<{ id: string; name: string } | null>(null)
+  const [showFilters, setShowFilters] = useState(false)
   const search = useDebouncedValue(filters.search.trim())
   // O contrato só aceita o documento completo (CPF de 11 ou CNS de 15 dígitos).
   const digits = filters.document.replace(/\D/g, "")
@@ -45,15 +59,18 @@ export function ExamsTab() {
     order: isNumberOrCode(filters.order.trim()) ? filters.order.trim() : undefined,
     read: (filters.read || undefined) as LabReportQueueParams["read"],
     analysis: (filters.analysis || undefined) as LabReportQueueParams["analysis"],
-    from: filters.from || undefined,
-    to: filters.to || undefined,
+    from: toDay(filters.period?.from),
+    to: toDay(filters.period?.to),
   }
   const queue = useDoctorReports(params)
 
-  const set = (field: keyof typeof EMPTY_FILTERS) => (event: { target: { value: string } }) => {
-    setFilters((current) => ({ ...current, [field]: event.target.value }))
+  const patch = (partial: Partial<typeof EMPTY_FILTERS>) => {
+    setFilters((current) => ({ ...current, ...partial }))
     setPage(1)
   }
+  // Os que ficam recolhidos: o botão mostra quantos estão em uso.
+  const hiddenCount = [filters.document, filters.order, filters.period].filter(Boolean).length
+  const dirty = hiddenCount > 0 || filters.search !== "" || filters.read !== "" || filters.analysis !== ""
 
   return (
     <div className="flex flex-col gap-5">
@@ -68,65 +85,115 @@ export function ExamsTab() {
         ))}
       </div>
 
-      <div className="grid gap-3 *:min-w-0 sm:grid-cols-2 lg:grid-cols-4">
-        <Field>
-          <FieldLabel htmlFor="exames-paciente">Paciente</FieldLabel>
-          <Input id="exames-paciente" value={filters.search} onChange={set("search")} />
-        </Field>
-        <Field>
-          <FieldLabel htmlFor="exames-documento">CPF ou CNS completo</FieldLabel>
-          <Input
-            id="exames-documento"
-            inputMode="numeric"
-            autoComplete="off"
-            maxLength={20}
-            value={filters.document}
-            onChange={set("document")}
-          />
-        </Field>
-        <Field>
-          <FieldLabel htmlFor="exames-ficha">Ficha (código ou número)</FieldLabel>
-          <Input id="exames-ficha" autoComplete="off" maxLength={20} value={filters.order} onChange={set("order")} />
-        </Field>
-        <Field>
-          <FieldLabel htmlFor="exames-leitura">Leitura</FieldLabel>
-          <NativeSelect id="exames-leitura" className="w-full" value={filters.read} onChange={set("read")}>
-            <NativeSelectOption value="">Todos</NativeSelectOption>
+      <ErrorAlert error={queue.error} title="Não foi possível carregar os exames" />
+
+      <Card className="gap-0">
+        <CardHeader className="pb-3.5">
+          <CardTitle className="flex items-center gap-2 text-base font-semibold">
+            Laudos liberados
+            {queue.data === undefined ? null : (
+              <Badge variant="secondary" className="tabular-nums">
+                {queue.data.pagination.total}
+              </Badge>
+            )}
+          </CardTitle>
+        </CardHeader>
+
+        <div className="flex flex-wrap items-center gap-2.5 px-4 pb-4">
+          <InputGroup className="min-w-0 flex-[1_1_240px]">
+            <InputGroupAddon>
+              <SearchIcon />
+            </InputGroupAddon>
+            <InputGroupInput
+              type="search"
+              aria-label="Buscar pelo nome do paciente"
+              placeholder="Buscar pelo nome do paciente"
+              autoComplete="off"
+              maxLength={MAX_SEARCH_LENGTH}
+              value={filters.search}
+              onChange={(event) => patch({ search: event.target.value })}
+            />
+            {filters.search ? (
+              <InputGroupAddon align="inline-end">
+                <InputGroupButton size="icon-xs" aria-label="Limpar busca" onClick={() => patch({ search: "" })}>
+                  <XIcon />
+                </InputGroupButton>
+              </InputGroupAddon>
+            ) : null}
+          </InputGroup>
+
+          <NativeSelect
+            aria-label="Filtrar pela leitura"
+            value={filters.read}
+            onChange={(event) => patch({ read: event.target.value })}
+          >
+            <NativeSelectOption value="">Toda leitura</NativeSelectOption>
             <NativeSelectOption value="UNREAD">Não visualizados</NativeSelectOption>
             <NativeSelectOption value="READ">Visualizados</NativeSelectOption>
           </NativeSelect>
-        </Field>
-        <Field>
-          <FieldLabel htmlFor="exames-analise">Análise</FieldLabel>
-          <NativeSelect id="exames-analise" className="w-full" value={filters.analysis} onChange={set("analysis")}>
-            <NativeSelectOption value="">Todas</NativeSelectOption>
+
+          <NativeSelect
+            aria-label="Filtrar pela análise"
+            value={filters.analysis}
+            onChange={(event) => patch({ analysis: event.target.value })}
+          >
+            <NativeSelectOption value="">Toda análise</NativeSelectOption>
             <NativeSelectOption value="PENDING">Pendentes</NativeSelectOption>
             <NativeSelectOption value="ANALYZED">Analisados</NativeSelectOption>
           </NativeSelect>
-        </Field>
-        <Field>
-          <FieldLabel htmlFor="exames-de">Liberado de</FieldLabel>
-          <Input id="exames-de" type="date" value={filters.from} onChange={set("from")} />
-        </Field>
-        <Field>
-          <FieldLabel htmlFor="exames-ate">Liberado até</FieldLabel>
-          <Input id="exames-ate" type="date" value={filters.to} onChange={set("to")} />
-        </Field>
-        <Button
-          variant="outline"
-          className="self-end"
-          onClick={() => {
-            setFilters(EMPTY_FILTERS)
-            setPage(1)
-          }}
-        >
-          Limpar filtros
-        </Button>
-      </div>
 
-      <ErrorAlert error={queue.error} title="Não foi possível carregar os exames" />
+          <Button variant="outline" aria-expanded={showFilters} onClick={() => setShowFilters(!showFilters)}>
+            <SlidersHorizontalIcon data-icon="inline-start" />
+            Filtros{hiddenCount > 0 ? ` (${hiddenCount})` : ""}
+          </Button>
 
-      <Card>
+          {dirty ? (
+            <Button
+              variant="ghost"
+              onClick={() => {
+                setFilters(EMPTY_FILTERS)
+                setPage(1)
+              }}
+            >
+              <XIcon data-icon="inline-start" />
+              Limpar filtros
+            </Button>
+          ) : null}
+        </div>
+
+        {showFilters ? (
+          <div className="flex flex-wrap items-center gap-2.5 border-y bg-muted/25 px-4 py-3">
+            <Input
+              aria-label="CPF ou CNS completo"
+              placeholder="CPF ou CNS completo"
+              inputMode="numeric"
+              autoComplete="off"
+              maxLength={20}
+              className="w-full sm:w-56"
+              value={filters.document}
+              onChange={(event) => patch({ document: event.target.value })}
+            />
+            <Input
+              aria-label="Ficha (código ou número)"
+              placeholder="Ficha (código ou número)"
+              autoComplete="off"
+              maxLength={20}
+              className="w-full sm:w-56"
+              value={filters.order}
+              onChange={(event) => patch({ order: event.target.value })}
+            />
+            <div className="w-full sm:w-64">
+              <DateRangePicker
+                value={filters.period}
+                placeholder="Período de liberação"
+                onValueChange={(period) => patch({ period })}
+              />
+            </div>
+          </div>
+        ) : (
+          <div className="border-b" />
+        )}
+
         <CardContent>
           {queue.data === undefined ? (
             queue.error === null ? (
