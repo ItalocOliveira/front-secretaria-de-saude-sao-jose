@@ -54,18 +54,11 @@ export type ItemDto = {
   image_url?: string
 }
 
-/**
- * `amount` é opcional, inteiro de 0 a 1.000.000 — omitido ou `0` cria o produto
- * sem estoque (sem movimento no histórico). Se vier `> 0`, a API cria uma
- * `ENTRADA` automática (`destination: "Estoque inicial"`) com a descrição
- * `"<usuário> cadastrou o item <NOME> no estoque com N unidades."`.
- * `404` `"Usuário não encontrado."` se quem está logado não existe mais no município.
- */
+/** Sem `amount`: o item nasce zerado e sem histórico (comunicado 2026-12-24-almoxarifado). */
 export type CreateItemPayload = {
   name: string
   description?: string
   type: ItemType
-  amount?: number
   /** Inteiro de 0 a 1.000.000, opcional (padrão `0` = sem alerta de estoque baixo). */
   min_amount?: number
 }

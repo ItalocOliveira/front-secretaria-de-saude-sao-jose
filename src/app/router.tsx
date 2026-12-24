@@ -143,7 +143,9 @@ export const router = createBrowserRouter([
                       { index: true, element: <LaboratoryIndexRedirect /> },
                       { path: "fichas", element: <OrdersTab view="fichas" /> },
                       { path: "agendamentos", element: <LaboratoryAgendaTab /> },
-                      { path: "resultados", element: <OrdersTab view="resultados" /> },
+                      { path: "laudos", element: <OrdersTab view="laudos" /> },
+                      // Endereço antigo da tela.
+                      { path: "resultados", element: <Navigate to="../laudos" replace /> },
                       {
                         element: <RequireRole allowed={LABORATORY_CONFIG_ROLES} />,
                         children: [{ path: "catalogo", element: <CatalogTab /> }],

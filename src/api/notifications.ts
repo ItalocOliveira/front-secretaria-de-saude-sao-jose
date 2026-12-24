@@ -1,6 +1,7 @@
 import type { ApacStatus } from "@/lib/apac"
 import type { ItemType } from "@/lib/itens"
 import { request } from "@/api/client"
+import { isLaboratorySandbox, sandboxLabLowStock } from "@/lib/laboratory-sandbox"
 import { sandboxVaccinationNotifications, isVaccinationSandbox } from "@/lib/vaccination-sandbox"
 
 /**
@@ -101,7 +102,23 @@ export type VaccinationNotificationsDto = {
   pendingConclusion: { count: number; items: { child_id: string; child_name: string }[] }
 }
 
+/** Comunicado 2026-12-24-almoxarifado: `amount` é o saldo utilizável (lote vencido não conta). */
+export type LabLowStockDto = {
+  count: number
+  items: {
+    id: string
+    name: string
+    protocol_number: number
+    unit: string
+    amount: number
+    expired_amount: number
+    min_amount: number
+  }[]
+}
+
 export type NotificationsDto = {
+  /** Só `TESTER`; os outros cargos recebem `null` (e `undefined` numa API anterior). */
+  labLowStock?: LabLowStockDto | null
   /** Número do badge: soma só os grupos que o cargo enxerga — `support` não conta. */
   total: number
   /** `null` para `MEDICO`/`ENFERMEIRO`. `items`: até 10, os de menor quantidade primeiro. `count` é o total. */
@@ -122,6 +139,12 @@ export async function getNotifications(signal?: AbortSignal): Promise<Notificati
     const vaccination = sandboxVaccinationNotifications()
     const total = vaccination.overdue.count + vaccination.today.count + vaccination.pendingConclusion.count
     return { total, lowStock: null, urgentApacs: null, support: null, vaccination }
+  }
+
+  // O `TESTER` não chama a API: o sino dele é o do laboratório, calculado com os dados de teste.
+  if (isLaboratorySandbox()) {
+    const labLowStock = sandboxLabLowStock()
+    return { total: labLowStock.count, lowStock: null, urgentApacs: null, support: null, labLowStock }
   }
 
   return request<NotificationsDto>("/notifications", { signal })

@@ -1,5 +1,5 @@
 import { useState } from "react"
-import { ArrowDownToLineIcon, ArrowUpFromLineIcon, EyeIcon, PencilIcon, PlusIcon } from "lucide-react"
+import { ArrowDownToLineIcon, ArrowUpFromLineIcon, EyeIcon, PencilIcon, Trash2Icon, PlusIcon } from "lucide-react"
 
 import type { LabStockItem } from "@/api/laboratory"
 import { MAX_NAME_LENGTH } from "@/lib/field-limits"
@@ -13,6 +13,8 @@ import {
 } from "@/lib/laboratory"
 import {
   useCreateLabStockItem,
+  useDeleteLabStockItem,
+  useEditLabStockItem,
   useLabStock,
   useLabStockHistory,
   useMoveLabStock,
@@ -24,6 +26,7 @@ import { useLabAccess } from "@/hooks/use-laboratory-access"
 import { StockStats } from "@/components/laboratory/stock-stats"
 import { LabStockItemDialog } from "@/components/laboratory/stock-item-dialog"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
+import { ConfirmButton } from "@/components/prontuario/shared"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -53,6 +56,8 @@ function ItemDialog({
   const [values, setValues] = useState<{ name: string; unit: string; shelf: string; minimum: string } | null>(null)
   const create = useCreateLabStockItem()
   const update = useUpdateLabStockItem()
+  const edit = useEditLabStockItem()
+  const { manage } = useLabAccess()
   const current = values ?? {
     name: item?.name ?? "",
     unit: item?.labStock.unit ?? "",
@@ -60,11 +65,13 @@ function ItemDialog({
     minimum: String(item?.labStock.minimum ?? 0),
   }
   const patch = (partial: Partial<typeof current>) => setValues({ ...current, ...partial })
-  const pending = create.isPending || update.isPending
+  const pending = create.isPending || update.isPending || edit.isPending
+  const nameEditable = item === null || manage
 
   const close = () => {
     create.reset()
     update.reset()
+    edit.reset()
     setValues(null)
     onOpenChange(false)
   }
@@ -77,6 +84,11 @@ function ItemDialog({
     }
     if (item === null) {
       create.mutate({ name: current.name.trim(), ...settings }, { onSuccess: () => done("Insumo cadastrado") })
+    } else if (manage) {
+      edit.mutate(
+        { id: item.id, name: current.name.trim(), ...settings },
+        { onSuccess: () => done("Insumo atualizado") }
+      )
     } else {
       update.mutate({ id: item.id, ...settings }, { onSuccess: () => done("Insumo atualizado") })
     }
@@ -88,9 +100,9 @@ function ItemDialog({
         <DialogHeader>
           <DialogTitle>{item === null ? "Novo insumo" : `Editar ${item.name}`}</DialogTitle>
         </DialogHeader>
-        <MutationError error={create.error ?? update.error} title="Não foi possível salvar" />
+        <MutationError error={create.error ?? update.error ?? edit.error} title="Não foi possível salvar" />
         <FieldGroup>
-          {item === null ? (
+          {nameEditable ? (
             <Field>
               <FieldLabel htmlFor="lab-insumo-nome">Nome</FieldLabel>
               <Input
@@ -99,7 +111,9 @@ function ItemDialog({
                 value={current.name}
                 onChange={(event) => patch({ name: event.target.value })}
               />
-              <FieldDescription>O saldo começa zerado: só entradas e saídas o alteram.</FieldDescription>
+              {item === null ? (
+                <FieldDescription>O saldo começa zerado: só entradas e saídas o alteram.</FieldDescription>
+              ) : null}
             </Field>
           ) : null}
           <div className="grid grid-cols-2 gap-4">
@@ -143,7 +157,7 @@ function ItemDialog({
               </Button>
             }
           />
-          <Button disabled={pending || (item === null && current.name.trim() === "")} onClick={submit}>
+          <Button disabled={pending || (nameEditable && current.name.trim() === "")} onClick={submit}>
             {pending ? <Spinner data-icon="inline-start" /> : null}
             Salvar
           </Button>
@@ -295,6 +309,8 @@ function ItemsList() {
   const { data, isPending, error } = useLabStock()
   const [editing, setEditing] = useState<LabStockItem | "new" | null>(null)
   const [moving, setMoving] = useState<{ item: LabStockItem; operation: LabStockOperation } | null>(null)
+  const { manage: canManage } = useLabAccess()
+  const remove = useDeleteLabStockItem()
   const [viewingId, setViewingId] = useState<string | null>(null)
   const { config: canConfig } = useLabAccess()
   const today = nowInFortaleza().slice(0, 10)
@@ -341,7 +357,7 @@ function ItemsList() {
                   const balance = balanceOf(item)
                   const low = item.labStock.minimum > 0 && balance < item.labStock.minimum
                   return (
-                    <TableRow key={item.id}>
+                    <TableRow key={item.id} className="cursor-pointer" onClick={() => setViewingId(item.id)}>
                       <TableCell className="pl-5 tabular-nums">{item.protocol_number}</TableCell>
                       <TableCell>
                         <div className="flex flex-col">
@@ -370,7 +386,7 @@ function ItemsList() {
                         </ul>
                       </TableCell>
                       <TableCell className="pr-5">
-                        <div className="flex justify-end gap-1">
+                        <div className="flex justify-end gap-1" onClick={(event) => event.stopPropagation()}>
                           <Button size="sm" variant="outline" onClick={() => setMoving({ item, operation: "ENTRADA" })}>
                             <ArrowDownToLineIcon data-icon="inline-start" />
                             Entrada
@@ -396,6 +412,30 @@ function ItemsList() {
                             >
                               <PencilIcon />
                             </Button>
+                          ) : null}
+                          {canManage ? (
+                            <ConfirmButton
+                              trigger={
+                                <Button
+                                  size="icon-sm"
+                                  variant="ghost"
+                                  aria-label={`Excluir ${item.name}`}
+                                  disabled={remove.isPending}
+                                >
+                                  <Trash2Icon />
+                                </Button>
+                              }
+                              title={`Excluir ${item.name}?`}
+                              description="Só dá para excluir um insumo sem nenhuma movimentação."
+                              action="Excluir"
+                              onConfirm={() =>
+                                remove.mutate(item.id, {
+                                  onSuccess: () => toast.add({ title: "Insumo excluído" }),
+                                  onError: (error) =>
+                                    toast.add({ title: "Não foi possível excluir", description: error.message }),
+                                })
+                              }
+                            />
                           ) : null}
                         </div>
                       </TableCell>

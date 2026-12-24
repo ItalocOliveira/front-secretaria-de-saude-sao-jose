@@ -90,6 +90,7 @@ export const LAB_EVENT_LABEL: Record<string, string> = {
   LAUDO_LIBERADO: "Laudo liberado",
   LAUDO_RETIFICADO: "Laudo retificado",
   LAUDO_DEVOLVIDO: "Laudo devolvido",
+  ENDERECO_ALTERADO: "Endereço alterado",
   LINK_LAUDO_SOLICITADO: "PDF do laudo aberto",
   PDF_CARREGADO: "Conteúdo do PDF conferido",
 }
@@ -133,10 +134,10 @@ export function formatSlot(value: string | null | undefined): string {
 }
 
 /** Data e hora de um instante ISO (`created_at`, `confirmed_at`...). */
-export function formatInstant(value: string | null | undefined): string {
+export function formatInstant(value: string | null | undefined, pattern = "dd/MM/yyyy HH:mm"): string {
   if (value === null || value === undefined || value === "") return "—"
   const date = new Date(value)
-  return Number.isNaN(date.getTime()) ? "—" : format(date, "dd/MM/yyyy HH:mm")
+  return Number.isNaN(date.getTime()) ? "—" : format(date, pattern)
 }
 
 export function formatDayLab(value: string | null | undefined): string {

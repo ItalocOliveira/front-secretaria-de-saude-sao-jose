@@ -1,15 +1,25 @@
 import { useState, type ReactNode } from "react"
 
 import type { ReturnDetail, ReturnSide } from "@/api/returns"
-import { useCancelReturn, useRegisterAttendance, useReturn, useScheduleReturn } from "@/hooks/use-returns"
+import {
+  useCancelReturn,
+  useRegisterAttendance,
+  useReturn,
+  useScheduleReturn,
+  useUpdateReturnAddress,
+} from "@/hooks/use-returns"
 import { dayInFortaleza, formatProntuarioInstant, todayInFortaleza } from "@/lib/prontuario"
+import { addressValues, formatVisit, isVisitComplete, toVisit } from "@/lib/address"
 import {
   RETURN_ACTION_LABEL,
   RETURN_MAX_NOTES,
+  RETURN_MAX_UNIT,
   RETURN_STATUS_BADGE,
   RETURN_STATUS_LABEL,
   suggestedPeriod,
+  returnPlace,
 } from "@/lib/returns"
+import { AddressFields } from "@/components/address-fields"
 import { CopyValue } from "@/components/copy-value"
 import { ConfirmButton, ErrorAlert, ListSkeleton } from "@/components/prontuario/shared"
 import { Badge } from "@/components/ui/badge"
@@ -120,6 +130,82 @@ function Attendance({ item }: { item: ReturnDetail }) {
   )
 }
 
+function PlaceForm({ item, side }: { item: ReturnDetail; side: ReturnSide }) {
+  const [draft, setDraft] = useState<ReturnType<typeof addressValues> | null>(null)
+  const [unit, setUnit] = useState("")
+  const update = useUpdateReturnAddress(side)
+
+  if (draft === null) {
+    return (
+      <Button
+        variant="outline"
+        size="sm"
+        className="self-start"
+        onClick={() => {
+          update.reset()
+          setUnit(item.unit ?? "")
+          setDraft(addressValues(item.location, item.visit))
+        }}
+      >
+        Editar local
+      </Button>
+    )
+  }
+
+  const domicile = draft.location === "DOMICILIO"
+  const incomplete = domicile ? !isVisitComplete(draft) : unit.trim() === ""
+
+  return (
+    <form
+      className="flex flex-col gap-3 rounded-lg border p-3"
+      onSubmit={(event) => {
+        event.preventDefault()
+        update.mutate(
+          {
+            id: item.id,
+            location: draft.location,
+            unit: domicile ? null : unit.trim(),
+            visit: toVisit(draft),
+            version: item.version,
+          },
+          {
+            onSuccess: () => {
+              toast.add({ title: "Local atualizado" })
+              setDraft(null)
+            },
+          }
+        )
+      }}
+    >
+      <ErrorAlert error={update.error} />
+      <AddressFields
+        idPrefix="retorno-local"
+        values={draft}
+        onChange={(partial) => setDraft((current) => (current === null ? current : { ...current, ...partial }))}
+      >
+        <Field className="sm:col-span-2">
+          <FieldLabel htmlFor="retorno-local-unidade">Unidade</FieldLabel>
+          <Input
+            id="retorno-local-unidade"
+            maxLength={RETURN_MAX_UNIT}
+            value={unit}
+            onChange={(event) => setUnit(event.target.value)}
+          />
+        </Field>
+      </AddressFields>
+      <div className="flex gap-2">
+        <Button type="submit" disabled={incomplete || update.isPending}>
+          {update.isPending ? <Spinner data-icon="inline-start" /> : null}
+          Salvar local
+        </Button>
+        <Button type="button" variant="outline" onClick={() => setDraft(null)} disabled={update.isPending}>
+          Cancelar
+        </Button>
+      </div>
+    </form>
+  )
+}
+
 function CancelForm({ item, side }: { item: ReturnDetail; side: ReturnSide }) {
   const [open, setOpen] = useState(false)
   const [reason, setReason] = useState("")
@@ -194,12 +280,17 @@ function Content({ id, side }: { id: string; side: ReturnSide }) {
           </Info>
         ) : null}
         <Info label="Médico">{item.doctorName}</Info>
-        <Info label="Unidade">{item.unit}</Info>
+        <Info label="Local">
+          {item.location === "DOMICILIO"
+            ? `${returnPlace(item)}: ${item.visit ? formatVisit(item.visit) : (item.address ?? "—")}`
+            : returnPlace(item)}
+        </Info>
         <Info label="Período sugerido">{suggestedPeriod(item)}</Info>
         {item.reason === undefined ? null : <Info label="Motivo (só o médico vê)">{item.reason}</Info>}
         <Info label="Observações para a recepção">{item.notes ?? "Nenhuma"}</Info>
       </dl>
 
+      {open ? <PlaceForm item={item} side={side} /> : null}
       {side === "RECEPCAO" && canRegister ? <Attendance item={item} /> : null}
       {side === "RECEPCAO" && open ? (
         <>

@@ -3,8 +3,10 @@ import { PlusIcon } from "lucide-react"
 
 import { useDoctorReports } from "@/hooks/use-prontuario"
 import { useRequestReturn } from "@/hooks/use-returns"
+import { addressValues, isVisitComplete, toVisit } from "@/lib/address"
 import { todayInFortaleza } from "@/lib/prontuario"
 import { RETURN_MAX_NOTES, RETURN_MAX_REASON, RETURN_MAX_UNIT } from "@/lib/returns"
+import { AddressFields } from "@/components/address-fields"
 import { ErrorAlert } from "@/components/prontuario/shared"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
@@ -15,7 +17,15 @@ import { Spinner } from "@/components/ui/spinner"
 import { Textarea } from "@/components/ui/textarea"
 import { toast } from "@/components/ui/toast"
 
-const EMPTY = { patientId: "", reason: "", unit: "", suggestedFrom: "", suggestedTo: "", notes: "" }
+const EMPTY = {
+  ...addressValues(),
+  patientId: "",
+  reason: "",
+  unit: "",
+  suggestedFrom: "",
+  suggestedTo: "",
+  notes: "",
+}
 
 function RequestForm({ onSaved }: { onSaved: () => void }) {
   const [values, setValues] = useState(EMPTY)
@@ -26,9 +36,11 @@ function RequestForm({ onSaved }: { onSaved: () => void }) {
   const reports = useDoctorReports({ pageSize: 100 })
   const patients = [...new Map((reports.data?.data ?? []).map((item) => [item.patient.id, item.patient])).values()]
   const patch = (partial: Partial<typeof EMPTY>) => setValues({ ...values, ...partial })
-  const incomplete = [values.patientId, values.reason, values.unit, values.suggestedFrom].some(
-    (value) => value.trim() === ""
-  )
+  const domicile = values.location === "DOMICILIO"
+  const incomplete =
+    [values.patientId, values.reason, values.suggestedFrom, ...(domicile ? [] : [values.unit])].some(
+      (value) => value.trim() === ""
+    ) || !isVisitComplete(values)
 
   return (
     <form
@@ -40,7 +52,9 @@ function RequestForm({ onSaved }: { onSaved: () => void }) {
             requestId,
             patientId: values.patientId,
             reason: values.reason.trim(),
-            unit: values.unit.trim(),
+            location: values.location,
+            unit: domicile ? null : values.unit.trim(),
+            visit: toVisit(values),
             suggestedFrom: values.suggestedFrom,
             suggestedTo: values.suggestedTo || null,
             notes: values.notes.trim() || null,
@@ -83,15 +97,19 @@ function RequestForm({ onSaved }: { onSaved: () => void }) {
           />
           <FieldDescription>Só o médico vê.</FieldDescription>
         </Field>
-        <Field className="sm:col-span-2">
-          <FieldLabel htmlFor="pedido-unidade">Unidade</FieldLabel>
-          <Input
-            id="pedido-unidade"
-            maxLength={RETURN_MAX_UNIT}
-            value={values.unit}
-            onChange={(event) => patch({ unit: event.target.value })}
-          />
-        </Field>
+        <div className="sm:col-span-2">
+          <AddressFields idPrefix="pedido" values={values} onChange={patch}>
+            <Field className="sm:col-span-2">
+              <FieldLabel htmlFor="pedido-unidade">Unidade</FieldLabel>
+              <Input
+                id="pedido-unidade"
+                maxLength={RETURN_MAX_UNIT}
+                value={values.unit}
+                onChange={(event) => patch({ unit: event.target.value })}
+              />
+            </Field>
+          </AddressFields>
+        </div>
         <Field>
           <FieldLabel htmlFor="pedido-de">Sugestão: a partir de</FieldLabel>
           <Input

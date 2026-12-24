@@ -1,4 +1,6 @@
 import type { ReturnAction, ReturnStatus } from "@/api/returns"
+import type { Location } from "@/lib/address"
+import { LAB_LOCATION_LABEL } from "@/lib/laboratory"
 
 /** Limites do contrato `2026-12-22-prontuario-retornos`. */
 export const RETURN_MAX_REASON = 1000
@@ -28,7 +30,12 @@ export const RETURN_ACTION_LABEL: Record<ReturnAction, string> = {
   COMPARECEU: "Compareceu",
   FALTOU: "Faltou",
   CANCELADO: "Cancelado",
+  LOCAL_ALTERADO: "Local alterado",
 }
+
+/** Onde será o retorno: o nome da unidade ou o domicílio. */
+export const returnPlace = (item: { location: Location; unit: string | null }) =>
+  item.location === "DOMICILIO" ? LAB_LOCATION_LABEL.DOMICILIO : (item.unit ?? "—")
 
 export const formatReturnDay = (day: string) => day.split("-").reverse().join("/")
 

@@ -7,6 +7,10 @@ import {
   changeLabStatus,
   correctLabReport,
   createLabAsset,
+  deleteLabAsset,
+  deleteLabStockItem,
+  editLabAsset,
+  editLabStockItem,
   createLabCatalogExam,
   createLabOrder,
   createLabSchedule,
@@ -18,10 +22,11 @@ import {
   getLabCatalog,
   getLabOrder,
   getLabStock,
-  getLabStockHistory,
-  getLabStockTotals,
   getLabSummary,
   linkLabAssetSupply,
+  getLabStockHistory,
+  getLabStockTotals,
+  updateLabOrderAddress,
   listLabDoctors,
   listLabExams,
   listLabOrders,
@@ -44,6 +49,7 @@ import {
   type LabSearchParams,
   type LabStockHistoryParams,
 } from "@/api/laboratory"
+import { NOTIFICATIONS_QUERY_KEY } from "@/hooks/use-notifications"
 
 export const LABORATORY_QUERY_KEY = ["laboratory"] as const
 const key = (...parts: unknown[]) => [...LABORATORY_QUERY_KEY, ...parts] as const
@@ -122,7 +128,11 @@ export function useInvalidateLab() {
   const queryClient = useQueryClient()
   // Laudo liberado ou retificado muda a fila do prontuário.
   return () =>
-    Promise.all([LABORATORY_QUERY_KEY, ["prontuario"]].map((queryKey) => queryClient.invalidateQueries({ queryKey })))
+    Promise.all(
+      [LABORATORY_QUERY_KEY, ["prontuario"], NOTIFICATIONS_QUERY_KEY].map((queryKey) =>
+        queryClient.invalidateQueries({ queryKey })
+      )
+    )
 }
 
 /** Recarrega o módulo quando a API responde `409` (algo mudou desde a leitura): a regra é reler e mostrar o atual. */
@@ -137,6 +147,11 @@ function useLabMutation<TVariables, TData>(mutationFn: (variables: TVariables) =
   const invalidate = useInvalidateLab()
   return useMutation({ mutationFn, onSuccess: invalidate })
 }
+
+export const useUpdateLabOrderAddress = () =>
+  useLabMutation(({ id, ...payload }: { id: string } & Parameters<typeof updateLabOrderAddress>[1]) =>
+    updateLabOrderAddress(id, payload)
+  )
 
 export const useCreateLabOrder = () => useLabMutation(createLabOrder)
 export const useSaveLabNotes = () => useLabMutation(saveLabNotes)
@@ -155,6 +170,10 @@ export const useCreateLabCatalogExam = () => useLabMutation(createLabCatalogExam
 export const useToggleLabCatalogExam = () => useLabMutation(toggleLabCatalogExam)
 export const useCreateLabStockItem = () => useLabMutation(createLabStockItem)
 export const useUpdateLabStockItem = () => useLabMutation(updateLabStockItem)
+export const useEditLabStockItem = () => useLabMutation(editLabStockItem)
+export const useDeleteLabStockItem = () => useLabMutation(deleteLabStockItem)
+export const useEditLabAsset = () => useLabMutation(editLabAsset)
+export const useDeleteLabAsset = () => useLabMutation(deleteLabAsset)
 export const useMoveLabStock = () => useLabMutation(moveLabStock)
 export const useCreateLabAsset = () => useLabMutation(createLabAsset)
 export const useLinkLabAssetSupply = () => useLabMutation(linkLabAssetSupply)
@@ -166,20 +185,55 @@ export const useFinishLabAssetRepair = () => useLabMutation(finishLabAssetRepair
  * liberação é recusada. A aba abre no próprio clique (senão o navegador bloqueia o pop-up depois do `await`).
  * Devolve o digest para a tela mostrar.
  */
+/** Abre o PDF na aba já criada no clique e avisa a API do conteúdo conferido. */
+async function showReport(id: string, tab: Window | null) {
+  const { url } = await openLabReport(id)
+  const response = await fetch(url)
+  if (!response.ok) throw new Error("Não foi possível abrir o PDF do laudo.")
+  const { sha256Hex } = await import("@/lib/laboratory")
+  const digest = await sha256Hex(await response.arrayBuffer())
+  await markLabReportLoaded({ id, digest })
+  if (tab !== null) tab.location.href = url
+  return digest
+}
+
 export function useOpenLabReport() {
   const invalidate = useInvalidateLab()
   return useMutation({
     mutationFn: async (id: string) => {
       const tab = window.open("", "_blank")
       try {
-        const { url } = await openLabReport(id)
-        const response = await fetch(url)
-        if (!response.ok) throw new Error("Não foi possível abrir o PDF do laudo.")
-        const { sha256Hex } = await import("@/lib/laboratory")
-        const digest = await sha256Hex(await response.arrayBuffer())
-        await markLabReportLoaded({ id, digest })
-        if (tab !== null) tab.location.href = url
-        return digest
+        return await showReport(id, tab)
+      } catch (error) {
+        tab?.close()
+        throw error
+      }
+    },
+    onSuccess: invalidate,
+  })
+}
+
+/**
+ * Abre o laudo liberado de uma ficha direto da lista. Só quando há um único PDF: senão devolve `false`, e quem chamou
+ * mostra a ficha para escolher.
+ */
+export function useOpenOrderReport() {
+  const invalidate = useInvalidateLab()
+  return useMutation({
+    mutationFn: async (orderId: string) => {
+      // A aba nasce no clique; depois de um `await` o navegador a bloquearia.
+      const tab = window.open("", "_blank")
+      try {
+        const reports = await listLabReports(orderId)
+        const released = reports.filter(
+          (report) => report.released_at !== null && report.superseded_at === null && report.rejected_at === null
+        )
+        if (released.length !== 1) {
+          tab?.close()
+          return false
+        }
+        await showReport(released[0].id, tab)
+        return true
       } catch (error) {
         tab?.close()
         throw error

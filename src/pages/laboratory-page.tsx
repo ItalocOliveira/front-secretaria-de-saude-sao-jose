@@ -23,7 +23,7 @@ export function LaboratoryPage() {
             {section?.title ?? "Laboratório"}
           </h1>
           <p className="text-muted-foreground">
-            {section?.description ?? "Fichas, agendamentos, resultados de exames e almoxarifado."}
+            {section?.description ?? "Fichas, agendamentos, laudos e almoxarifado."}
           </p>
         </div>
 

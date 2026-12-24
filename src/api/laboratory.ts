@@ -1,5 +1,6 @@
 import { ApiError, request, type RequestOptions } from "@/api/client"
 import type { Paginated } from "@/api/pagination"
+import type { Visit } from "@/lib/address"
 import { isLaboratorySandbox, laboratorySandboxCall, laboratorySandboxStoreFile } from "@/lib/laboratory-sandbox"
 import type {
   LabLocation,
@@ -93,6 +94,8 @@ export type LabOrderDetail = LabOrderListItem & {
   document: string
   phone: string | null
   address: string | null
+  /** Partes do endereço; `null` na unidade, nas fichas antigas e nas de texto livre. */
+  visit?: Visit | null
   notes: string | null
   exams: string[]
   selections: { name: string; exam_id: string }[]
@@ -215,7 +218,7 @@ export type CreateLabOrderPayload = {
   requester: string | null
   requesterId: string | null
   location: LabLocation
-  visit: { street: string; number: string; district: string; city: string; reference: string | null } | null
+  visit: Visit | null
   phone: string | null
   notes: string | null
   address: string | null
@@ -225,6 +228,12 @@ export type CreateLabOrderPayload = {
 
 export const createLabOrder = (payload: CreateLabOrderPayload) =>
   post<{ id: string; number: number; code?: string | null }>("/laboratory/orders", payload)
+
+export const updateLabOrderAddress = (id: string, payload: { location: LabLocation; visit: Visit | null }) =>
+  call<{ id: string; location: LabLocation; address: string | null; visit: Visit | null }>(
+    `/laboratory/orders/${encodeURIComponent(id)}/address`,
+    { method: "PATCH", body: payload }
+  )
 
 export type LabOrderListParams = { page?: number; pageSize?: number; search?: string; status?: LabOrderState }
 
@@ -396,6 +405,17 @@ export const createLabStockItem = (payload: { name: string } & LabStockSettings)
 
 export const updateLabStockItem = (payload: { id: string } & LabStockSettings) =>
   post<{ item_id: string }>("/laboratory/stock", payload)
+
+// Editar e excluir: comunicado 2026-12-24-almoxarifado. Exclusão só sem histórico (`409`).
+export const editLabStockItem = (payload: { id: string; name: string } & LabStockSettings) =>
+  post<{ item_id: string }>("/laboratory/stock/edit", payload)
+
+export const deleteLabStockItem = (id: string) => post<{ id: string }>("/laboratory/stock/delete", { id })
+
+export const editLabAsset = (payload: { id: string; name: string; sector: string; code: string }) =>
+  post<{ id: string }>("/laboratory/assets/edit", payload)
+
+export const deleteLabAsset = (id: string) => post<{ id: string }>("/laboratory/assets/delete", { id })
 
 export type LabStockMovePayload = {
   id: string

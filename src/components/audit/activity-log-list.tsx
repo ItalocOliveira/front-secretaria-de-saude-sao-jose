@@ -9,6 +9,7 @@ import {
   LogInIcon,
   MessageCircleWarningIcon,
   PackageIcon,
+  StethoscopeIcon,
   SyringeIcon,
   UserCogIcon,
   UserRoundIcon,
@@ -27,6 +28,7 @@ const AREA_ICON: Record<ActivityArea, typeof HistoryIcon> = {
   almoxarifado: PackageIcon,
   vacinacao: SyringeIcon,
   laboratorio: FlaskConicalIcon,
+  prontuario: StethoscopeIcon,
   assistente: MessageCircleWarningIcon,
   suporte: LifeBuoyIcon,
 }

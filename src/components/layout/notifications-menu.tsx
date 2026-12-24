@@ -152,6 +152,42 @@ export function NotificationsMenu() {
     })
   }
 
+  const labLowStock = data?.labLowStock ?? null
+  if (labLowStock !== null && labLowStock.count > 0) {
+    sections.push({
+      key: "labLowStock",
+      node: (
+        <DropdownMenuGroup>
+          <DropdownMenuLabel>Estoque baixo no laboratório · {labLowStock.count}</DropdownMenuLabel>
+          {labLowStock.items.map((item) => (
+            <DropdownMenuItem
+              key={item.id}
+              className="items-start"
+              onClick={() => navigate("/laboratorio/almoxarifado")}
+            >
+              <PackageIcon className="mt-0.5 text-muted-foreground" />
+              <span className="flex min-w-0 flex-col">
+                <span className="truncate font-medium">{item.name}</span>
+                <span className="text-xs text-muted-foreground tabular-nums">
+                  {item.amount} {item.unit} (mínimo {item.min_amount})
+                  {item.expired_amount > 0 ? ` · ${item.expired_amount} vencido(s)` : ""}
+                </span>
+              </span>
+            </DropdownMenuItem>
+          ))}
+          {labLowStock.count > labLowStock.items.length ? (
+            <DropdownMenuItem
+              className="justify-center text-muted-foreground"
+              onClick={() => navigate("/laboratorio/almoxarifado")}
+            >
+              Ver almoxarifado ({labLowStock.count} insumos)
+            </DropdownMenuItem>
+          ) : null}
+        </DropdownMenuGroup>
+      ),
+    })
+  }
+
   if (urgentApacs !== null && urgentApacs.count > 0) {
     sections.push({
       key: "urgentApacs",

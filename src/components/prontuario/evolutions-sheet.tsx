@@ -38,7 +38,15 @@ const TEXT_FIELDS = [
   ["plan", "Conduta"],
 ] as const
 
-function EvolutionForm({ evolution, onVersion }: { evolution: Evolution; onVersion: (id: string) => void }) {
+function EvolutionForm({
+  evolution,
+  onVersion,
+  onDraftSaved,
+}: {
+  evolution: Evolution
+  onVersion: (id: string) => void
+  onDraftSaved: () => void
+}) {
   const draft = evolution.status === "RASCUNHO"
   const save = useSaveEvolution()
   const rectify = useRectifyEvolution()
@@ -66,7 +74,12 @@ function EvolutionForm({ evolution, onVersion }: { evolution: Evolution; onVersi
   const submit = (conclude: boolean) =>
     save.mutate(
       { id: evolution.id, fields, conclude },
-      { onSuccess: () => toast.add({ title: conclude ? "Evolução concluída" : "Rascunho salvo" }) }
+      {
+        onSuccess: () => {
+          toast.add({ title: conclude ? "Evolução concluída" : "Rascunho salvo" })
+          if (!conclude) onDraftSaved()
+        },
+      }
     )
 
   return (
@@ -84,7 +97,8 @@ function EvolutionForm({ evolution, onVersion }: { evolution: Evolution; onVersi
 
       <ErrorAlert error={save.error ?? rectify.error} />
 
-      <FieldGroup>
+      {/* Pedindo a justificativa, só ela aparece: os campos travados da versão concluída pareciam um erro. */}
+      <FieldGroup className={justification === null ? undefined : "hidden"}>
         <Field>
           <FieldLabel htmlFor="evolucao-dia">Dia do atendimento</FieldLabel>
           <Input
@@ -155,8 +169,13 @@ function EvolutionForm({ evolution, onVersion }: { evolution: Evolution; onVersi
               rows={2}
               maxLength={PRONTUARIO_MAX_CORRECTION}
               value={justification}
+              autoFocus
               onChange={(event) => setJustification(event.target.value)}
             />
+            <FieldDescription>
+              Escreva a justificativa e clique em Continuar. Os campos da evolução aparecem em seguida, já preenchidos,
+              para você corrigir em uma nova versão.
+            </FieldDescription>
             <div className="flex flex-wrap gap-2">
               <Button
                 disabled={justification.trim() === "" || rectify.isPending}
@@ -168,7 +187,7 @@ function EvolutionForm({ evolution, onVersion }: { evolution: Evolution; onVersi
                 }
               >
                 {rectify.isPending ? <Spinner data-icon="inline-start" /> : null}
-                Criar nova versão
+                Continuar
               </Button>
               <Button variant="outline" onClick={() => setJustification(null)}>
                 Cancelar
@@ -201,6 +220,7 @@ function EvolutionDetail({ id, onSelect }: { id: string; onSelect: (id: string |
           key={`${evolution.data.id}:${evolution.data.status}`}
           evolution={evolution.data}
           onVersion={onSelect}
+          onDraftSaved={() => onSelect(null)}
         />
       )}
     </div>

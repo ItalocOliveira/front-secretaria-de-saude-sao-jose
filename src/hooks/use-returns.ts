@@ -38,3 +38,8 @@ export const useRegisterAttendance = () =>
   useReturnMutation(({ id, ...payload }: { id: string; attended: boolean; version: number }) =>
     api.registerAttendance(id, payload)
   )
+
+export const useUpdateReturnAddress = (side: api.ReturnSide) =>
+  useReturnMutation(({ id, ...payload }: api.ReturnAddressPayload & { id: string }) =>
+    api.updateReturnAddress(side, id, payload)
+  )

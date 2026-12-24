@@ -148,7 +148,7 @@ export function ItensTableCard({
                   // Situação do estoque é sempre a de hoje (é o que o sino alerta).
                   const situation = stockSituation(item)
                   return (
-                    <TableRow key={item.id}>
+                    <TableRow key={item.id} className="cursor-pointer" onClick={() => setSelectedId(item.id)}>
                       <TableCell className="max-w-64 pl-4 font-medium">
                         <span className="block truncate" title={item.name}>
                           {item.name}
@@ -216,7 +216,10 @@ export function ItensTableCard({
                                   variant="ghost"
                                   size="icon-sm"
                                   aria-label={`Editar ${item.name}`}
-                                  onClick={() => setEditingId(item.id)}
+                                  onClick={(event) => {
+                                    event.stopPropagation()
+                                    setEditingId(item.id)
+                                  }}
                                 >
                                   <PencilIcon />
                                 </Button>

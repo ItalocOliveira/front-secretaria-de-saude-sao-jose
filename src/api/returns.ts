@@ -1,5 +1,6 @@
 import { request, type RequestOptions } from "@/api/client"
 import type { Paginated } from "@/api/pagination"
+import type { Location, Visit } from "@/lib/address"
 import { PRONTUARIO_SANDBOX_ROLES } from "@/lib/permissions"
 import { returnsSandboxCall } from "@/lib/returns-sandbox"
 import { decodeToken, getToken } from "@/lib/session"
@@ -10,14 +11,17 @@ import { decodeToken, getToken } from "@/lib/session"
  */
 export type ReturnSide = "MEDICO" | "RECEPCAO"
 export type ReturnStatus = "AGUARDANDO_CONTATO" | "AGENDADO" | "REALIZADO" | "AUSENTE" | "CANCELADO"
-export type ReturnAction = "SOLICITADO" | "AGENDADO" | "REAGENDADO" | "COMPARECEU" | "FALTOU" | "CANCELADO"
+export type ReturnAction =
+  "SOLICITADO" | "AGENDADO" | "REAGENDADO" | "COMPARECEU" | "FALTOU" | "CANCELADO" | "LOCAL_ALTERADO"
 
 export type ReturnSummary = {
   id: string
   /** `phone` só vem na recepção. */
   patient: { id: string; name: string; document: string | null; phone?: string | null }
   doctorName: string
-  unit: string
+  location: Location
+  /** Só com `location: "UNIDADE"`. */
+  unit: string | null
   suggestedFrom: string
   suggestedTo: string | null
   status: ReturnStatus
@@ -30,6 +34,10 @@ export type ReturnSummary = {
 export type ReturnDetail = ReturnSummary & {
   /** Só no lado do médico. */
   reason?: string
+  /** Só com `location: "DOMICILIO"`. */
+  visit: Visit | null
+  /** Texto pronto do endereço. */
+  address: string | null
   notes: string | null
   history: {
     action: ReturnAction
@@ -45,7 +53,9 @@ export type ReturnRequestPayload = {
   requestId: string
   patientId: string
   reason: string
-  unit: string
+  location: Location
+  unit: string | null
+  visit: Visit | null
   suggestedFrom: string
   suggestedTo: string | null
   notes: string | null
@@ -90,6 +100,16 @@ export const requestReturn = (payload: ReturnRequestPayload) => post<ReturnDetai
 
 export const cancelReturn = (side: ReturnSide, id: string, payload: { reason: string; version: number }) =>
   post<ReturnDetail>(`${one(side, id)}/cancel`, payload)
+
+export type ReturnAddressPayload = {
+  location: Location
+  unit: string | null
+  visit: Visit | null
+  version: number
+}
+
+export const updateReturnAddress = (side: ReturnSide, id: string, payload: ReturnAddressPayload) =>
+  call<ReturnDetail>(`${one(side, id)}/address`, { method: "PATCH", body: payload })
 
 export const scheduleReturn = (id: string, payload: { scheduledAt: string; version: number; note: string | null }) =>
   post<ReturnDetail>(`${one("RECEPCAO", id)}/schedule`, payload)
