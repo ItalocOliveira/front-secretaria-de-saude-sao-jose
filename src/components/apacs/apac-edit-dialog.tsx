@@ -26,7 +26,7 @@ import { Separator } from "@/components/ui/separator"
 import { Spinner } from "@/components/ui/spinner"
 import { toast } from "@/components/ui/toast"
 import { Textarea } from "@/components/ui/textarea"
-import { samePatientName } from "@/lib/names"
+import { samePersonName } from "@/lib/names"
 import { MAX_NAME_LENGTH, MAX_TEXT_LENGTH } from "@/lib/field-limits"
 
 type FormValues = {
@@ -128,8 +128,8 @@ export function ApacEditDialog({ apac, onOpenChange }: { apac: Apac | null; onOp
     updateApac(
       { id: apac.id, payload },
       {
-        onSuccess: () => {
-          toast.add({ title: "APAC atualizada", description: `Os dados de ${apac.name} foram salvos.` })
+        onSuccess: (saved) => {
+          toast.add({ title: "APAC atualizada", description: `Os dados de ${saved.name} foram salvos.` })
           close()
         },
       }
@@ -162,7 +162,7 @@ export function ApacEditDialog({ apac, onOpenChange }: { apac: Apac | null; onOp
                   value={current.name}
                   onChange={(event) => setValues({ ...current, name: event.target.value })}
                 />
-                {apac?.patientId && !samePatientName(current.name, apac.name) ? (
+                {apac?.patientId && !samePersonName(current.name, apac.name) ? (
                   <FieldDescription className="text-warning">
                     Mudar o nome corrige a ficha do paciente: ele muda em todo o sistema.
                   </FieldDescription>

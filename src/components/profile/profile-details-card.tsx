@@ -11,6 +11,7 @@ import {
   isAvatarMimeType,
 } from "@/lib/profile"
 import { useReplaceAvatar, useUpdateProfileName } from "@/hooks/use-profile"
+import { samePersonName } from "@/lib/names"
 import { AvatarCropDialog } from "@/components/profile/avatar-crop-dialog"
 import { UserAvatar } from "@/components/user-avatar"
 import { Alert, AlertDescription } from "@/components/ui/alert"
@@ -57,7 +58,7 @@ export function ProfileDetailsCard({ me }: { me: AuthenticatedUser }) {
   const locked = unlockAt !== null && unlockAt.getTime() > now
   const unlockLabel = formatDate(DATE_TIME, me.nameChangeAvailableAt)
   const trimmed = name.trim().replace(/\s+/g, " ")
-  const unchanged = trimmed.toLocaleUpperCase("pt-BR") === currentName.toLocaleUpperCase("pt-BR")
+  const unchanged = samePersonName(trimmed, currentName)
   const valid = trimmed.length >= PROFILE_NAME_MIN_LENGTH && trimmed.length <= PROFILE_NAME_MAX_LENGTH
 
   const handleFile = (event: ChangeEvent<HTMLInputElement>) => {

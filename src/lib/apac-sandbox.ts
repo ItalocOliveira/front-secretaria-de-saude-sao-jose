@@ -3,6 +3,7 @@
  * e os catálogos com dados fictícios no `sessionStorage`. Nada vai para a API nem entra na auditoria. CPF/CNS são
  * mascarados antes de gravar; os PDFs enviados ficam só na memória da aba.
  */
+import { stripAccents } from "@/lib/names"
 import { ApiError, type RequestOptions } from "@/api/client"
 import type { ApacDto } from "@/api/apacs"
 import type { CatalogItemDto } from "@/api/catalog"
@@ -285,7 +286,8 @@ function route(store: Store, path: string, method: string, body: Body): unknown 
     // O nome é da ficha: corrigir aqui muda em todo lugar (o listener acima atualiza as APACs).
     if (typeof body.name === "string" && apac.patientId) updateSandboxPatient(apac.patientId, { name: body.name })
     for (const field of ["name", "acs", "procedure", "status"] as const) {
-      if (body[field] !== undefined) Object.assign(apac, { [field]: body[field] })
+      if (body[field] !== undefined)
+        Object.assign(apac, { [field]: field === "name" ? stripAccents(String(body.name)) : body[field] })
     }
     if (body.note !== undefined) apac.note = text(body.note) || null
     apac.updatedAt = nowIso()

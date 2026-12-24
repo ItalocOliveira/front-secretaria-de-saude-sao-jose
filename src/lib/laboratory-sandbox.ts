@@ -15,6 +15,7 @@
  * - No lançamento, esvazie `LABORATORY_SANDBOX_ROLES` (`@/lib/permissions`) e o módulo volta a falar com a API.
  */
 
+import { stripAccents } from "@/lib/names"
 import { normalizeCode, sandboxCode } from "@/lib/code"
 import type { LabMessage, LabThread, MessageSide } from "@/api/report-messages"
 import { sandboxOwnAvatarUrl } from "@/lib/account-sandbox"
@@ -755,7 +756,7 @@ function createOrder(store: Store, body: Body) {
   if (!isLocation(body.location)) fail(400, "Local inválido.")
   const doctor = body.requesterId == null ? null : store.doctors.find((item) => item.id === body.requesterId)
   if (body.requesterId != null && doctor === undefined) fail(400, "Médico solicitante não encontrado.")
-  const requester = doctor?.name ?? text(body.requester)
+  const requester = stripAccents(doctor?.name ?? text(body.requester))
   if (requester === "") fail(400, "Informe o solicitante.")
 
   let address: string | null = null

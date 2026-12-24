@@ -687,7 +687,7 @@ async function createUser(req, res, creator) {
   const now = new Date().toISOString()
   const user = {
     id: randomUUID(),
-    name: String(body.name),
+    name: stripAccents(body.name),
     cpf_hash: fakeHash(cpf),
     role: body.role,
     created_at: now,
@@ -737,7 +737,7 @@ async function createApac(req, res) {
   const now = new Date().toISOString()
   const apac = {
     id: randomUUID(),
-    name: String(body.name),
+    name: stripAccents(body.name),
     birth_date: body.birth_date ? new Date(body.birth_date).toISOString() : null,
     ...(String(body.cns ?? "").trim() ? { cns: fakeEncrypt(body.cns) } : {}),
     cpf: body.cpf ? fakeEncrypt(body.cpf) : null,
@@ -984,6 +984,9 @@ function documentTypeError(body, required) {
   return null
 }
 
+// Como a API: nomes de pessoas são gravados sem acento e sem cedilha.
+const stripAccents = (value) => String(value).normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+
 const foldAccents = (value) =>
   String(value ?? "")
     .normalize("NFD")
@@ -1127,7 +1130,7 @@ async function handleProfile(req, res, segments, actor, searchParams) {
   if (segments.length === 0 && req.method === "PATCH") {
     const body = await readJsonBody(req)
     if (!body) return send(res, 400, { message: "Corpo da requisição deve ser um objeto JSON." })
-    const name = String(body.name ?? "").trim().replace(/\s+/g, " ").toLocaleUpperCase("pt-BR")
+    const name = stripAccents(body.name ?? "").trim().replace(/\s+/g, " ").toLocaleUpperCase("pt-BR")
     if (name.length < 2 || name.length > 100) return send(res, 400, { statusCode: 400, error: "Bad Request", message: "body/name must NOT have fewer than 2 characters" })
 
     if (name === record.name) return bad("O nome informado é igual ao atual.")
@@ -2063,14 +2066,16 @@ function listCollection(res, collection, searchParams) {
         : { matches: () => true }
   if (extra.error) return sendError(res, extra.error)
 
-  const term = search?.trim().toLowerCase() ?? ""
+  // A busca por pessoa ignora acentos; a de itens segue como antes.
+  const fold = collection === "itens" ? (value) => String(value).toLowerCase() : foldAccents
+  const term = fold(search?.trim() ?? "")
   const filtered = (db.data[collection] ?? [])
     .filter(
       (record) =>
         term === "" ||
         (collection === "documents"
           ? documentMatchesSearch(record, term)
-          : String(record.name ?? "").toLowerCase().includes(term))
+          : fold(record.name ?? "").includes(term))
     )
     .filter((record) => status === null || record[statusRule.field] === status)
     .filter((record) => extra.matches(record))

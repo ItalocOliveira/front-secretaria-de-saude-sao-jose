@@ -12,6 +12,7 @@
  * - No lançamento, tire os cargos de `VACCINATION_SANDBOX_ROLES` (`@/lib/permissions`) e o módulo volta a falar com a API.
  */
 
+import { stripAccents } from "@/lib/names"
 import { ApiError, type RequestOptions } from "@/api/client"
 import type { VaccinationNotificationsDto } from "@/api/notifications"
 import { VACCINATION_SANDBOX_ROLES } from "@/lib/permissions"
@@ -542,7 +543,7 @@ function buildSeed(): Store {
     5
   )
   progress(ana, 5)
-  progress(add({ name: "BENÍCIO ALMEIDA", guardianName: "JULIANA ALMEIDA", guardianPhone: "83988887777" }, 3), 3)
+  progress(add({ name: "BENICIO ALMEIDA", guardianName: "JULIANA ALMEIDA", guardianPhone: "83988887777" }, 3), 3)
   add({ name: "FRANCISCO NETO", guardianName: "LUCIANA NETO", guardianPhone: "83944443333" }, 0)
 
   // Todas as doses obrigatórias aplicadas, sem concluir: mostra o aviso de conclusão.
@@ -655,9 +656,9 @@ function createChild(store: Store, body: Body) {
   if (cns !== "" && cns.length !== 15) fail(400, "CNS deve ter 15 dígitos.")
 
   const child = createChildRecord(store, {
-    name: squash(text(body.name)),
+    name: stripAccents(squash(text(body.name))),
     birthDate: text(body.birth_date),
-    guardianName: squash(text(body.guardian_name)),
+    guardianName: stripAccents(squash(text(body.guardian_name))),
     guardianPhone: digits(body.guardian_phone),
     hasAllergy: body.has_allergy === true,
     allergyDescription: body.has_allergy === true ? squash(text(body.allergy_description)) : null,
@@ -686,8 +687,8 @@ function updateChild(store: Store, child: StoredChild, body: Body) {
     }
     child.birthDate = birth
   }
-  if (body.name !== undefined) child.name = squash(text(body.name))
-  if (body.guardian_name !== undefined) child.guardianName = squash(text(body.guardian_name))
+  if (body.name !== undefined) child.name = stripAccents(squash(text(body.name)))
+  if (body.guardian_name !== undefined) child.guardianName = stripAccents(squash(text(body.guardian_name)))
   if (body.guardian_phone !== undefined) child.guardianPhone = digits(body.guardian_phone)
   if (body.has_allergy !== undefined) {
     child.hasAllergy = body.has_allergy === true
@@ -867,7 +868,7 @@ function listProfessionals(store: Store, params: URLSearchParams) {
 }
 
 function createProfessional(store: Store, body: Body) {
-  const name = squash(text(body.name))
+  const name = stripAccents(squash(text(body.name)))
   if (name === "") fail(400, "name é obrigatório.")
   if (store.professionals.some((item) => normalize(item.name) === normalize(name))) {
     fail(409, "Já existe um profissional com este nome.")
@@ -881,7 +882,7 @@ function createProfessional(store: Store, body: Body) {
 function updateProfessional(store: Store, professional: StoredProfessional, body: Body) {
   if (body.name === undefined && body.active === undefined) fail(400, "Informe name ou active.")
   if (body.name !== undefined) {
-    const name = squash(text(body.name))
+    const name = stripAccents(squash(text(body.name)))
     if (name === "") fail(400, "name não pode ficar vazio.")
     if (store.professionals.some((item) => item.id !== professional.id && normalize(item.name) === normalize(name))) {
       fail(409, "Já existe um profissional com este nome.")

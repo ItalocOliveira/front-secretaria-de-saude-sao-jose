@@ -5,7 +5,7 @@
  */
 import type { Patient, PatientChange } from "@/api/patients"
 import { ApiError, type RequestOptions } from "@/api/client"
-import { samePatientName } from "@/lib/names"
+import { samePersonName, stripAccents } from "@/lib/names"
 import { decodeToken, getToken } from "@/lib/session"
 import { TENANT_SLUG } from "@/lib/tenant"
 import { isValidCpf, onlyDigits } from "@/lib/utils"
@@ -24,8 +24,8 @@ type Store = { version: 1; session: string; patients: StoredPatient[] }
 
 /** Pacientes de exemplo, com documentos fictícios. */
 const SEED: readonly (Documents & { id: string; name: string })[] = [
-  { id: "paciente-exemplo-1", name: "LÚCIA PEREIRA (EXEMPLO)", cpf: "52998224725", cns: null },
-  { id: "paciente-exemplo-2", name: "JOÃO BATISTA (EXEMPLO)", cpf: "11144477735", cns: null },
+  { id: "paciente-exemplo-1", name: "LUCIA PEREIRA (EXEMPLO)", cpf: "52998224725", cns: null },
+  { id: "paciente-exemplo-2", name: "JOAO BATISTA (EXEMPLO)", cpf: "11144477735", cns: null },
   { id: "paciente-exemplo-3", name: "MARIA DAS DORES (EXEMPLO)", cpf: null, cns: "898001234567890" },
 ]
 
@@ -134,10 +134,10 @@ export function resolveSandboxPatient(input: {
 
   const byCpf = cpf === null ? undefined : findByCpf(store, cpf)
   const byCns = cns === null ? undefined : findByCns(store, cns)
-  if (byCpf !== undefined && !samePatientName(byCpf.name, input.name)) {
+  if (byCpf !== undefined && !samePersonName(byCpf.name, input.name)) {
     fail(409, "Já existe um paciente com esse CPF, mas com outro nome.")
   }
-  if (byCpf === undefined && byCns !== undefined && !samePatientName(byCns.name, input.name)) {
+  if (byCpf === undefined && byCns !== undefined && !samePersonName(byCns.name, input.name)) {
     fail(409, "Já existe um paciente com esse CNS, mas com outro nome.")
   }
   const cnsOfAnother =
@@ -153,7 +153,7 @@ export function resolveSandboxPatient(input: {
     if (input.requireCpf && cpf === null) fail(400, "Informe o CPF para cadastrar o paciente.")
     patient = {
       id: crypto.randomUUID(),
-      name: input.name,
+      name: stripAccents(input.name),
       cpf: null,
       cns: null,
       phone: null,
@@ -203,7 +203,7 @@ export function updateSandboxPatient(id: string, body: Record<string, unknown>):
   if (["name", "cpf", "cns", "phone", "birthDate", "municipality"].every((field) => body[field] === undefined))
     fail(400, "Nada para alterar.")
   if (body.name !== undefined) {
-    name = String(body.name ?? "").trim()
+    name = stripAccents(String(body.name ?? "").trim())
     if (name === "") fail(400, "Informe o nome do paciente.")
   }
   if (body.cpf !== undefined) {
@@ -232,7 +232,7 @@ export function updateSandboxPatient(id: string, body: Record<string, unknown>):
     if (from === to) return
     patient.history.push({ field, from, to, actorName: "Tester (modo de teste)", createdAt: new Date().toISOString() })
   }
-  const renamed = !samePatientName(patient.name, name)
+  const renamed = !samePersonName(patient.name, name)
   if (renamed) record("name", patient.name, name)
   record("cpf", mask(current.cpf), mask(next.cpf))
   record("cns", mask(current.cns), mask(next.cns))
