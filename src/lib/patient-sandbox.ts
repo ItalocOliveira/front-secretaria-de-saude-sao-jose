@@ -189,6 +189,9 @@ const toPatient = (patient: StoredPatient): Patient => {
   }
 }
 
+/** Todas as fichas de teste, para a busca do prontuário. */
+export const listSandboxPatients = (): Patient[] => load().patients.map(toPatient)
+
 const findById = (store: Store, id: string) =>
   store.patients.find((item) => item.id === id) ?? fail(404, "Ficha não encontrada.")
 

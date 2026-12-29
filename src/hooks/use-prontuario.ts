@@ -66,6 +66,28 @@ export const useEvolution = (id: string | null) =>
     staleTime: Infinity,
   })
 
+/**
+ * O texto pesquisado pode ser CPF ou CNS: fica fora da chave do cache, que leva só um id por pesquisa, e a resposta é
+ * descartada ao sair da tela.
+ */
+export const usePatientSearch = (searchId: string, search: string, page: number) =>
+  useQuery({
+    queryKey: key("patient-search", searchId, page),
+    queryFn: ({ signal }) => api.searchPatients({ search: search || undefined, page, pageSize: 20 }, signal),
+    placeholderData: keepPreviousData,
+    gcTime: 0,
+  })
+
+export const usePatientRecord = (id: string) =>
+  useQuery({ queryKey: key("patient", id), queryFn: ({ signal }) => api.getPatientRecord(id, signal) })
+
+export const usePatientTimeline = (id: string, params: api.TimelineParams) =>
+  useQuery({
+    queryKey: key("timeline", id, params),
+    queryFn: ({ signal }) => api.getPatientTimeline(id, params, signal),
+    placeholderData: keepPreviousData,
+  })
+
 export const useCreateEvolution = () => useProntuarioMutation(api.createEvolution)
 
 export const useSaveEvolution = () =>

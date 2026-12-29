@@ -1,4 +1,4 @@
-import type { AnalysisStatus, EvolutionStatus, ReviewReason, ReviewState } from "@/api/prontuario"
+import type { AnalysisStatus, EvolutionStatus, ReviewReason, ReviewState, TimelineType } from "@/api/prontuario"
 
 /** Limites dos contratos `2026-12-21-prontuario-*`. */
 export const PRONTUARIO_MAX_TEXT = 4000
@@ -38,7 +38,7 @@ export const EVOLUTION_STATUS_BADGE = {
 } as const satisfies Record<EvolutionStatus, string>
 
 export const REVIEW_STATE_LABEL: Record<ReviewState, string> = {
-  AGUARDANDO_LEITURA: "Aguardando leitura",
+  AGUARDANDO_LEITURA: "Aguardando leitura do médico",
   LIDA: "Lida",
   REVISADA: "Revisada",
   CONFERIDA: "Concluída",
@@ -85,6 +85,22 @@ export function formatDay(value: string) {
   return dayInFortaleza(value).split("-").reverse().join("/")
 }
 
-/** `location.state` do sino para abrir uma pendência (`reviewId` é o da rodada). Nada disso vai para a URL. */
+/** `location.state` do sino para abrir uma pendência (`reviewId` é o do turno). Nada disso vai para a URL. */
 export type DoctorReviewLocationState = { reviewId: string }
 export type SentReviewLocationState = { apacId: string; label: string; patientName: string }
+
+export const TIMELINE_TYPE_LABEL: Record<TimelineType, string> = {
+  APAC: "APAC",
+  PENDENCIA_APAC: "Pendência de APAC",
+  PEDIDO_LABORATORIO: "Pedido de exame",
+  LAUDO: "Laudo",
+  EVOLUCAO: "Evolução",
+  RETORNO: "Retorno",
+}
+
+/** `dd/mm/aaaa (N anos)`. A data já é local: não passa por `new Date()`. */
+export function formatPatientBirth({ birthDate, age }: { birthDate: string | null; age: number | null }) {
+  if (birthDate === null) return "—"
+  const day = birthDate.split("-").reverse().join("/")
+  return age === null ? day : `${day} (${age} ${age === 1 ? "ano" : "anos"})`
+}

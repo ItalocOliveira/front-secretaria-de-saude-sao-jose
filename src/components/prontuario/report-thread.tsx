@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react"
 import { RefreshCwIcon, SendIcon } from "lucide-react"
 
+import { ApiError } from "@/api/client"
 import type { MessageSide } from "@/api/report-messages"
 import { useMarkReportMessagesRead, useReportThread, useSendReportMessage } from "@/hooks/use-report-messages"
 import { formatProntuarioInstant, PRONTUARIO_MAX_TEXT } from "@/lib/prontuario"
@@ -12,13 +13,25 @@ import { Field, FieldDescription, FieldLabel } from "@/components/ui/field"
 import { Spinner } from "@/components/ui/spinner"
 import { Textarea } from "@/components/ui/textarea"
 
-const OTHER_SIDE_LABEL: Record<MessageSide, string> = { MEDICO: "o laboratório", LABORATORIO: "o médico" }
+const THREAD_TITLE: Record<MessageSide, string> = {
+  MEDICO: "Pergunte ao laboratório",
+  LABORATORIO: "Esclarecimento com o médico",
+}
 
 /**
  * Conversa sobre **uma versão** do laudo, vista pelo médico ou pelo laboratório. O médico inicia; o laboratório só
  * responde. Mensagem não se edita nem se apaga. Exibir a conversa marca como lidas as do outro lado.
  */
-export function ReportThread({ side, reportId }: { side: MessageSide; reportId: string }) {
+export function ReportThread({
+  side,
+  reportId,
+  hideWhenRefused = false,
+}: {
+  side: MessageSide
+  reportId: string
+  /** Laudo aberto fora da própria fila: se a API recusar a conversa (não é de quem consulta), ela some. */
+  hideWhenRefused?: boolean
+}) {
   const thread = useReportThread(side, reportId)
   const send = useSendReportMessage(side, reportId)
   const { mutate: markRead } = useMarkReportMessagesRead(side, reportId)
@@ -57,11 +70,15 @@ export function ReportThread({ side, reportId }: { side: MessageSide; reportId: 
     })
   }
 
+  const refused = thread.error instanceof ApiError && (thread.error.status === 403 || thread.error.status === 404)
+  // Enquanto não se sabe se há acesso, nada aparece: evita a caixa surgir e sumir.
+  if (hideWhenRefused && (refused || thread.isPending)) return null
+
   return (
     <section className="flex min-w-0 flex-col gap-3 rounded-lg border p-3">
       <div className="flex items-center justify-between gap-2">
         <h3 className="text-sm font-medium">
-          Esclarecimento com {OTHER_SIDE_LABEL[side]}
+          {THREAD_TITLE[side]}
           {thread.data === undefined ? null : ` · versão ${thread.data.version}`}
         </h3>
         <Button size="sm" variant="ghost" disabled={thread.isFetching} onClick={() => void thread.refetch()}>

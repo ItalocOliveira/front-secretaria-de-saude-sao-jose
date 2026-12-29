@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState } from "react"
 import { CheckCheckIcon, SaveIcon } from "lucide-react"
 
-import { codeOrNumber } from "@/lib/code"
-import { markDoctorReportLoaded, openDoctorReport, type LabReportQueueItem } from "@/api/prontuario"
+import { markDoctorReportLoaded, openDoctorReport } from "@/api/prontuario"
 import { useAnalysis, useConcludeAnalysis, useInvalidateProntuario, useSaveAnalysisDraft } from "@/hooks/use-prontuario"
 import { sha256Hex } from "@/lib/laboratory"
 import { formatProntuarioInstant, PRONTUARIO_MAX_TEXT } from "@/lib/prontuario"
@@ -152,7 +151,15 @@ function AnalysisForm({ reportId, loaded }: { reportId: string; loaded: boolean 
   )
 }
 
-function ReportBody({ report }: { report: LabReportQueueItem }) {
+export type DialogReport = {
+  id: string
+  title: string
+  description: string
+  /** Aberto pela linha do tempo: o laudo pode ser de um pedido de outro médico. */
+  fromTimeline?: boolean
+}
+
+function ReportBody({ report }: { report: DialogReport }) {
   const [loaded, setLoaded] = useState(false)
   const { claims } = useSession()
   const canAsk = claims !== null && canUseReportMessages(claims.role)
@@ -161,26 +168,21 @@ function ReportBody({ report }: { report: LabReportQueueItem }) {
       <ReportPreview reportId={report.id} onLoaded={() => setLoaded(true)} />
       <div className="flex flex-col gap-4">
         <AnalysisForm reportId={report.id} loaded={loaded} />
-        {canAsk ? <ReportThread side="MEDICO" reportId={report.id} /> : null}
+        {canAsk ? <ReportThread side="MEDICO" reportId={report.id} hideWhenRefused={report.fromTimeline} /> : null}
       </div>
     </div>
   )
 }
 
-export function ReportDialog({ report, onClose }: { report: LabReportQueueItem | null; onClose: () => void }) {
+export function ReportDialog({ report, onClose }: { report: DialogReport | null; onClose: () => void }) {
   return (
     <Dialog open={report !== null} onOpenChange={(open) => (open ? null : onClose())}>
       <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-5xl">
         {report === null ? null : (
           <>
             <DialogHeader>
-              <DialogTitle>
-                Laudo da ficha {codeOrNumber(report.orderCode, report.orderNumber)} · {report.patient.name}
-              </DialogTitle>
-              <DialogDescription>
-                Versão {report.version} · {report.exams.join(", ")} · liberado por {report.releasedBy ?? "—"} em{" "}
-                {formatProntuarioInstant(report.releasedAt)}
-              </DialogDescription>
+              <DialogTitle>{report.title}</DialogTitle>
+              <DialogDescription>{report.description}</DialogDescription>
             </DialogHeader>
             <ReportBody key={report.id} report={report} />
           </>

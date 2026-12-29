@@ -161,6 +161,12 @@ function list(store: Store, params: URLSearchParams, doctor: boolean) {
   }
 }
 
+/** Retornos do paciente, sem o motivo clínico, para a linha do tempo do prontuário. */
+export const sandboxReturnsOf = (patientId: string) =>
+  load()
+    .returns.filter((item) => item.patient.id === patientId)
+    .map((item) => summaryFor(item, true))
+
 /** Grupo `returnsToContact` do sino: quem aguarda contato ou faltou, período sugerido mais antigo primeiro. */
 export function sandboxReturnsToContact() {
   const rows = load()

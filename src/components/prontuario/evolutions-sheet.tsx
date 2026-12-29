@@ -47,7 +47,8 @@ function EvolutionForm({
   onVersion: (id: string) => void
   onDraftSaved: () => void
 }) {
-  const draft = evolution.status === "RASCUNHO"
+  // Evolução de um colega é só leitura: a API responde `404` a quem tenta mudar.
+  const draft = evolution.status === "RASCUNHO" && evolution.mine
   const save = useSaveEvolution()
   const rectify = useRectifyEvolution()
   const [values, setValues] = useState({
@@ -155,7 +156,7 @@ function EvolutionForm({
             onConfirm={() => submit(true)}
           />
         </div>
-      ) : evolution.status === "CONCLUIDA" ? (
+      ) : evolution.status === "CONCLUIDA" && evolution.mine ? (
         justification === null ? (
           <Button variant="outline" className="self-start" onClick={() => setJustification("")}>
             <FilePenLineIcon data-icon="inline-start" />
@@ -207,7 +208,7 @@ function EvolutionDetail({ id, onSelect }: { id: string; onSelect: (id: string |
     <div className="flex flex-col gap-4">
       <Button variant="ghost" size="sm" className="self-start" onClick={() => onSelect(null)}>
         <ArrowLeftIcon data-icon="inline-start" />
-        Voltar à linha do tempo
+        Voltar às evoluções
       </Button>
       <ErrorAlert error={evolution.error} title="Não foi possível abrir a evolução" />
       {evolution.data === undefined ? (
@@ -227,7 +228,7 @@ function EvolutionDetail({ id, onSelect }: { id: string; onSelect: (id: string |
   )
 }
 
-function Timeline({ patientId, onSelect }: { patientId: string; onSelect: (id: string) => void }) {
+function EvolutionList({ patientId, onSelect }: { patientId: string; onSelect: (id: string) => void }) {
   const [history, setHistory] = useState(false)
   const evolutions = useEvolutions(patientId, history)
   const create = useCreateEvolution()
@@ -259,7 +260,9 @@ function Timeline({ patientId, onSelect }: { patientId: string; onSelect: (id: s
         <Empty className="border">
           <EmptyHeader>
             <EmptyTitle>Nenhuma evolução</EmptyTitle>
-            <EmptyDescription>As evoluções que você registrar deste paciente aparecem aqui.</EmptyDescription>
+            <EmptyDescription>
+              As evoluções concluídas por qualquer médico e os seus rascunhos aparecem aqui.
+            </EmptyDescription>
           </EmptyHeader>
         </Empty>
       ) : (
@@ -271,7 +274,7 @@ function Timeline({ patientId, onSelect }: { patientId: string; onSelect: (id: s
                 {EVOLUTION_STATUS_LABEL[evolution.status]}
               </Badge>
               <span className="text-sm text-muted-foreground">
-                Versão {evolution.version}
+                Versão {evolution.version} · {evolution.mine ? "Você" : evolution.authorName}
                 {evolution.hasContent ? "" : " · sem texto"}
               </span>
               <Button size="sm" variant="outline" className="ml-auto" onClick={() => onSelect(evolution.id)}>
@@ -285,12 +288,12 @@ function Timeline({ patientId, onSelect }: { patientId: string; onSelect: (id: s
   )
 }
 
-function SheetBody({ patient }: { patient: { id: string; name: string } }) {
-  const [selected, setSelected] = useState<string | null>(null)
+function SheetBody({ patient, initialId }: { patient: { id: string; name: string }; initialId: string | null }) {
+  const [selected, setSelected] = useState(initialId)
   return (
     <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
       {selected === null ? (
-        <Timeline patientId={patient.id} onSelect={setSelected} />
+        <EvolutionList patientId={patient.id} onSelect={setSelected} />
       ) : (
         <EvolutionDetail key={selected} id={selected} onSelect={setSelected} />
       )}
@@ -300,9 +303,12 @@ function SheetBody({ patient }: { patient: { id: string; name: string } }) {
 
 export function EvolutionsSheet({
   patient,
+  evolutionId = null,
   onClose,
 }: {
   patient: { id: string; name: string } | null
+  /** Abre direto nesta evolução (linha do tempo). */
+  evolutionId?: string | null
   onClose: () => void
 }) {
   return (
@@ -314,7 +320,7 @@ export function EvolutionsSheet({
               <SheetTitle>Evolução clínica</SheetTitle>
               <SheetDescription>{patient.name}</SheetDescription>
             </SheetHeader>
-            <SheetBody key={patient.id} patient={patient} />
+            <SheetBody key={`${patient.id}:${evolutionId}`} patient={patient} initialId={evolutionId} />
           </>
         )}
       </SheetContent>
