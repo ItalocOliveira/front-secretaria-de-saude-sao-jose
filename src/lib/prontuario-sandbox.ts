@@ -1,5 +1,6 @@
 /**
- * Modo de teste do prontuário: responde as rotas dos contratos `2026-12-21-prontuario-*` com dados fictícios
+ * Modo de teste do prontuário: responde as rotas dos contratos `2026-12-21-prontuario-*` e
+ * `2026-12-29-prontuario-global-linha-do-tempo` com dados fictícios
  * no `sessionStorage`. Nada vai para a API nem entra na auditoria.
  *
  * - Tudo fica preso ao login atual: some ao fechar a aba, sair ou expirar a sessão.
@@ -12,24 +13,29 @@ import { ApiError, type RequestOptions } from "@/api/client"
 import type {
   Evolution,
   EvolutionSummary,
+  PatientRecord,
+  PatientSummary,
   ReviewAttachment,
   ReviewDetail,
   ReviewListItem,
   ReviewReason,
   ReviewSide,
   ReviewState,
+  TimelineItem,
 } from "@/api/prontuario"
 import { sandboxOwnAvatarUrl } from "@/lib/account-sandbox"
 import { DOCTOR_PORTRAIT, REGULATION_PORTRAIT } from "@/lib/sandbox-portraits"
-import { findSandboxApac, resetApacSandbox } from "@/lib/apac-sandbox"
+import { findSandboxApac, resetApacSandbox, sandboxApacsOf } from "@/lib/apac-sandbox"
 import { sha256Hex } from "@/lib/laboratory"
 import {
   persistLaboratorySandbox,
   resetLaboratorySandbox,
   sandboxDoctorReports,
+  sandboxLabOrders,
+  sandboxReleasedReports,
   sandboxReportMessages,
 } from "@/lib/laboratory-sandbox"
-import { resetPatientSandbox } from "@/lib/patient-sandbox"
+import { listSandboxPatients, resetPatientSandbox } from "@/lib/patient-sandbox"
 import { PRONTUARIO_SANDBOX_ROLES } from "@/lib/permissions"
 import {
   dayInFortaleza,
@@ -41,11 +47,11 @@ import {
   PRONTUARIO_MAX_TEXT,
   todayInFortaleza,
 } from "@/lib/prontuario"
-import { resetReturnsSandbox } from "@/lib/returns-sandbox"
+import { resetReturnsSandbox, sandboxReturnsOf } from "@/lib/returns-sandbox"
 import { decodeToken, getToken } from "@/lib/session"
 import { TENANT_SLUG } from "@/lib/tenant"
 
-const STORAGE_PREFIX = "icos.prontuario-sandbox.v2"
+const STORAGE_PREFIX = "icos.prontuario-sandbox.v3"
 const TESTER_NAME = "Tester (modo de teste)"
 const OTHER_TESTER = { id: "tester-exemplo", name: "Dra. Exemplo (outro tester)" }
 
@@ -180,10 +186,25 @@ function buildSeed(): Store {
     retentionUntil: daysAgo(-7300),
   }
 
+  // Concluída por um colega: dá para abrir, mas não editar nem retificar.
+  const colleague: Evolution = {
+    ...newEvolution("paciente-exemplo-1", daysAgo(9)),
+    status: "CONCLUIDA",
+    authorName: OTHER_TESTER.name,
+    concludedAt: daysAgo(9),
+    createdAt: daysAgo(9),
+    updatedAt: daysAgo(9),
+    hasContent: true,
+    reason: "Dor lombar há três meses.",
+    assessment: "Lombalgia mecânica.",
+    plan: "Solicitar exames e reavaliar.",
+    mine: false,
+  }
+
   return {
     version: 1,
     session: sessionMark(),
-    evolutions: [],
+    evolutions: [colleague],
     reviews: [review],
     pending: [],
   }
@@ -218,16 +239,17 @@ function paginate<T>(items: T[], params: URLSearchParams) {
   }
 }
 
-type DoctorReport = ReturnType<typeof sandboxDoctorReports>[number]
+type DoctorReport = ReturnType<typeof sandboxReleasedReports>[number]
 
+/** Qualquer laudo liberado do município, não só os da fila do médico. */
 function findReport(id: unknown): DoctorReport {
-  return sandboxDoctorReports().find((item) => item.report.id === id) ?? fail(404, "Laudo não encontrado.")
+  return sandboxReleasedReports().find((item) => item.report.id === id) ?? fail(404, "Laudo não encontrado.")
 }
 
 function queueItem(source: DoctorReport) {
   const { report } = source
   return {
-    ...omit(source, ["report", "pdf"]),
+    ...omit(source, ["report", "pdf", "requesterId"]),
     id: report.id,
     version: report.version,
     releasedBy: report.releasedName,
@@ -310,8 +332,18 @@ function summaryOf(evolution: Evolution): EvolutionSummary {
 
 const withContent = (evolution: Evolution): Evolution => ({ ...evolution, hasContent: hasText(evolution) })
 
+/** O rascunho de um colega não existe para os demais. */
+const visibleTo = (evolution: Evolution) => evolution.mine || evolution.status !== "RASCUNHO"
+
 const findEvolution = (store: Store, id: string) =>
-  store.evolutions.find((item) => item.id === id) ?? fail(404, "Evolução não encontrada.")
+  store.evolutions.find((item) => item.id === id && visibleTo(item)) ?? fail(404, "Evolução não encontrada.")
+
+/** Editar, concluir e retificar são só do autor. */
+function findOwnEvolution(store: Store, id: string) {
+  const evolution = findEvolution(store, id)
+  if (!evolution.mine) fail(404, "Evolução não encontrada.")
+  return evolution
+}
 
 function requireDraft(evolution: Evolution) {
   if (evolution.status !== "RASCUNHO") {
@@ -348,12 +380,13 @@ function newEvolution(patientId: string, occurredAt: string, base?: Evolution): 
     plan: base?.plan ?? null,
     cid: base?.cid ?? null,
     correctionReason: null,
+    mine: true,
   }
 }
 
 function createEvolution(store: Store, body: Body) {
   const patientId = text(body.patientId)
-  if (!sandboxDoctorReports().some((item) => item.patient.id === patientId)) fail(404, "Paciente não encontrado.")
+  findPatient(patientId)
   const evolution = newEvolution(patientId, occurredAtFrom(body.occurredAt))
   for (const field of EVOLUTION_TEXT) {
     evolution[field] = optionalText(body[field], "O texto", field === "cid" ? PRONTUARIO_MAX_CID : PRONTUARIO_MAX_TEXT)
@@ -363,7 +396,7 @@ function createEvolution(store: Store, body: Body) {
 }
 
 function evolutionDraft(store: Store, id: string, body: Body) {
-  const evolution = findEvolution(store, id)
+  const evolution = findOwnEvolution(store, id)
   requireDraft(evolution)
   for (const field of EVOLUTION_TEXT) {
     if (body[field] !== undefined) {
@@ -380,7 +413,7 @@ function evolutionDraft(store: Store, id: string, body: Body) {
 }
 
 function evolutionConclude(store: Store, id: string) {
-  const evolution = findEvolution(store, id)
+  const evolution = findOwnEvolution(store, id)
   requireDraft(evolution)
   if (!hasText(evolution)) fail(400, "Preencha ao menos um campo antes de concluir.")
   const now = nowIso()
@@ -396,7 +429,7 @@ function evolutionConclude(store: Store, id: string) {
 }
 
 function evolutionRectify(store: Store, id: string, body: Body) {
-  const previous = findEvolution(store, id)
+  const previous = findOwnEvolution(store, id)
   if (previous.status !== "CONCLUIDA") fail(409, "Só é possível retificar a evolução concluída e vigente.")
   if (store.evolutions.some((item) => item.replacesId === id && item.status === "RASCUNHO")) {
     fail(409, "Já existe uma retificação em rascunho para esta evolução.")
@@ -406,6 +439,178 @@ function evolutionRectify(store: Store, id: string, body: Body) {
   const evolution = { ...newEvolution(previous.patientId, previous.occurredAt, previous), correctionReason: reason }
   store.evolutions.push(evolution)
   return withContent(evolution)
+}
+
+// Prontuário global ----------------------------------------------------------
+
+/** Idade em anos completos no dia de hoje, em Fortaleza. */
+function ageOf(birthDate: string | null) {
+  if (birthDate === null) return null
+  const today = todayInFortaleza()
+  const years = Number(today.slice(0, 4)) - Number(birthDate.slice(0, 4))
+  return today.slice(5) < birthDate.slice(5) ? years - 1 : years
+}
+
+type SandboxPatient = Omit<PatientRecord, "nextReturnAt">
+
+/** Fichas de teste mais os pacientes das fichas de exemplo do laboratório, que não têm ficha. */
+function allPatients(): SandboxPatient[] {
+  const patients = new Map<string, SandboxPatient>(
+    listSandboxPatients().map((item) => [item.id, { ...item, age: ageOf(item.birthDate) }])
+  )
+  for (const order of sandboxLabOrders()) {
+    if (patients.has(order.patient.id)) continue
+    const [kind, ...rest] = order.documentLabel.split(" ")
+    patients.set(order.patient.id, {
+      ...order.patient,
+      cpf: kind === "CPF" ? rest.join(" ") : null,
+      cns: kind === "CNS" ? rest.join(" ") : null,
+      birthDate: null,
+      age: null,
+      phone: order.phone,
+      municipality: null,
+    })
+  }
+  return [...patients.values()]
+}
+
+const findPatient = (id: string) =>
+  allPatients().find((item) => item.id === id) ?? fail(404, "Paciente não encontrado.")
+
+const summaryOfPatient = (patient: SandboxPatient): PatientSummary => omit(patient, ["phone", "municipality"])
+
+function searchPatients(body: Body) {
+  const search = text(body.search)
+  const digits = search.replace(/[.\-\s]/g, "")
+  const isDocument = /^(\d{11}|\d{15})$/.test(digits)
+  const documentOf = (patient: SandboxPatient) => (digits.length === 11 ? patient.cpf : patient.cns) ?? ""
+  const patients = allPatients()
+  const exact = isDocument ? patients.filter((patient) => documentOf(patient) === digits) : []
+  const matches = (patient: SandboxPatient) => {
+    if (search === "") return true
+    if (!isDocument) return normalize(patient.name).includes(normalize(search))
+    // Sem correspondência exata: exemplos e fichas recarregadas só guardam os 4 últimos dígitos.
+    const document = documentOf(patient)
+    return document.startsWith("•") && digits.endsWith(document.slice(-4))
+  }
+  const rows = (exact.length > 0 ? exact : patients.filter(matches)).sort((a, b) =>
+    a.name.localeCompare(b.name, "pt-BR")
+  )
+  const params = new URLSearchParams()
+  if (body.page !== undefined) params.set("page", String(body.page))
+  if (body.pageSize !== undefined) params.set("pageSize", String(body.pageSize))
+  return paginate(rows.map(summaryOfPatient), params)
+}
+
+/** `YYYY-MM-DDTHH:mm` no relógio de Fortaleza (UTC-3) → ISO. */
+const fromFortaleza = (value: string) => new Date(`${value}:00-03:00`).toISOString()
+
+function timelineOf(store: Store, patientId: string): TimelineItem[] {
+  const apacs = sandboxApacsOf(patientId)
+  const orders = sandboxLabOrders().filter((order) => order.patient.id === patientId)
+  const returns = sandboxReturnsOf(patientId)
+
+  return [
+    ...apacs.map((apac) => ({
+      type: "APAC" as const,
+      id: apac.id,
+      occurredAt: apac.createdAt,
+      code: apac.protocol_code ?? sandboxCode("APAC", apac.protocol),
+      procedure: apac.procedure,
+      status: apac.status,
+      priority: apac.priority,
+      acs: apac.acs,
+      unit: apac.unit ?? null,
+      note: apac.note ?? null,
+      hasPdf: apac.has_pdf === true,
+    })),
+    ...store.reviews
+      .filter((review) => apacs.some((apac) => apac.id === review.apacId))
+      .map((review) => ({
+        type: "PENDENCIA_APAC" as const,
+        id: review.id,
+        occurredAt: review.requestedAt,
+        apacId: review.apacId,
+        round: review.round,
+        reason: review.reason,
+        status: stateOf(review),
+        authorName: review.requestedByName,
+      })),
+    ...orders.map((order) => ({
+      type: "PEDIDO_LABORATORIO" as const,
+      id: order.id,
+      occurredAt: order.createdAt,
+      code: order.code,
+      exams: order.exams,
+      status: order.status,
+      location: order.location,
+      scheduledFor: order.scheduledFor === null ? null : fromFortaleza(order.scheduledFor),
+      authorName: order.requester,
+    })),
+    ...sandboxReleasedReports()
+      .filter((item) => item.patient.id === patientId)
+      .map((item) => ({
+        type: "LAUDO" as const,
+        id: item.report.id,
+        occurredAt: item.releasedAt,
+        orderId: item.orderId,
+        exams: item.exams,
+        version: item.report.version,
+        readAt: item.report.firstReadAt ?? null,
+        analyzedAt: item.report.analyzedAt ?? null,
+        authorName: item.report.releasedName,
+      })),
+    ...store.evolutions
+      .filter((item) => item.patientId === patientId && visibleTo(item))
+      .flatMap((item) =>
+        item.status === "SUBSTITUIDA"
+          ? []
+          : [
+              {
+                type: "EVOLUCAO" as const,
+                id: item.id,
+                occurredAt: item.occurredAt,
+                version: item.version,
+                status: item.status,
+                authorName: item.authorName,
+                mine: item.mine,
+              },
+            ]
+      ),
+    ...returns.map((item) => ({
+      type: "RETORNO" as const,
+      id: item.id,
+      occurredAt: item.createdAt,
+      status: item.status,
+      location: item.location,
+      suggestedFrom: item.suggestedFrom,
+      suggestedTo: item.suggestedTo,
+      scheduledAt: item.scheduledAt,
+      authorName: item.doctorName,
+    })),
+  ].sort((a, b) => b.occurredAt.localeCompare(a.occurredAt))
+}
+
+function patientRecord(patientId: string): PatientRecord {
+  const now = nowIso()
+  const upcoming = sandboxReturnsOf(patientId)
+    .flatMap((item) => (item.status === "AGENDADO" && item.scheduledAt !== null ? [item.scheduledAt] : []))
+    .filter((scheduledAt) => scheduledAt >= now)
+    .sort()
+  return { ...findPatient(patientId), nextReturnAt: upcoming[0] ?? null }
+}
+
+function patientTimeline(store: Store, patientId: string, params: URLSearchParams) {
+  findPatient(patientId)
+  const type = params.get("type")
+  const from = params.get("from")
+  const to = params.get("to")
+  if (from !== null && to !== null && from > to) fail(400, "Período inválido.")
+  const rows = timelineOf(store, patientId)
+    .filter((item) => type === null || item.type === type)
+    .filter((item) => from === null || dayInFortaleza(item.occurredAt) >= from)
+    .filter((item) => to === null || dayInFortaleza(item.occurredAt) <= to)
+  return paginate(rows, params)
 }
 
 // Pendências de APAC --------------------------------------------------------
@@ -672,12 +877,20 @@ async function route(store: Store, path: string, method: string, body: Body): Pr
     return sandboxReportMessages("MEDICO", found[2], action, body)
   }
 
+  // Prontuário global
+  if (key === "POST /prontuario/patients/search") return searchPatients(body)
+  if ((found = match(/^GET \/prontuario\/patients\/([^/]+)$/))) return patientRecord(decodeURIComponent(found[1]))
+  if ((found = match(/^GET \/prontuario\/patients\/([^/]+)\/timeline$/))) {
+    return patientTimeline(store, decodeURIComponent(found[1]), params)
+  }
+
   // Evolução
   if (key === "GET /prontuario/evolutions") {
     const history = params.get("history") === "true"
     const rows = store.evolutions
       .filter((item) => item.patientId === params.get("patientId"))
       .filter((item) => history || item.status !== "SUBSTITUIDA")
+      .filter(visibleTo)
       .sort((a, b) => b.occurredAt.localeCompare(a.occurredAt) || b.createdAt.localeCompare(a.createdAt))
     return paginate(rows.map(summaryOf), params)
   }

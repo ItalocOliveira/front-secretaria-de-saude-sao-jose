@@ -36,6 +36,7 @@ import { ProfilePage } from "@/pages/profile-page"
 import { ProntuarioPage } from "@/pages/prontuario-page"
 import { DoctorReviewsTab } from "@/components/prontuario/doctor-reviews-tab"
 import { ExamsTab } from "@/components/prontuario/exams-tab"
+import { PatientsTab } from "@/components/prontuario/patients-tab"
 import { ApacReviewsPage } from "@/pages/apac-reviews-page"
 import { PRONTUARIO_DEFAULT_PATH } from "@/lib/prontuario-sections"
 import { ReturnsTab } from "@/components/prontuario/returns-tab"
@@ -137,6 +138,7 @@ export const router = createBrowserRouter([
                         element: <RequireRole allowed={PRONTUARIO_ROLES} />,
                         children: [
                           { path: "exames", element: <ExamsTab /> },
+                          { path: "pacientes", element: <PatientsTab /> },
                           { path: "pendencias", element: <DoctorReviewsTab /> },
                         ],
                       },

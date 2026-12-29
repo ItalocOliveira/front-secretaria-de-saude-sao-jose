@@ -117,6 +117,8 @@ export type EvolutionSummary = {
   supersededAt: string | null
   retentionUntil: string
   hasContent: boolean
+  /** Só o autor edita, conclui e retifica (`404` para os demais). */
+  mine: boolean
 }
 
 export type Evolution = EvolutionSummary & {
@@ -155,6 +157,93 @@ export const concludeEvolution = (id: string) =>
 
 export const rectifyEvolution = (id: string, reason: string) =>
   post<Evolution>(`/prontuario/evolutions/${encodeURIComponent(id)}/rectify`, { reason })
+
+// ---------------------------------------------------------------------------
+// Prontuário global: pacientes e linha do tempo (comunicado 2026-12-29)
+// ---------------------------------------------------------------------------
+
+export type PatientSummary = {
+  id: string
+  name: string
+  cpf: string | null
+  cns: string | null
+  /** `AAAA-MM-DD`. */
+  birthDate: string | null
+  age: number | null
+}
+
+export type PatientRecord = PatientSummary & {
+  phone: string | null
+  municipality: string | null
+  /** Próximo retorno agendado. */
+  nextReturnAt: string | null
+}
+
+/** Sem texto clínico: o registro é aberto pela rota dele. */
+export type TimelineItem = { id: string; occurredAt: string } & (
+  | {
+      type: "APAC"
+      code: string
+      procedure: string
+      status: string
+      priority: string
+      acs: string
+      unit: string | null
+      note: string | null
+      hasPdf: boolean
+    }
+  | { type: "PENDENCIA_APAC"; apacId: string; round: number; reason: string; status: string; authorName: string }
+  | {
+      type: "PEDIDO_LABORATORIO"
+      code: string
+      exams: string[]
+      status: string
+      location: string
+      scheduledFor: string | null
+      authorName: string
+    }
+  | {
+      type: "LAUDO"
+      orderId: string
+      exams: string[]
+      version: number
+      /** Leitura e análise de quem está consultando. */
+      readAt: string | null
+      analyzedAt: string | null
+      authorName: string | null
+    }
+  | { type: "EVOLUCAO"; version: number; status: "RASCUNHO" | "CONCLUIDA"; authorName: string; mine: boolean }
+  | {
+      type: "RETORNO"
+      status: string
+      location: string
+      suggestedFrom: string
+      suggestedTo: string | null
+      scheduledAt: string | null
+      authorName: string
+    }
+)
+
+export type TimelineType = TimelineItem["type"]
+
+export type TimelineParams = {
+  type?: TimelineType
+  /** `AAAA-MM-DD`. */
+  from?: string
+  to?: string
+  page?: number
+  pageSize?: number
+}
+
+/** `POST` para o nome, CPF e CNS não irem na URL. */
+export const searchPatients = (body: { search?: string; page?: number; pageSize?: number }, signal?: AbortSignal) =>
+  call<Paginated<PatientSummary>>("/prontuario/patients/search", { method: "POST", body, signal })
+
+export const getPatientRecord = (id: string, signal?: AbortSignal) =>
+  call<PatientRecord>(`/prontuario/patients/${encodeURIComponent(id)}`, { signal })
+
+export const getPatientTimeline = (id: string, params: TimelineParams, signal?: AbortSignal) =>
+  call<Paginated<TimelineItem>>(`/prontuario/patients/${encodeURIComponent(id)}/timeline${query(params)}`, { signal })
 
 // ---------------------------------------------------------------------------
 // Pendências de APAC

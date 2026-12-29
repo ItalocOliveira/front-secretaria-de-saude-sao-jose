@@ -132,6 +132,10 @@ export function resetApacSandbox() {
   persist(cache)
 }
 
+/** APACs de teste ligadas à ficha, para a linha do tempo do prontuário. */
+export const sandboxApacsOf = (patientId: string) =>
+  structuredClone(load().apacs.filter((item) => item.patientId === patientId))
+
 export const findSandboxApac = (id: string) =>
   load().apacs.find((item) => item.id === id) ?? fail(404, "APAC não encontrada.")
 

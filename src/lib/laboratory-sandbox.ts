@@ -344,19 +344,22 @@ export function sandboxDoctorPatient(patientId: string) {
   }
 }
 
-/** Laudos liberados e vigentes das fichas em que o usuário é o médico solicitante (fila do prontuário). */
-export function sandboxDoctorReports() {
+const orderPatientId = (order: StoredOrder) => order.patientId ?? `${order.name}|${order.documentLabel}`
+
+/** Laudos liberados e vigentes do município: qualquer médico abre e analisa (prontuário global). */
+export function sandboxReleasedReports() {
   const store = load()
   return store.reports.flatMap((report) => {
     const order = findOrder(store, report.orderId)
-    if (order.requesterId !== currentUserId() || report.releasedAt === null || report.supersededAt !== null) return []
+    if (report.releasedAt === null || report.supersededAt !== null) return []
     return [
       {
         report,
+        requesterId: order.requesterId,
         orderId: order.id,
         orderNumber: order.number,
         orderCode: sandboxCode("LAB", order.number),
-        patient: { id: order.patientId ?? `${order.name}|${order.documentLabel}`, name: order.name },
+        patient: { id: orderPatientId(order), name: order.name },
         documentLabel: order.documentLabel,
         exams: examNames(store, report.examIds),
         releasedAt: report.releasedAt,
@@ -364,6 +367,28 @@ export function sandboxDoctorReports() {
       },
     ]
   })
+}
+
+/** A fila do prontuário continua só com as fichas em que o usuário é o médico solicitante. */
+export const sandboxDoctorReports = () =>
+  sandboxReleasedReports().filter((item) => item.requesterId === currentUserId())
+
+/** Fichas do laboratório para a busca de pacientes e a linha do tempo do prontuário. */
+export function sandboxLabOrders() {
+  const store = load()
+  return store.orders.map((order) => ({
+    code: sandboxCode("LAB", order.number),
+    id: order.id,
+    patient: { id: orderPatientId(order), name: order.name },
+    documentLabel: order.documentLabel,
+    phone: order.phone,
+    exams: examNames(store, order.examIds),
+    status: order.state,
+    location: order.location,
+    scheduledFor: slotOf(store, order)?.startsAt ?? null,
+    requester: order.requester,
+    createdAt: order.createdAt,
+  }))
 }
 
 // ---------------------------------------------------------------------------
@@ -587,6 +612,14 @@ function buildSeed(): Store {
     reason: null,
   })
 
+  // Pedido por outro médico: só aparece na linha do tempo do paciente, não na fila do tester.
+  orders.push({
+    ...order(4, "LUCIA PEREIRA (EXEMPLO)", "UNIDADE", "CPF ••• 4725", ["Colesterol total"], null),
+    patientId: "paciente-exemplo-1",
+    requester: doctors[1].name,
+    requesterId: doctors[1].id,
+  })
+
   const stock: StoredStockItem[] = [
     { id: uuid(), name: "Tubo EDTA 4 mL", protocol_number: 1, unit: "caixa", shelf: "A1", minimum: 5 },
     { id: uuid(), name: "Reagente de glicose", protocol_number: 2, unit: "frasco", shelf: "B2", minimum: 4 },
@@ -625,7 +658,7 @@ function buildSeed(): Store {
     }
   }
 
-  const reports = [report(orders[0], 0), report(orders[1], null), report(orders[2], 2)]
+  const reports = [report(orders[0], 0), report(orders[1], null), report(orders[2], 2), report(orders[3], 10)]
   const message = (side: MessageSide, content: string, hoursAgo: number, read: boolean): StoredMessage => {
     const sentAt = new Date(Date.now() - hoursAgo * 3_600_000).toISOString()
     return {

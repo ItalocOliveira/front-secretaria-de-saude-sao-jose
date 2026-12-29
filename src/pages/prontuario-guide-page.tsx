@@ -84,7 +84,7 @@ const QUESTION_STEPS: Step[] = [
   {
     module: "Prontuário",
     who: "Médico",
-    action: "Abre o laudo e pergunta em “Esclarecimento com o laboratório”.",
+    action: "Abre o laudo e pergunta em “Pergunte ao laboratório”.",
     effect: "A pergunta entra em “Perguntas de médicos”, em Laudos, como “1 nova”.",
   },
   {
@@ -112,7 +112,7 @@ const REVIEW_STEPS: Step[] = [
     module: "APACs",
     who: "Regulação",
     action: "Abre a APAC e clica em “Encaminhar ao médico”.",
-    effect: "Fica “Aguardando leitura” (avatar cinza). Só existe uma pendência aberta por APAC.",
+    effect: "Fica “Aguardando leitura do médico” (avatar cinza). Só existe uma pendência aberta por APAC.",
   },
   {
     module: "APACs",

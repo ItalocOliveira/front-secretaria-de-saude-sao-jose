@@ -121,7 +121,7 @@ export type LabLowStockDto = {
 
 /**
  * Pendências de APAC (comunicado 2026-12-24-notificacoes-pendencias-apac). `items`: até 10, sem o texto do pedido nem
- * da resposta; `id` é o da rodada. `hasDraft` só vem no lado do médico.
+ * da resposta; `id` é o do turno. `hasDraft` só vem no lado do médico.
  */
 export type ApacReviewAlertDto = { count: number; items: ReviewListItem[] }
 

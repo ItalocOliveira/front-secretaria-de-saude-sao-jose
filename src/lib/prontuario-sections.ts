@@ -1,6 +1,6 @@
 import type { ComponentType } from "react"
 
-import { AgendaIcon, PendenciasIcon, ResultadosIcon } from "@/components/icons/icos-icons"
+import { AgendaIcon, PendenciasIcon, ResultadosIcon, UsuariosIcon } from "@/components/icons/icos-icons"
 
 export const PRONTUARIO_BASE_PATH = "/prontuario"
 
@@ -13,6 +13,12 @@ export const PRONTUARIO_SECTIONS: readonly ProntuarioSection[] = [
     title: "Exames",
     description: "Laudos liberados dos exames que você pediu: leia, analise e registre a evolução.",
     icon: ResultadosIcon,
+  },
+  {
+    slug: "pacientes",
+    title: "Pacientes",
+    description: "Qualquer paciente do município: ficha e linha do tempo.",
+    icon: UsuariosIcon,
   },
   {
     slug: "retornos",

@@ -41,6 +41,12 @@ const COUNTERS = [
 
 const toDay = (date: Date | undefined) => (date === undefined ? undefined : format(date, "yyyy-MM-dd"))
 
+const toDialogReport = (item: LabReportQueueItem) => ({
+  id: item.id,
+  title: `Laudo da ficha ${codeOrNumber(item.orderCode, item.orderNumber)} · ${item.patient.name}`,
+  description: `Versão ${item.version} · ${item.exams.join(", ")} · liberado por ${item.releasedBy ?? "—"} em ${formatProntuarioInstant(item.releasedAt)}`,
+})
+
 export function ExamsTab() {
   const [filters, setFilters] = useState(EMPTY_FILTERS)
   const [page, setPage] = useState(1)
@@ -269,7 +275,7 @@ export function ExamsTab() {
         )}
       </Card>
 
-      <ReportDialog report={report} onClose={() => setReport(null)} />
+      <ReportDialog report={report === null ? null : toDialogReport(report)} onClose={() => setReport(null)} />
       <EvolutionsSheet patient={patient} onClose={() => setPatient(null)} />
     </div>
   )
