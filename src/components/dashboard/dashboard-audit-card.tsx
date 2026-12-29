@@ -48,7 +48,7 @@ export function DashboardAuditCard({
 
   return (
     <Card>
-      <Tabs value={current} onValueChange={(value) => onTabChange(value as AuditTab)}>
+      <Tabs className="flex-1" value={current} onValueChange={(value) => onTabChange(value as AuditTab)}>
         <CardHeader>
           <CardTitle>Auditoria</CardTitle>
           <CardDescription>{DESCRIPTION[current]}</CardDescription>
@@ -67,7 +67,7 @@ export function DashboardAuditCard({
           </CardAction>
         </CardHeader>
 
-        <CardContent className="pt-4">
+        <CardContent className="flex-1 pt-4">
           <TabsContent value={AUDIT_TAB.MUNICIPIO}>
             {logs.error !== null && logs.data === undefined ? (
               <Alert variant="destructive">

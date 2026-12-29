@@ -27,6 +27,8 @@ export type ApacDto = {
   status: ApacStatus
   /** ACS (Agente Comunitário de Saúde) responsável. Editável via `PATCH`. */
   acs: ApacAcs
+  /** `code` da unidade de saúde; ausente se a APAC não tem unidade. */
+  unit?: string | null
   birth_date?: string | null
   municipality?: string | null
   /** Observação livre (até 2000). Sem observação o campo não vem. */
@@ -60,6 +62,8 @@ export type Apac = {
   status: ApacStatus
   /** ACS responsável — editável via `PATCH`. */
   acs: ApacAcs
+  /** Código da unidade de saúde; `null` = sem unidade. */
+  unit: string | null
   municipality: string | null
   /** Observação livre; `null` = sem observação. */
   note: string | null
@@ -85,6 +89,7 @@ export function toApac(dto: ApacDto): Apac {
     priority: dto.priority,
     status: dto.status,
     acs: dto.acs,
+    unit: dto.unit ?? null,
     municipality: dto.municipality ?? null,
     note: dto.note?.trim() ? dto.note : null,
     birthDate: dto.birth_date ?? null,
@@ -103,6 +108,8 @@ export type CreateApacPayload = {
   priority: ApacPriority
   /** ACS (Agente Comunitário de Saúde) responsável — obrigatório pela API. */
   acs: ApacAcs
+  /** Opcional: sem ela, vale a unidade do ACS. */
+  unit?: string
   birth_date?: string
   cpf?: string
   municipality?: string
@@ -155,6 +162,8 @@ export async function createApac(payload: CreateApacPayload): Promise<CreateApac
 export type UpdateApacPayload = {
   name?: string
   acs?: ApacAcs
+  /** Vazio não apaga: só envie um código. */
+  unit?: string
   procedure?: ApacProcedure
   /** Texto grava/substitui; `""` (ou `null`) apaga; ausente não mexe. */
   note?: string | null

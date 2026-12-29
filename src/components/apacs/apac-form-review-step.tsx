@@ -1,7 +1,7 @@
 import { CircleAlertIcon, FileTextIcon, XIcon } from "lucide-react"
 
 import { APAC_PRIORITY_LABEL, APAC_STATUS_LABEL } from "@/lib/apac"
-import { useCatalogLabels } from "@/hooks/use-catalog"
+import { useCatalogLabels, useUnitLabel } from "@/hooks/use-catalog"
 import { APAC_PDF_MIME, type ApacFormValues } from "@/lib/apac-form"
 import { formatFileSize } from "@/lib/utils"
 import { CopyValue } from "@/components/copy-value"
@@ -68,6 +68,7 @@ export function ApacFormReviewStep({
   onEditStep: (step: number) => void
 }) {
   const { procedureLabel, acsLabel } = useCatalogLabels()
+  const unitLabel = useUnitLabel()
   return (
     <div className="flex flex-col gap-4">
       <Alert>
@@ -103,6 +104,7 @@ export function ApacFormReviewStep({
           },
           { label: "Prioridade", value: APAC_PRIORITY_LABEL[values.priority] },
           { label: "ACS responsável", value: values.acs === "" ? NOT_PROVIDED : acsLabel(values.acs) },
+          { label: "Unidade de saúde", value: values.unit === "" ? NOT_PROVIDED : unitLabel(values.unit) },
           { label: "Observação", value: values.note.trim() || NOT_PROVIDED },
         ]}
       />

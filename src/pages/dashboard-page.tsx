@@ -95,34 +95,36 @@ export function DashboardPage() {
           <>
             <DashboardKpis report={report.data} />
 
+            {/*
+             * Duas colunas independentes, para não sobrar vão sob a mais curta; o último card de cada uma estica e
+             * as bases se alinham. Abaixo de `xl` as colunas se dissolvem (`contents`) e o `order` mantém a ordem.
+             */}
             <div className="grid gap-4 *:min-w-0 xl:grid-cols-3">
-              <div className="flex flex-col gap-4 xl:col-span-2">
+              <div className="flex flex-col gap-4 *:min-w-0 max-xl:contents xl:col-span-2">
                 <DashboardCreatedCard report={report.data} monthLabel={monthLabel} />
                 <DashboardStatusCard countByStatus={report.data?.countByStatus} />
+                {showAudit ? (
+                  <div ref={auditRef} className="scroll-mt-4 *:h-full max-xl:order-1 xl:flex-1">
+                    <DashboardAuditCard support={support} tab={auditTab} onTabChange={setAuditTab} />
+                  </div>
+                ) : inventory === null ? null : (
+                  // Sem auditoria (cargos fora de `AUDIT_ROLES`): o almoxarifado ocupa o lugar dela.
+                  <div className="max-xl:order-1">
+                    <DashboardInventoryCard inventory={inventory} />
+                  </div>
+                )}
               </div>
-              <div className="flex flex-col gap-4">
+              <div className="flex flex-col gap-4 *:min-w-0 max-xl:contents">
+                <DashboardShortcuts onCreateApac={() => setFormOpen(true)} />
                 <DashboardUrgentCard urgent={notifications.data?.urgentApacs ?? undefined} />
                 <DashboardLowStockCard lowStock={notifications.data?.lowStock ?? undefined} />
+                {showAudit && inventory !== null ? (
+                  <div className="*:h-full max-xl:order-1 xl:flex-1">
+                    <DashboardInventoryCard inventory={inventory} />
+                  </div>
+                ) : null}
               </div>
             </div>
-
-            {showAudit ? (
-              <div className="grid gap-4 *:min-w-0 xl:grid-cols-3">
-                <div ref={auditRef} className="scroll-mt-4 xl:col-span-2">
-                  <DashboardAuditCard support={support} tab={auditTab} onTabChange={setAuditTab} />
-                </div>
-                <div className="flex flex-col gap-4">
-                  {inventory === null ? null : <DashboardInventoryCard inventory={inventory} />}
-                  <DashboardShortcuts onCreateApac={() => setFormOpen(true)} />
-                </div>
-              </div>
-            ) : (
-              // Sem auditoria (cargos fora de `AUDIT_ROLES`): almoxarifado e atalhos lado a lado.
-              <div className="grid items-start gap-4 *:min-w-0 lg:grid-cols-2">
-                {inventory === null ? null : <DashboardInventoryCard inventory={inventory} />}
-                <DashboardShortcuts onCreateApac={() => setFormOpen(true)} />
-              </div>
-            )}
           </>
         )}
       </div>

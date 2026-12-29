@@ -3,7 +3,9 @@ import { HistoryIcon, RefreshCwIcon, XIcon } from "lucide-react"
 
 import type { ActivityLogUser } from "@/api/activity-logs"
 import { useActivityLogs } from "@/hooks/use-activity-logs"
+import type { ActivityArea } from "@/lib/activity"
 import { ACTIVITY_ALL, ActivityActionSelect } from "@/components/audit/activity-action-select"
+import { ActivityAreaSelect } from "@/components/audit/activity-area-select"
 import { ActivityLogList } from "@/components/audit/activity-log-list"
 import { BrandLoader } from "@/components/brand-loader"
 import { AppHeader } from "@/components/layout/app-header"
@@ -19,17 +21,21 @@ const ALL = ACTIVITY_ALL
 
 /**
  * Registro de atividade do município (`GET /activity-logs`), mais recentes primeiro — só
- * `DEV`/`SECRETARIO`/`DIRETOR` (`AUDIT_ROLES`). Filtros vão para a API: ação (`action`) e pessoa (`userId`,
- * escolhida clicando no nome de quem fez). Não filtre no array carregado: ele é só uma página.
+ * `DEV`/`SECRETARIO`/`DIRETOR` (`AUDIT_ROLES`). Filtros vão para a API: módulo (`area`), ação (`action`) e
+ * pessoa (`userId`, escolhida clicando no nome de quem fez). Não filtre no array carregado: ele é só uma página.
  */
 export function AuditPage() {
   const [page, setPage] = useState(1)
+  const [area, setArea] = useState(ALL)
   const [action, setAction] = useState(ALL)
   const [user, setUser] = useState<ActivityLogUser | null>(null)
+
+  const selectedArea = area === ALL ? undefined : (area as ActivityArea)
 
   const { data, isPending, isFetching, refetch, error } = useActivityLogs({
     page,
     pageSize: PAGE_SIZE,
+    area: selectedArea?.toUpperCase() as Uppercase<ActivityArea> | undefined,
     action: action === ALL ? undefined : action,
     userId: user?.id,
   })
@@ -40,12 +46,17 @@ export function AuditPage() {
     setAction(next ?? ALL)
     setPage(1)
   }
+  // A ação escolhida pode ser de outro módulo, o que daria lista vazia: volta para "todas".
+  const changeArea = (next: string | null) => {
+    setArea(next ?? ALL)
+    changeAction(ALL)
+  }
   const changeUser = (next: ActivityLogUser | null) => {
     setUser(next)
     setPage(1)
   }
 
-  const filtered = action !== ALL || user !== null
+  const filtered = area !== ALL || action !== ALL || user !== null
 
   return (
     <>
@@ -55,8 +66,7 @@ export function AuditPage() {
         <div className="flex flex-col gap-1">
           <h1 className="font-heading text-[1.625rem] leading-tight font-bold tracking-tight">Auditoria</h1>
           <p className="text-muted-foreground">
-            Quem fez o quê neste município: acessos, APACs, documentos, almoxarifado, vacinação infantil e ações do
-            suporte.
+            Quem fez o quê neste município, em todos os módulos ou em um de cada vez.
           </p>
         </div>
 
@@ -83,7 +93,8 @@ export function AuditPage() {
 
           <CardContent className="flex flex-col gap-4">
             <div className="flex flex-wrap items-center gap-2.5">
-              <ActivityActionSelect value={action} onValueChange={changeAction} />
+              <ActivityAreaSelect value={area} onValueChange={changeArea} />
+              <ActivityActionSelect value={action} onValueChange={changeAction} area={selectedArea} />
 
               {user === null ? (
                 <span className="text-sm text-muted-foreground">
@@ -109,7 +120,7 @@ export function AuditPage() {
                   size="sm"
                   className="ml-auto"
                   onClick={() => {
-                    changeAction(ALL)
+                    changeArea(ALL)
                     changeUser(null)
                   }}
                 >

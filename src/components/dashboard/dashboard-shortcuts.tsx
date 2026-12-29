@@ -1,8 +1,8 @@
 import { Link } from "react-router"
-import { ArrowLeftRightIcon, ChartColumnIcon, FileSignatureIcon, PlusIcon } from "lucide-react"
+import { ArrowLeftRightIcon, ChartColumnIcon, ContactRoundIcon, FileSignatureIcon, PlusIcon } from "lucide-react"
 
 import { UsuariosIcon } from "@/components/icons/icos-icons"
-import { canManageUsers } from "@/lib/permissions"
+import { canManageHealthAgents, canManageUsers } from "@/lib/permissions"
 import { useSession } from "@/hooks/use-session"
 import { Button } from "@/components/ui/button"
 import { buttonVariants } from "@/components/ui/variants/button"
@@ -15,12 +15,18 @@ const LINKS = [
 ] as const
 
 const USERS_LINK = { to: "/usuarios", label: "Usuários", icon: UsuariosIcon } as const
+const HEALTH_AGENTS_LINK = { to: "/acs", label: "ACS", icon: ContactRoundIcon } as const
 
 /** Atalhos para as ações mais comuns. "Nova APAC" abre o formulário aqui mesmo. */
 export function DashboardShortcuts({ onCreateApac }: { onCreateApac: () => void }) {
   const { claims } = useSession()
-  // "Usuários" saiu da sidebar: este atalho é o caminho para `/usuarios` (só quem gerencia contas).
-  const links = claims !== null && canManageUsers(claims.role) ? [...LINKS, USERS_LINK] : LINKS
+  // "Usuários" e "ACS" não ficam na sidebar: estes atalhos são o caminho para as telas de cadastro.
+  const role = claims?.role
+  const links = [
+    ...LINKS,
+    ...(role !== undefined && canManageUsers(role) ? [USERS_LINK] : []),
+    ...(role !== undefined && canManageHealthAgents(role) ? [HEALTH_AGENTS_LINK] : []),
+  ]
 
   return (
     <Card>

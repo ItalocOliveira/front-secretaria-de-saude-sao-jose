@@ -283,6 +283,7 @@ const DOCUMENT_DESTINATIONS = [
   "OUTRO",
 ]
 const DOCUMENT_STATUSES = ["ATENDIDO", "SOLICITADO", "NEGADO", "FINALIZADO"]
+const MOCK_DATE = "2026-11-30T12:00:00.000Z"
 const ACS_LIST = [
   "MARLON",
   "MARIA_JOSE_SILVA_RIBEIRO",
@@ -301,6 +302,33 @@ const ACS_LIST = [
   "SUENIA",
   "MARIA_GIRLEIDE",
 ]
+
+function toTitleCase(code) {
+  return code
+    .toLowerCase()
+    .split("_")
+    .map((word) =>
+      ["de", "da", "do", "dos", "das", "e"].includes(word) ? word : word[0].toUpperCase() + word.slice(1)
+    )
+    .join(" ")
+}
+
+// Comunicado 2026-12-29-unidades-de-saude. Em memória: volta ao estado inicial quando o mock reinicia.
+const HEALTH_UNITS = [
+  { code: "PSF_I", name: "PSF I (Zona Urbana)" },
+  { code: "PSF_II", name: "PSF II (Zona Rural)" },
+  { code: "PSF_III", name: "PSF III" },
+].map((unit) => ({ id: `unit-${unit.code}`, ...unit, active: true, created_at: MOCK_DATE, updated_at: MOCK_DATE }))
+
+let healthAgents = ACS_LIST.map((code, index) => ({
+  id: `health-agents-${code}`,
+  code,
+  name: toTitleCase(code),
+  unit: HEALTH_UNITS[index % HEALTH_UNITS.length].code,
+  active: true,
+  created_at: MOCK_DATE,
+  updated_at: MOCK_DATE,
+}))
 
 /** Roles com acesso a cada coleção, conforme `.docs/temp/PERMISSOES.md`. */
 const ALL_ROLES = ROLES
@@ -327,6 +355,7 @@ const ACCESS = {
   // Comunicado 2026-11-30-acs-procedimentos: catálogos só de leitura, para todos os cargos.
   "health-agents": ALL_ROLES,
   procedures: ALL_ROLES,
+  "health-units": ALL_ROLES,
 }
 
 /** Roles da rota específica: `DELETE /apacs/:id` e tudo de `/documents` além do `POST` são restritos. */
@@ -334,6 +363,7 @@ function rolesFor(collection, method, rest) {
   if (collection === "apacs" && method === "DELETE") return OPERATIONAL_ROLES
   // Comunicados 2026-11-16-lgpd-users-e-pdf-apacs (seção 5) e 2026-11-16-dev-acesso-total.
   if (collection === "users" && method === "DELETE") return USER_DELETE_ROLES
+  if (collection === "health-agents" && method !== "GET") return ALL_EXCEPT_RECEPCIONISTA
   if (collection === "documents" && !(method === "POST" && rest.length === 0)) return OPERATIONAL_ROLES
   return ACCESS[collection]
 }
@@ -728,7 +758,11 @@ async function createApac(req, res) {
   if (!String(body.cns ?? "").trim() && !String(body.cpf ?? "").trim()) details.cns = "Informe o CNS ou o CPF."
   if (!PROCEDURES.includes(body.procedure)) details.procedure = `Valores aceitos: ${PROCEDURES.join(", ")}.`
   if (!PRIORITIES.includes(body.priority)) details.priority = `Valores aceitos: ${PRIORITIES.join(", ")}.`
-  if (!ACS_LIST.includes(body.acs)) details.acs = `Valores aceitos: ${ACS_LIST.join(", ")}.`
+  const agent = healthAgents.find((item) => item.code === body.acs && item.active)
+  if (!agent) details.acs = "ACS inexistente ou desativado."
+  if (body.unit && !HEALTH_UNITS.some((unit) => unit.code === body.unit && unit.active)) {
+    details.unit = "Unidade inexistente ou desativada."
+  }
   if (body.birth_date != null && Number.isNaN(Date.parse(body.birth_date))) {
     details.birth_date = "Data inválida — use ISO 8601."
   }
@@ -747,6 +781,7 @@ async function createApac(req, res) {
     procedure: body.procedure,
     priority: body.priority,
     acs: body.acs,
+    ...(body.unit || agent.unit ? { unit: body.unit || agent.unit } : {}),
     has_pdf: false, // só vira `true` no `POST /apacs/:id/pdf/confirm`
     created_at: now,
     updated_at: now,
@@ -1224,7 +1259,7 @@ async function handleProfile(req, res, segments, actor, searchParams) {
     if (!Number.isInteger(page) || page < 1) return bad("querystring/page must be >= 1")
     if (!Number.isInteger(pageSize) || pageSize < 1 || pageSize > 100) return bad("querystring/pageSize must be <= 100")
     const action = searchParams.get("action")
-    if (action && !ACTIVITY_ACTIONS.has(action)) return bad("querystring/action must be equal to one of the allowed values")
+    if (action && activityArea(action) === null) return bad("querystring/action must be equal to one of the allowed values")
 
     const mine = activityLogs.filter((log) => log.user?.id === record.id && (!action || log.action === action))
     return send(res, 200, {
@@ -1299,23 +1334,36 @@ function seedActivityLogs() {
     entry(4 * 1440, "APAC_DELETED", pick(0), null, { deletedUserId: null }),
     entry(5 * 1440, "DOCUMENT_UPDATED", null, null, { deletedUserId: "usuario-excluido" }),
     entry(6 * 1440, "PLATFORM_USER_CREATED", null, pick(0)?.id, { ...platform, name: pick(0)?.name, role: pick(0)?.role }),
-    entry(20 * 1440, "PLATFORM_TENANT_CREATED", null, null, platform)
+    entry(20 * 1440, "PLATFORM_TENANT_CREATED", null, null, platform),
+    entry(30, "HEALTH_AGENT_CREATED", pick(2), null, { name: "ALINE SOUZA" }),
+    entry(90, "PATIENT_UPDATED", pick(3), null),
+    entry(200, "LAB_REPORT_RELEASED", pick(1), null),
+    entry(320, "LAB_SLOTS_CREATED", pick(1), null),
+    entry(500, "VACCINATION_DOSE_APPLIED", pick(2), null, { vaccine: "Pentavalente", dose_label: "1ª dose" }),
+    entry(700, "PRONTUARIO_EVOLUTION_CREATED", pick(5), null),
+    entry(800, "APAC_REVIEW_RESPONDED", pick(5), apacId(0))
   )
+  activityLogs.sort((x, y) => y.created_at.localeCompare(x.created_at))
 }
 
 // Depois de `activityLogs` existir e do banco carregado (top-level await acima).
 seedActivityLogs()
 
-const ACTIVITY_ACTIONS = new Set([
-  "LOGIN", "LOGIN_FAILED", "USER_CREATED", "USER_DELETED", "APAC_CREATED", "APAC_UPDATED", "APAC_DELETED",
-  "APAC_PDF_CONFIRMED", "APAC_PDF_VIEWED", "DOCUMENT_CREATED", "DOCUMENT_UPDATED", "DOCUMENT_DELETED",
-  "ITEM_CREATED", "ITEM_UPDATED", "ITEM_DELETED", "ITEM_IMAGE_CONFIRMED", "ITEM_MOVEMENT",
-  "ITEM_MOVEMENT_IMAGE_CONFIRMED", "PROFILE_NAME_UPDATED", "PROFILE_AVATAR_UPDATED", "PROFILE_PASSWORD_CHANGED",
-  "PLATFORM_TENANT_CREATED", "PLATFORM_USER_CREATED", "PLATFORM_USER_UPDATED", "PLATFORM_USER_PASSWORD_RESET",
-  "PLATFORM_USER_DELETED",
-])
+/** Módulo de cada ação (comunicado 2026-12-29-auditoria-por-modulo), pelo prefixo; `PLATFORM_*` vem primeiro. */
+const ACTIVITY_AREA_PREFIXES = [
+  ["PLATFORM_", "SUPORTE"], ["LOGIN", "ACESSO"], ["USER_", "USUARIOS"], ["PROFILE_", "PERFIL"],
+  ["PATIENT_", "CADASTROS"], ["HEALTH_AGENT_", "CADASTROS"], ["APAC_", "APACS"], ["DOCUMENT_", "OFICIOS"],
+  ["ITEM_", "ALMOXARIFADO"], ["VACCINATION_", "VACINACAO"], ["LAB_", "LABORATORIO"], ["PRONTUARIO_", "PRONTUARIO"],
+  ["ASSISTANT_", "ASSISTENTE"],
+]
 
-/** Paginado como as listagens (`page`, `pageSize` 1–100), filtros `action` e `userId`; sem IP. */
+const ACTIVITY_AREAS = new Set(ACTIVITY_AREA_PREFIXES.map(([, area]) => area))
+
+function activityArea(action) {
+  return ACTIVITY_AREA_PREFIXES.find(([prefix]) => action.startsWith(prefix))?.[1] ?? null
+}
+
+/** Paginado como as listagens (`page`, `pageSize` 1–100), filtros `area`, `action` e `userId`; sem IP. */
 function listActivityLogs(res, searchParams) {
   const page = Number(searchParams.get("page") ?? 1)
   const pageSize = Number(searchParams.get("pageSize") ?? 50)
@@ -1325,11 +1373,18 @@ function listActivityLogs(res, searchParams) {
   }
 
   const action = searchParams.get("action")
-  if (action && !ACTIVITY_ACTIONS.has(action)) return send(res, 400, { message: "querystring/action must be equal to one of the allowed values" })
+  if (action && activityArea(action) === null) return send(res, 400, { message: "querystring/action must be equal to one of the allowed values" })
+  const area = searchParams.get("area")
+  if (area !== null && !ACTIVITY_AREAS.has(area)) {
+    return send(res, 400, { message: "querystring/area must be equal to one of the allowed values" })
+  }
   const userId = searchParams.get("userId")
 
   const filtered = activityLogs.filter(
-    (log) => (!action || log.action === action) && (!userId || log.user?.id === userId)
+    (log) =>
+      (!area || activityArea(log.action) === area) &&
+      (!action || log.action === action) &&
+      (!userId || log.user?.id === userId)
   )
   const total = filtered.length
   return send(res, 200, {
@@ -1343,36 +1398,67 @@ function listActivityLogs(res, searchParams) {
 // ---------------------------------------------------------------------------
 
 /**
- * O mock não tem painel admin: o catálogo é fixo (`ACS_LIST`/`PROCEDURES`), todos ativos, com o
- * nome derivado do código. A API real devolve o nome cadastrado e pode ter itens desativados.
+ * O mock não tem painel admin: procedimentos e unidades são fixos, e os ACS vivem em memória
+ * (`healthAgents`), com o nome derivado do código.
  */
-const CATALOG_DATE = "2026-11-30T12:00:00.000Z"
-
-function toTitleCase(code) {
-  return code
-    .toLowerCase()
-    .split("_")
-    .map((word) => (["de", "da", "do", "dos", "das", "e"].includes(word) ? word : word[0].toUpperCase() + word.slice(1)))
-    .join(" ")
-}
-
 function listCatalog(res, collection, params) {
-  const codes = collection === "procedures" ? PROCEDURES : ACS_LIST
+  const procedures = () =>
+    PROCEDURES.map((code) => ({
+      id: `procedures-${code}`,
+      code,
+      name: code.replaceAll("_", " "),
+      active: true,
+      created_at: MOCK_DATE,
+      updated_at: MOCK_DATE,
+    }))
+  const source =
+    collection === "procedures" ? procedures() : collection === "health-units" ? HEALTH_UNITS : healthAgents
   const search = (params.get("search") ?? "").trim().toLowerCase()
   const active = params.get("active")
-  const items = codes
-    .map((code) => ({
-      id: `${collection}-${code}`,
-      code,
-      name: collection === "procedures" ? code.replaceAll("_", " ") : toTitleCase(code),
-      active: true,
-      created_at: CATALOG_DATE,
-      updated_at: CATALOG_DATE,
-    }))
+  const items = source
     .filter((item) => (search === "" ? true : item.name.toLowerCase().includes(search)))
     .filter((item) => (active === null ? true : String(item.active) === active))
     .sort((a, b) => a.name.localeCompare(b.name, "pt-BR"))
   return send(res, 200, items)
+}
+
+/** `POST`/`PATCH`/`DELETE /health-agents` — comunicado 2026-12-29-unidades-de-saude. */
+async function writeHealthAgent(req, res, method, id) {
+  const agent = healthAgents.find((item) => item.id === id)
+  if (method !== "POST" && !agent) return send(res, 404, { message: "ACS não encontrado." })
+  const apacs = (code) => db.data.apacs.filter((apac) => apac.acs === code).length
+
+  if (method === "DELETE") {
+    if (apacs(agent.code) > 0) return send(res, 409, { message: "Há APACs com este ACS. Desative em vez de excluir." })
+    healthAgents = healthAgents.filter((item) => item !== agent)
+    res.writeHead(204)
+    return res.end()
+  }
+
+  const body = (await readJsonBody(req)) ?? {}
+  const name = body.name === undefined ? agent?.name : String(body.name).trim()
+  const unit = body.unit === undefined ? agent?.unit : body.unit
+  if (!name) return send(res, 400, { message: "Informe o nome do ACS." })
+  // ACS antigo pode não ter unidade; quem cria ou troca precisa mandar uma válida.
+  if ((method === "POST" || body.unit !== undefined) && !HEALTH_UNITS.some((item) => item.code === unit)) {
+    return send(res, 400, { message: "Unidade de saúde inválida." })
+  }
+
+  const now = new Date().toISOString()
+  if (method === "PATCH") {
+    Object.assign(agent, { name, unit, updated_at: now })
+    if (typeof body.active === "boolean") agent.active = body.active
+    return send(res, 200, { ...agent, apacs: apacs(agent.code) })
+  }
+
+  const code = stripAccents(name)
+    .toUpperCase()
+    .replace(/[^A-Z0-9]+/g, "_")
+    .replace(/^_+|_+$/g, "")
+  if (healthAgents.some((item) => item.code === code)) return send(res, 409, { message: "Código de ACS repetido." })
+  const created = { id: randomUUID(), code, name, unit, active: true, created_at: now, updated_at: now }
+  healthAgents.push(created)
+  return send(res, 201, { ...created, apacs: 0 })
 }
 
 // ---------------------------------------------------------------------------
@@ -2177,7 +2263,13 @@ const server = createServer(async (req, res) => {
     return send(res, 404, { message: "Rota não encontrada." })
   }
 
-  if (collection === "health-agents" || collection === "procedures") {
+  if (collection === "health-agents" && method !== "GET") {
+    const valid = method === "POST" ? rest.length === 0 : ["PATCH", "DELETE"].includes(method) && rest.length === 1
+    if (valid) return writeHealthAgent(req, res, method, rest[0])
+    return send(res, 404, { message: "Rota não encontrada." })
+  }
+
+  if (collection === "health-agents" || collection === "health-units" || collection === "procedures") {
     if (method === "GET" && rest.length === 0) {
       return listCatalog(res, collection, new URL(req.url ?? "/", `http://${HOST}:${PORT}`).searchParams)
     }

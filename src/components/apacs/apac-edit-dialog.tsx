@@ -8,6 +8,8 @@ import { useAttachApacPdf, useOpenApacPdf, useUpdateApac } from "@/hooks/use-apa
 import { ApacSection } from "@/components/apacs/apac-section"
 import { ApacAcsSelect } from "@/components/apacs/apac-acs-select"
 import { ApacProcedureCombobox } from "@/components/apacs/apac-procedure-combobox"
+import { ApacUnitField } from "@/components/apacs/apac-unit-field"
+import { useAgentUnit } from "@/hooks/use-agent-unit"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import {
   Attachment,
@@ -32,6 +34,7 @@ import { MAX_NAME_LENGTH, MAX_TEXT_LENGTH } from "@/lib/field-limits"
 type FormValues = {
   name: string
   acs: ApacAcs
+  unit: string
   procedure: ApacProcedure
   note: string
   status: ApacStatus
@@ -41,6 +44,7 @@ function toFormValues(apac: Apac): FormValues {
   return {
     name: apac.name,
     acs: apac.acs,
+    unit: apac.unit ?? "",
     procedure: apac.procedure,
     note: apac.note ?? "",
     status: apac.status,
@@ -52,6 +56,8 @@ function diffPayload(apac: Apac, values: FormValues): UpdateApacPayload {
 
   if (values.name !== apac.name) payload.name = values.name
   if (values.acs !== apac.acs) payload.acs = values.acs
+  // Ao trocar o ACS a unidade vai junto; vazia não apaga, então não é enviada.
+  if (values.unit !== "" && (values.unit !== apac.unit || values.acs !== apac.acs)) payload.unit = values.unit
   if (values.procedure !== apac.procedure) payload.procedure = values.procedure
   // A API apara as pontas e trata "" como "apagar".
   if (values.note.trim() !== (apac.note ?? "").trim()) payload.note = values.note.trim()
@@ -72,6 +78,7 @@ export function ApacEditDialog({ apac, onOpenChange }: { apac: Apac | null; onOp
     reset: resetAttachPdf,
   } = useAttachApacPdf()
   const openPdf = useOpenApacPdf()
+  const agentUnit = useAgentUnit()
 
   const isPending = saving || uploadingPdf
 
@@ -189,9 +196,20 @@ export function ApacEditDialog({ apac, onOpenChange }: { apac: Apac | null; onOp
                     id="editar-acs"
                     value={current.acs}
                     keep={apac?.acs}
-                    onValueChange={(acs) => setValues({ ...current, acs: acs ?? current.acs })}
+                    onValueChange={(acs) => {
+                      if (acs === null) return
+                      // Voltar ao ACS original devolve a unidade que a APAC já tinha.
+                      const unit = acs === apac?.acs ? (apac.unit ?? "") : agentUnit(acs)
+                      setValues({ ...current, acs, unit })
+                    }}
                   />
                 </Field>
+                <ApacUnitField
+                  id="editar-unidade"
+                  value={current.unit}
+                  keep={apac?.unit ?? undefined}
+                  onValueChange={(unit) => setValues({ ...current, unit })}
+                />
                 <Field>
                   <FieldLabel htmlFor="editar-status">Situação</FieldLabel>
                   <Select

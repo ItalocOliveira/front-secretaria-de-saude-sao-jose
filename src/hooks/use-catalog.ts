@@ -1,15 +1,25 @@
-import { useQuery } from "@tanstack/react-query"
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 
-import { listHealthAgents, listProcedures, type CatalogItemDto } from "@/api/catalog"
+import {
+  createHealthAgent,
+  deleteHealthAgent,
+  listHealthAgents,
+  listHealthUnits,
+  listProcedures,
+  updateHealthAgent,
+  type CatalogItemDto,
+  type UpdateHealthAgentPayload,
+} from "@/api/catalog"
 import { fallbackAcsLabel, fallbackProcedureLabel } from "@/lib/apac"
 import { normalizeSearchText } from "@/lib/search"
 
 /**
- * ACS e procedimentos mudam só pelo painel admin: a lista completa (com desativados) fica em
- * cache e é compartilhada por formulários e telas de exibição.
+ * ACS, unidades e procedimentos mudam pouco: a lista completa (com desativados) fica em cache e é
+ * compartilhada por formulários e telas de exibição. As mutações de ACS a invalidam.
  */
 export const HEALTH_AGENTS_QUERY_KEY = ["catalog", "health-agents"] as const
 export const PROCEDURES_QUERY_KEY = ["catalog", "procedures"] as const
+export const HEALTH_UNITS_QUERY_KEY = ["catalog", "health-units"] as const
 
 const CATALOG_STALE_TIME = 5 * 60_000
 
@@ -90,4 +100,39 @@ export function useCatalogLabels() {
     procedureLabel: (code: string) => procedureNames.get(code) ?? fallbackProcedureLabel(code),
     acsLabel: (code: string) => agentNames.get(code) ?? fallbackAcsLabel(code),
   }
+}
+
+export function useHealthUnits() {
+  return useQuery({
+    queryKey: HEALTH_UNITS_QUERY_KEY,
+    queryFn: ({ signal }) => listHealthUnits(signal),
+    staleTime: CATALOG_STALE_TIME,
+  })
+}
+
+/** Nome da unidade pelo código; sem a lista, o próprio código. */
+export function useUnitLabel() {
+  const names = toLabelMap(useHealthUnits().data)
+  return (code: string) => names.get(code) ?? code
+}
+
+function useRefreshHealthAgents() {
+  const queryClient = useQueryClient()
+  return () => queryClient.invalidateQueries({ queryKey: HEALTH_AGENTS_QUERY_KEY })
+}
+
+export function useCreateHealthAgent() {
+  return useMutation({ mutationFn: createHealthAgent, onSuccess: useRefreshHealthAgents() })
+}
+
+export function useUpdateHealthAgent() {
+  return useMutation({
+    mutationFn: ({ id, payload }: { id: string; payload: UpdateHealthAgentPayload }) => updateHealthAgent(id, payload),
+    onSuccess: useRefreshHealthAgents(),
+  })
+}
+
+export function useDeleteHealthAgent() {
+  // `onSettled`: num `404` a lista também está velha.
+  return useMutation({ mutationFn: deleteHealthAgent, onSettled: useRefreshHealthAgents() })
 }

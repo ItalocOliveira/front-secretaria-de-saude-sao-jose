@@ -1,3 +1,4 @@
+import type { ActivityArea } from "@/lib/activity"
 import type { UserRole } from "@/lib/apac"
 import { request } from "@/api/client"
 import { toListQuery, type ListParams, type Paginated } from "@/api/pagination"
@@ -30,11 +31,13 @@ export type ActivityLogDto = {
 /** `page`/`pageSize` (máx. 100) + filtros próprios. `search`/`status` não existem nesta rota. */
 export type ActivityLogParams = Pick<ListParams, "page" | "pageSize"> & {
   action?: string
+  /** Módulo (comunicado 2026-12-29-auditoria-por-modulo); a API decide quais ações entram. */
+  area?: Uppercase<ActivityArea>
   /** Quem fez a ação. */
   userId?: string
 }
 
 export function listActivityLogs(params: ActivityLogParams, signal?: AbortSignal) {
-  const { action, userId, ...list } = params
-  return request<Paginated<ActivityLogDto>>(`/activity-logs${toListQuery(list, { action, userId })}`, { signal })
+  const { action, area, userId, ...list } = params
+  return request<Paginated<ActivityLogDto>>(`/activity-logs${toListQuery(list, { action, area, userId })}`, { signal })
 }
