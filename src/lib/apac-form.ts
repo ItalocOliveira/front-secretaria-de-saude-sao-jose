@@ -26,6 +26,8 @@ export type ApacFormValues = {
   priority: ApacPriority
   /** ACS (Agente Comunitário de Saúde) responsável — obrigatório pela API. */
   acs: ApacAcs | ""
+  /** Código da unidade de saúde; preenchido pelo ACS. `""` = não enviar. */
+  unit: string
   /** Observação livre, opcional (até `MAX_TEXT_LENGTH`). */
   note: string
   /**
@@ -44,6 +46,7 @@ export const INITIAL_APAC_FORM: ApacFormValues = {
   procedure: "",
   priority: APAC_PRIORITY.ELETIVO,
   acs: "",
+  unit: "",
   note: "",
   pdfFile: null,
 }
@@ -126,6 +129,7 @@ export function toCreateApacPayload(values: ApacFormValues, tenantName?: string)
     priority: values.priority,
     acs: values.acs as ApacAcs,
     // Opcionais só viajam quando têm conteúdo.
+    ...(values.unit === "" ? {} : { unit: values.unit }),
     ...(values.birthDate === "" ? {} : { birth_date: toIsoDate(values.birthDate) }),
     ...(cns === "" ? {} : { cns }),
     ...(cpf === "" ? {} : { cpf }),

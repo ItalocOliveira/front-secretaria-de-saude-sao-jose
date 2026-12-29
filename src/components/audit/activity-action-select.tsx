@@ -33,18 +33,24 @@ function actionLabel(action: string) {
 
 /**
  * Filtro por ação, agrupado por área (ordem de `ACTIVITY_ACTION_META`). `personal` mostra só o que o próprio
- * usuário faz — sem a área "Suporte da plataforma", que `GET /profile/activity` nunca devolve.
+ * usuário faz — sem a área "Suporte da plataforma", que `GET /profile/activity` nunca devolve. `area` limita a
+ * lista ao módulo escolhido na auditoria.
  */
 export function ActivityActionSelect({
   value,
   onValueChange,
   personal = false,
+  area: onlyArea,
 }: {
   value: string
   onValueChange: (value: string | null) => void
   personal?: boolean
+  /** Lista só as ações deste módulo. */
+  area?: ActivityArea
 }) {
-  const groups = AREAS.filter((area) => !(personal && area === "suporte")).map((area) => ({
+  const groups = AREAS.filter(
+    (area) => !(personal && area === "suporte") && (onlyArea === undefined || area === onlyArea)
+  ).map((area) => ({
     area,
     actions: ACTIVITY_ACTION_LIST.filter((action) => ACTIVITY_ACTION_META[action].area === area),
   }))
@@ -54,7 +60,8 @@ export function ActivityActionSelect({
       <SelectTrigger aria-label="Ação" className="w-full sm:w-64">
         <SelectValue>{(current: string) => actionLabel(current)}</SelectValue>
       </SelectTrigger>
-      <SelectContent>
+      {/* Sempre abaixo do campo: não cobre o gatilho nem vira para cima; a lista rola se faltar espaço. */}
+      <SelectContent alignItemWithTrigger={false} collisionAvoidance={{ side: "none" }}>
         <SelectGroup>
           <SelectItem value={ACTIVITY_ALL}>Todas as ações</SelectItem>
         </SelectGroup>

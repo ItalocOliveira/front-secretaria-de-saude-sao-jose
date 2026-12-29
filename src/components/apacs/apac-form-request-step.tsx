@@ -5,6 +5,8 @@ import type { ApacFormValues } from "@/lib/apac-form"
 import { MAX_TEXT_LENGTH } from "@/lib/field-limits"
 import { ApacAcsSelect } from "@/components/apacs/apac-acs-select"
 import { ApacProcedureCombobox } from "@/components/apacs/apac-procedure-combobox"
+import { ApacUnitField } from "@/components/apacs/apac-unit-field"
+import { useAgentUnit } from "@/hooks/use-agent-unit"
 import { Field, FieldDescription, FieldGroup, FieldLabel, FieldLegend, FieldSet } from "@/components/ui/field"
 import { Textarea } from "@/components/ui/textarea"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
@@ -18,6 +20,8 @@ export function ApacFormRequestStep({
   errors: Set<string>
   onChange: (partial: Partial<ApacFormValues>) => void
 }) {
+  const agentUnit = useAgentUnit()
+
   return (
     <FieldGroup>
       <Field data-invalid={errors.has("procedure")}>
@@ -40,10 +44,12 @@ export function ApacFormRequestStep({
           id="solicitacao-acs"
           value={values.acs}
           invalid={errors.has("acs")}
-          onValueChange={(acs) => onChange({ acs: acs ?? "" })}
+          onValueChange={(acs) => onChange({ acs: acs ?? "", unit: agentUnit(acs ?? "") })}
         />
         <FieldDescription>Agente Comunitário de Saúde responsável pelo paciente.</FieldDescription>
       </Field>
+
+      <ApacUnitField id="solicitacao-unidade" value={values.unit} onValueChange={(unit) => onChange({ unit })} />
 
       <FieldSet>
         <FieldLegend variant="label">

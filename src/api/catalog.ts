@@ -23,9 +23,36 @@ export type CatalogItemDto = {
   updated_at: string
 }
 
+/** `unit` é o `code` da unidade de saúde (comunicado 2026-12-29-unidades-de-saude). */
+export type HealthAgentDto = CatalogItemDto & { unit?: string | null }
+
 /** ACS do município do token (`X-Tenant`). */
 export function listHealthAgents(signal?: AbortSignal) {
-  return call<CatalogItemDto[]>("/health-agents", { signal })
+  return call<HealthAgentDto[]>("/health-agents", { signal })
+}
+
+/** Unidades de saúde do município. O cadastro delas é só do painel admin. */
+export function listHealthUnits(signal?: AbortSignal) {
+  return call<CatalogItemDto[]>("/health-units", { signal })
+}
+
+/** Sem `code`: a API o gera a partir do nome, e ele não muda depois. */
+export type CreateHealthAgentPayload = { name: string; unit: string }
+
+/** Envie só o que mudou; `unit` não aceita vazio. */
+export type UpdateHealthAgentPayload = { name?: string; unit?: string; active?: boolean }
+
+export function createHealthAgent(payload: CreateHealthAgentPayload) {
+  return call<HealthAgentDto>("/health-agents", { method: "POST", body: payload })
+}
+
+export function updateHealthAgent(id: string, payload: UpdateHealthAgentPayload) {
+  return call<HealthAgentDto>(`/health-agents/${encodeURIComponent(id)}`, { method: "PATCH", body: payload })
+}
+
+/** `409` quando há APAC com o ACS: aí é desativar (`active: false`). */
+export function deleteHealthAgent(id: string) {
+  return call<undefined>(`/health-agents/${encodeURIComponent(id)}`, { method: "DELETE" })
 }
 
 /** Procedimentos — iguais para todos os municípios. */

@@ -14,7 +14,7 @@ import {
 import type { Apac } from "@/api/apacs"
 import type { PaginationInfo } from "@/api/pagination"
 import { APAC_PRIORITY_LABEL, APAC_STATUS_BADGE, APAC_STATUS_LABEL, type ApacPriority } from "@/lib/apac"
-import { useCatalogLabels } from "@/hooks/use-catalog"
+import { useCatalogLabels, useUnitLabel } from "@/hooks/use-catalog"
 import { canDeleteApacs } from "@/lib/permissions"
 import { cn } from "@/lib/utils"
 import { useOpenApacPdf } from "@/hooks/use-apacs"
@@ -123,6 +123,7 @@ export function ApacsTableCard({
   const canDelete = claims !== null && canDeleteApacs(claims.role)
   const openPdf = useOpenApacPdf()
   const { procedureLabel } = useCatalogLabels()
+  const unitLabel = useUnitLabel()
 
   return (
     <Card className="gap-0 pb-0">
@@ -202,6 +203,7 @@ export function ApacsTableCard({
                 <TableRow>
                   <TableHead className="pl-5">Paciente</TableHead>
                   <TableHead>Procedimento</TableHead>
+                  <TableHead>Unidade</TableHead>
                   <TableHead>Prioridade</TableHead>
                   <TableHead>Status</TableHead>
                   <TableHead>Cadastro</TableHead>
@@ -236,6 +238,9 @@ export function ApacsTableCard({
                       <span className="block truncate" title={procedureLabel(apac.procedure)}>
                         {procedureLabel(apac.procedure)}
                       </span>
+                    </TableCell>
+                    <TableCell className="text-muted-foreground">
+                      {apac.unit === null ? "—" : unitLabel(apac.unit)}
                     </TableCell>
                     <TableCell>
                       <PriorityLabel priority={apac.priority} />

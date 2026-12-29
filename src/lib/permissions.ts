@@ -78,6 +78,12 @@ export const USER_MANAGEMENT_ROLES = FULL_ACCESS_ROLES
  */
 export const USER_DELETE_ROLES: readonly UserRole[] = ["DEV", "SECRETARIO"]
 
+/**
+ * Cadastro de ACS pelo município (comunicado 2026-12-29-unidades-de-saude). A API também aceita `TESTER`, que fica
+ * de fora por decisão de produto.
+ */
+export const HEALTH_AGENT_MANAGE_ROLES = FULL_ACCESS_ROLES
+
 /** Roles com acesso a `/itens` (almoxarifado). */
 export const ITEM_ROLES = OPERATIONAL_ROLES
 
@@ -271,6 +277,10 @@ export function canManageUsers(role: UserRole) {
   return USER_MANAGEMENT_ROLES.includes(role)
 }
 
+export function canManageHealthAgents(role: UserRole) {
+  return HEALTH_AGENT_MANAGE_ROLES.includes(role)
+}
+
 /**
  * Se `role` pode excluir uma conta com o cargo `target`. Só `DEV` exclui `DEV` (o `SECRETARIO` recebe
  * `403`). Excluir a si mesmo (`400`) e o último gestor (`409`) quem barra é a API.
@@ -385,6 +395,10 @@ export function resolveDestination(from: string | undefined, role: UserRole) {
 
   if (from.startsWith("/prontuario")) {
     return canUseProntuario(role) ? from : home
+  }
+
+  if (from.startsWith("/acs")) {
+    return canManageHealthAgents(role) ? from : home
   }
 
   if (from.startsWith("/usuarios")) {

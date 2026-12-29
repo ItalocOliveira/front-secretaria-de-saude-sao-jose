@@ -5,7 +5,7 @@ import { FileTextIcon, PencilIcon, Trash2Icon } from "lucide-react"
 
 import type { Apac } from "@/api/apacs"
 import { APAC_PRIORITY_LABEL, APAC_STATUS_BADGE, APAC_STATUS_LABEL } from "@/lib/apac"
-import { useCatalogLabels } from "@/hooks/use-catalog"
+import { useCatalogLabels, useUnitLabel } from "@/hooks/use-catalog"
 import { useOpenApacPdf } from "@/hooks/use-apacs"
 import { useSession } from "@/hooks/use-session"
 import { canUseProntuario } from "@/lib/permissions"
@@ -61,6 +61,7 @@ export function ApacDetailsDialog({
 }) {
   const openPdf = useOpenApacPdf()
   const { procedureLabel, acsLabel } = useCatalogLabels()
+  const unitLabel = useUnitLabel()
   const { claims } = useSession()
   const showDoctor = claims !== null && canUseProntuario(claims.role)
 
@@ -94,6 +95,7 @@ export function ApacDetailsDialog({
                 <Detail label="Procedimento" value={procedureLabel(apac.procedure)} className="sm:col-span-2" />
                 <Detail label="Agente de Saúde (ACS)" value={acsLabel(apac.acs)} />
                 <Detail label="Município" value={apac.municipality} />
+                <Detail label="Unidade de saúde" value={apac.unit === null ? null : unitLabel(apac.unit)} />
               </dl>
             </ApacSection>
 

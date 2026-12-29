@@ -253,6 +253,8 @@ function route(store: Store, path: string, method: string, body: Body): unknown 
   if (key === "POST /apacs") return create(store, body)
   if (key === "POST /reports/apacs") return report(store)
   if (key === "GET /health-agents") return catalog(APAC_ACS_LABEL)
+  // Unidades ficaram fora do modo de teste: lista vazia esconde o campo.
+  if (key === "GET /health-units") return []
   if (key === "GET /procedures") return catalog(APAC_PROCEDURE_LABEL)
 
   const found = /^\/apacs\/([^/]+)(?:\/pdf\/(upload-url|confirm|download-url))?$/.exec(url.pathname)
