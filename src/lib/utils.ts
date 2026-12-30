@@ -61,3 +61,6 @@ export function formatFileSize(bytes: number) {
   if (kb < 1024) return `${kb.toFixed(0)} KB`
   return `${(kb / 1024).toFixed(1)} MB`
 }
+
+/** `YYYY-MM-DD` → `DD/MM/AAAA`, sem passar por `Date` (fuso). */
+export const formatIsoDate = (date: string) => date.split("-").reverse().join("/")
