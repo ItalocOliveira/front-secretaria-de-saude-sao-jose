@@ -1,11 +1,24 @@
 import type { PatientAutofillState } from "@/hooks/use-patient-autofill"
 import { FieldDescription } from "@/components/ui/field"
 import { Spinner } from "@/components/ui/spinner"
+import { cn } from "@/lib/utils"
 
 /** Situação do preenchimento automático, logo abaixo dos campos de documento. */
-export function PatientAutofillHint({ state, className }: { state: PatientAutofillState; className?: string }) {
+export function PatientAutofillHint({
+  state,
+  className,
+  hideIdle = false,
+}: {
+  state: PatientAutofillState
+  className?: string
+  /** Sem o texto de orientação antes da busca. */
+  hideIdle?: boolean
+}) {
+  const silent = hideIdle && state.error === null && state.status !== "searching" && state.status !== "found"
+
   return (
-    <FieldDescription className={className} aria-live="polite">
+    // Escondido só visualmente: a região `aria-live` precisa continuar na tela para anunciar a busca.
+    <FieldDescription className={cn(className, silent && "sr-only")} aria-live="polite">
       {state.error !== null ? (
         <span className="text-destructive">{state.error}</span>
       ) : state.status === "searching" ? (
@@ -15,7 +28,7 @@ export function PatientAutofillHint({ state, className }: { state: PatientAutofi
         </span>
       ) : state.status === "found" ? (
         "Paciente já cadastrado: os dados foram preenchidos. Confira antes de salvar."
-      ) : (
+      ) : silent ? null : (
         "Com o CPF ou o CNS completo, os dados de quem já tem cadastro são preenchidos."
       )}
     </FieldDescription>

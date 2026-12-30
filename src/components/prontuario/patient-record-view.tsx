@@ -164,7 +164,7 @@ export function PatientRecordView({ patient, onBack }: { patient: PatientSummary
           )}
         </div>
 
-        <CardContent className="pt-4">
+        <CardContent className="py-4">
           <ErrorAlert error={timeline.error} title="Não foi possível carregar a linha do tempo" />
           {timeline.data === undefined ? (
             timeline.error === null ? (
