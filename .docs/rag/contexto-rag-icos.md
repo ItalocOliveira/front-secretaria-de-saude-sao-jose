@@ -1,7 +1,7 @@
 # Base de conhecimento do assistente do ICOS (contexto RAG)
 
-> Documento para alimentar um assistente virtual de ajuda ao usuário do ICOS (a futura "Dona Iquinha").
-> Escrito em pt-BR, a partir do código do frontend (versão do sistema **2.1.0**) e dos comunicados do backend em `.docs/att-backend/`. Data de referência: **17/12/2026**.
+> Documento que alimenta o assistente de ajuda do ICOS, a "Dona Iquinha".
+> Escrito em pt-BR, a partir do código do frontend (versão do sistema **2.1.0**) e dos comunicados do backend em `.docs/att-backend/`. Data de referência: **30/12/2026**.
 >
 > **Como está organizado (pensado para indexação):** cada `##` é um assunto e cada `###` é um trecho que se entende sozinho.
 > Todo trecho começa com a linha **Contexto:** (módulo e tela) para que a busca encontre o assunto certo mesmo sem o título.
@@ -20,7 +20,7 @@
 5. **Perguntas sobre acesso ("por que não vejo a tela X?")**: a resposta depende do **cargo** do usuário. Se o cargo não for informado pelo aplicativo, pergunte: "Qual é o seu perfil? Ele aparece no canto superior direito, ao lado do seu avatar." Depois consulte a seção 2.
 6. **Tom:** simples, direto, cordial, em português do Brasil. Passos numerados e curtos. Quem usa é servidor público em rotina de trabalho, não um técnico.
 7. **Não prometa mudança de permissão.** O assistente não altera acesso. Quem libera ou muda o cargo é o gestor do município (Secretário(a), Diretor Geral ou o desenvolvedor do sistema); a seção 2.6 explica como pedir.
-8. **Módulo em teste:** a Vacinação infantil ainda **não foi lançada** para todos (seção 9). Ao falar dela, deixe isso claro.
+8. **Módulos novos:** **Vacinação infantil** (seção 9), **Laboratório** (seção 9A), **Prontuário** (seção 9B), **Pendências de APAC** (seção 9C), **Retornos** (seção 9D), **ficha do paciente e ACS** (seção 9E) e **Meu perfil** (seção 9F) já estão liberados. Cada tela só aparece para os cargos que têm acesso; se alguém não a vê, o motivo é o **cargo** (seção 2), não uma falha da conta.
 
 ---
 
@@ -32,36 +32,39 @@
 
 - **ICOS** significa **Interface de Controle Operacional da Saúde**. É um sistema web de gestão para **secretarias municipais de saúde**.
 - Cada prefeitura acessa por um **endereço próprio** no formato `<municipio>.<uf>.icosaude.com.br` (por exemplo, `saojosedosramos.pb.icosaude.com.br`). Os dados de um município **nunca aparecem** em outro.
-- O sistema reúne, em um só lugar: **APACs**, **almoxarifado**, **documentos e protocolos**, **relatórios**, **vacinação infantil** (em teste), **usuários**, **auditoria** e um painel de **gerenciamento**.
+- O sistema reúne, em um só lugar: **APACs**, **vacinação infantil**, **laboratório**, **prontuário**, **almoxarifado**, **documentos e protocolos**, **relatórios**, **usuários**, **ACS**, **auditoria** e um painel de **gerenciamento**.
 - No topo da tela aparece o caminho "Regulação em Saúde > (nome da tela)".
 
 ### 1.2 Módulos (menu lateral)
 
 **Contexto:** mapa do menu lateral, na ordem em que aparece.
 
-O menu lateral tem cartões grandes. Cada pessoa vê **só os que o seu cargo permite** (seção 2).
+O menu lateral tem cartões grandes. Cada pessoa vê **só os que o seu cargo permite** (seção 2). Os módulos com várias páginas abrem uma lista logo abaixo do cartão.
 
-| Item do menu       | Para que serve                                                                  | Seção |
-| ------------------ | ------------------------------------------------------------------------------- | ----- |
-| Gerenciamento      | Painel com indicadores do mês, alertas e atalhos                                | 5     |
-| APACs              | Cadastro e acompanhamento de autorizações de procedimentos de alta complexidade | 4     |
-| Vacinação infantil | Acompanhamento vacinal de crianças de 0 a 24 meses                              | 9     |
-| Almoxarifado       | Estoque de materiais, entradas e saídas                                         | 6     |
-| Documentos         | Documentos e protocolos administrativos                                         | 7     |
-| Relatórios         | Indicadores por período e exportação em PDF                                     | 8     |
+| Item do menu       | Para que serve                                                         | Páginas                                                         | Seção |
+| ------------------ | ---------------------------------------------------------------------- | --------------------------------------------------------------- | ----- |
+| Gerenciamento      | Painel com indicadores do mês, alertas e atalhos                       |                                                                 | 5     |
+| APACs              | Autorizações de procedimentos de alta complexidade                     | APACs e Pendências (esta só para a Regulação)                   | 4, 9C |
+| Vacinação infantil | Acompanhamento vacinal de crianças de 0 a 24 meses                     | Crianças, Agenda, Profissionais e Calendário                    | 9     |
+| Laboratório        | Fichas de exames, coleta, laudos e insumos                             | Fichas, Agendamentos, Laudos e Almoxarifado                     | 9A    |
+| Pedir exames       | Só criar a ficha de exames (Médico(a), Enfermeiro(a) e Dentista)       |                                                                 | 9A.3  |
+| Prontuário         | Laudos, pacientes, retornos e pendências do médico; agenda de retornos | Exames, Pacientes, Retornos, Pendências de APACs e Agendamentos | 9B-9D |
+| Almoxarifado       | Estoque de materiais, entradas e saídas                                |                                                                 | 6     |
+| Documentos         | Documentos e protocolos administrativos                                |                                                                 | 7     |
+| Relatórios         | Indicadores por período e exportação em PDF                            |                                                                 | 8     |
 
 Embaixo do menu há o grupo **Suporte** (e-mail e WhatsApp) e, ao fundo, a versão do sistema.
 
-**Telas que não estão no menu:** **Usuários** e **Auditoria** são abertas pela tela de **Gerenciamento** (seções 5.5, 10 e 11).
+**Telas que não estão no menu:** **Usuários**, **ACS** e **Auditoria** são abertas pela tela de **Gerenciamento** (seções 5, 9E, 10 e 11). **Meu perfil** e **Minha atividade** ficam no menu do usuário, no canto superior direito (seção 9F).
 
 ### 1.3 Elementos fixos da tela
 
 **Contexto:** cabeçalho, menu do usuário e ajuda, presentes em todas as telas internas.
 
 - **Botão de menu (canto superior esquerdo):** recolhe ou abre o menu lateral. Recolhido, o menu mostra só os ícones.
-- **Sino de notificações** (canto superior direito): avisos de estoque baixo, APACs urgentes e vacinas. Nem todo cargo tem o sino (seção 12).
-- **Ponto de interrogação "Central de ajuda":** é onde o assistente deve ficar.
-- **Menu do usuário** (avatar + nome do perfil): mostra o perfil, a escolha de **Tema** (Claro, Escuro ou Sistema) e o botão **"Sair"**. Aparece o aviso "O token expira em até 1 hora".
+- **Sino de notificações** (canto superior direito): alertas do que precisa de atenção. Nem todo cargo tem o sino (seção 12).
+- **Dona Iquinha (assistente de ajuda):** botão no **canto inferior direito**, em todas as telas internas. Abre as perguntas frequentes (com busca) e um campo para escrever a dúvida.
+- **Menu do usuário** (foto, primeiro nome e cargo): **"Meu perfil"**, **"Minha atividade"**, a escolha de **Tema** (Claro, Escuro ou Sistema) e o botão **"Sair"**. Aparece o aviso "O token expira em até 1 hora".
 - **Tema claro/escuro:** além do menu do usuário, a tecla **D** alterna o tema (não funciona enquanto você digita em um campo).
 
 ---
@@ -72,78 +75,106 @@ Embaixo do menu há o grupo **Suporte** (e-mail e WhatsApp) e, ao fundo, a vers�
 
 **Contexto:** perfis de acesso do sistema. O nome entre parênteses é como aparece na tela.
 
-| Cargo                  | Aparece como                                                       |
-| ---------------------- | ------------------------------------------------------------------ |
-| `DEV`                  | Desenvolvedor                                                      |
-| `DIRETOR`              | Diretor Geral                                                      |
-| `SECRETARIO`           | Secretário(a) de Saúde                                             |
-| `REGULADOR`            | Regulador                                                          |
-| `COORDENADOR`          | Coordenador                                                        |
-| `SETOR_ADMINISTRATIVO` | Setor Administrativo                                               |
-| `MEDICO`               | Médico(a)                                                          |
-| `ENFERMEIRO`           | Enfermeiro(a)                                                      |
-| `DENTISTA`             | Dentista                                                           |
-| `RECEPCIONISTA`        | Recepcionista                                                      |
-| `TESTER`               | Tester (conta de teste da plataforma; não é criada pelo município) |
+| Cargo                     | Aparece como                                                       |
+| ------------------------- | ------------------------------------------------------------------ |
+| `DEV`                     | Desenvolvedor                                                      |
+| `DIRETOR`                 | Diretor Geral                                                      |
+| `SECRETARIO`              | Secretário(a) de Saúde                                             |
+| `REGULADOR`               | Regulador                                                          |
+| `COORDENADOR`             | Coordenador                                                        |
+| `SETOR_ADMINISTRATIVO`    | Setor Administrativo                                               |
+| `MEDICO`                  | Médico(a)                                                          |
+| `ENFERMEIRO`              | Enfermeiro(a)                                                      |
+| `DENTISTA`                | Dentista                                                           |
+| `RECEPCIONISTA`           | Recepcionista                                                      |
+| `BIOQUIMICO`              | Bioquímico(a) (cargo do laboratório)                               |
+| `BIOMEDICO`               | Biomédico(a) (cargo do laboratório)                                |
+| `TECNICO_LABORATORIO`     | Técnico(a) de laboratório                                          |
+| `AUXILIAR_LABORATORIO`    | Auxiliar de laboratório                                            |
+| `COORDENADOR_LABORATORIO` | Coordenador(a) do laboratório                                      |
+| `TESTER`                  | Tester (conta de teste da plataforma; não é criada pelo município) |
+
+A conta **Tester** vê as telas em **modo de teste**, com dados fictícios que ficam só no navegador e não vão para o município. As tabelas abaixo não a incluem.
 
 **Grupos usados nas regras abaixo:**
 
 - **Acesso total:** Desenvolvedor, Diretor Geral, Secretário(a), Regulador, Coordenador e Setor Administrativo.
 - **Equipe assistencial:** Médico(a), Enfermeiro(a) e Dentista.
 - **Recepção:** Recepcionista.
+- **Equipe do laboratório:** Bioquímico(a), Biomédico(a), Técnico(a), Auxiliar e Coordenador(a) do laboratório. Esses cargos usam o módulo Laboratório (seção 9A); **não** acessam APACs, Vacinação, Almoxarifado geral, Documentos, Relatórios, Usuários nem Auditoria.
 
 ### 2.2 Quem vê cada tela
 
 **Contexto:** matriz de acesso por cargo. ✅ = acessa, ❌ = não acessa (aparece "Acesso negado" se tentar abrir o endereço).
 
-| Cargo                | Gerenciamento | APACs | Vacinação infantil | Almoxarifado | Documentos           | Relatórios | Usuários | Auditoria | Sino              |
-| -------------------- | ------------- | ----- | ------------------ | ------------ | -------------------- | ---------- | -------- | --------- | ----------------- |
-| Desenvolvedor        | ✅            | ✅    | ✅ (teste)         | ✅           | ✅                   | ✅         | ✅       | ✅        | ✅                |
-| Diretor Geral        | ✅            | ✅    | ❌ (por enquanto)  | ✅           | ✅                   | ✅         | ✅       | ✅        | ✅                |
-| Secretário(a)        | ✅            | ✅    | ❌ (por enquanto)  | ✅           | ✅                   | ✅         | ✅       | ✅        | ✅                |
-| Regulador            | ✅            | ✅    | ❌                 | ✅           | ✅                   | ✅         | ✅       | ❌        | ✅                |
-| Coordenador          | ✅            | ✅    | ❌ (por enquanto)  | ✅           | ✅                   | ✅         | ✅       | ❌        | ✅                |
-| Setor Administrativo | ✅            | ✅    | ❌                 | ✅           | ✅                   | ✅         | ✅       | ❌        | ✅                |
-| Médico(a)            | ❌            | ✅    | ❌ (por enquanto)  | ✅           | ✅                   | ❌         | ❌       | ❌        | ❌                |
-| Enfermeiro(a)        | ❌            | ✅    | ❌ (por enquanto)  | ✅           | ✅                   | ❌         | ❌       | ❌        | ❌                |
-| Dentista             | ❌            | ✅    | ❌                 | ✅           | ✅                   | ❌         | ❌       | ❌        | ❌                |
-| Recepcionista        | ❌            | ✅    | ❌                 | ❌           | ✅ (só o formulário) | ✅         | ❌       | ❌        | ❌                |
-| Tester               | ❌            | ❌    | ✅ (modo de teste) | ❌           | ❌                   | ❌         | ❌       | ❌        | ✅ (só vacinação) |
+| Cargo                 | Gerenciamento | APACs | Vacinação infantil | Almoxarifado | Documentos           | Relatórios | Usuários e ACS | Auditoria | Sino |
+| --------------------- | ------------- | ----- | ------------------ | ------------ | -------------------- | ---------- | -------------- | --------- | ---- |
+| Desenvolvedor         | ✅            | ✅    | ✅                 | ✅           | ✅                   | ✅         | ✅             | ✅        | ✅   |
+| Diretor Geral         | ✅            | ✅    | ✅                 | ✅           | ✅                   | ✅         | ✅             | ✅        | ✅   |
+| Secretário(a)         | ✅            | ✅    | ✅                 | ✅           | ✅                   | ✅         | ✅             | ✅        | ✅   |
+| Regulador             | ✅            | ✅    | ❌                 | ✅           | ✅                   | ✅         | ✅             | ❌        | ✅   |
+| Coordenador           | ✅            | ✅    | ✅                 | ✅           | ✅                   | ✅         | ✅             | ❌        | ✅   |
+| Setor Administrativo  | ✅            | ✅    | ❌                 | ✅           | ✅                   | ✅         | ✅             | ❌        | ✅   |
+| Médico(a)             | ❌            | ✅    | ✅                 | ✅           | ✅                   | ❌         | ❌             | ❌        | ✅   |
+| Enfermeiro(a)         | ❌            | ✅    | ✅                 | ✅           | ✅                   | ❌         | ❌             | ❌        | ✅   |
+| Dentista              | ❌            | ✅    | ❌                 | ✅           | ✅                   | ❌         | ❌             | ❌        | ❌   |
+| Recepcionista         | ❌            | ✅    | ❌                 | ❌           | ✅ (só o formulário) | ✅         | ❌             | ❌        | ✅   |
+| Equipe do laboratório | ❌            | ❌    | ❌                 | ❌           | ❌                   | ❌         | ❌             | ❌        | ✅   |
+
+Prontuário e Laboratório:
+
+| Cargo                              | Prontuário                                        | Pendências em APACs (Regulação) | Laboratório          |
+| ---------------------------------- | ------------------------------------------------- | ------------------------------- | -------------------- |
+| Desenvolvedor                      | Todas as páginas                                  | ✅                              | ✅                   |
+| Médico(a)                          | Exames, Pacientes, Retornos e Pendências de APACs | ❌                              | Só "Pedir exames"    |
+| Diretor Geral e Secretário(a)      | ❌                                                | ✅                              | ✅ (não criam ficha) |
+| Regulador                          | ❌                                                | ✅                              | ✅                   |
+| Coordenador e Setor Administrativo | Só Retornos e Agendamentos                        | ✅                              | ✅                   |
+| Recepcionista                      | Só Retornos e Agendamentos                        | ❌                              | ✅ (seção 9A.2)      |
+| Enfermeiro(a) e Dentista           | ❌                                                | ❌                              | Só "Pedir exames"    |
+| Equipe do laboratório              | ❌                                                | ❌                              | ✅ (seção 9A.2)      |
 
 Observações:
 
-- "Usuários" e "Auditoria" **não estão no menu**: quem tem acesso chega por **Gerenciamento** (cartão "Atalhos" e cartão "Auditoria").
-- Por isso, **Médico(a), Enfermeiro(a), Dentista e Recepcionista não têm como abrir Usuários nem Auditoria**.
-- "(por enquanto)" na Vacinação: o módulo é liberado primeiro só para quem testa. Quando for lançado, a lista de cargos será ampliada (seção 9.1).
+- "Usuários", "ACS" e "Auditoria" **não estão no menu**: quem tem acesso chega por **Gerenciamento** (cartão "Atalhos" e cartão "Auditoria").
+- **Diretor Geral e Secretário(a) não veem o conteúdo clínico** do Prontuário.
+- O que cada cargo recebe no sino está na seção 12.
 
 ### 2.3 Quem pode fazer cada ação
 
 **Contexto:** ações que só alguns cargos têm, dentro de telas que vários cargos acessam.
 
-| Ação                                                                 | Quem pode                                                                                                                     |
-| -------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| Cadastrar e editar APAC                                              | Todos os cargos que acessam APACs                                                                                             |
-| **Excluir** APAC                                                     | Acesso total + Médico(a), Enfermeiro(a) e Dentista. **Recepcionista não exclui.**                                             |
-| Ver os cartões de resumo por status em APACs                         | Acesso total + Recepcionista                                                                                                  |
-| Cadastrar documento                                                  | Todos os cargos que acessam Documentos                                                                                        |
-| **Ver a lista**, editar e excluir documento                          | Acesso total + Médico(a), Enfermeiro(a) e Dentista. **Recepcionista só cadastra** (não vê a lista).                           |
-| Entrada e saída no almoxarifado, cadastrar, editar e excluir produto | Todos os cargos que acessam o almoxarifado                                                                                    |
-| Ver os cartões de indicadores do almoxarifado                        | Acesso total (os demais não veem os cartões)                                                                                  |
-| Gerar relatório                                                      | Acesso total + Recepcionista (a seção do almoxarifado no relatório só aparece para quem acessa o almoxarifado)                |
-| Cadastrar usuário                                                    | Acesso total                                                                                                                  |
-| **Excluir usuário**                                                  | Somente **Desenvolvedor** e **Secretário(a)**. Só o Desenvolvedor exclui outro Desenvolvedor. Ninguém exclui a própria conta. |
-| Criar usuário com cargo **Desenvolvedor**                            | Somente o Desenvolvedor                                                                                                       |
-| Ver auditoria e a aba "Suporte" do cartão de Auditoria               | Desenvolvedor, Secretário(a) e Diretor Geral                                                                                  |
-| **Editar** o calendário de vacinas e o catálogo de vacinas           | Diretor Geral, Coordenador, Secretário(a) (e Tester)                                                                          |
-| **Corrigir** uma aplicação de dose já registrada                     | Desenvolvedor, Diretor Geral, Secretário(a), Coordenador (e Tester)                                                           |
+| Ação                                                                  | Quem pode                                                                                                                     |
+| --------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| Cadastrar e editar APAC                                               | Todos os cargos que acessam APACs                                                                                             |
+| Corrigir a **ficha do paciente** (CPF, CNS, nascimento, município...) | Desenvolvedor, Regulador, Coordenador, Setor Administrativo, Recepcionista e equipe do laboratório                            |
+| **Encaminhar APAC ao médico** e conferir a resposta                   | Desenvolvedor, Diretor Geral, Secretário(a), Regulador, Coordenador e Setor Administrativo                                    |
+| Pedir retorno do paciente                                             | Médico(a) e Desenvolvedor                                                                                                     |
+| Agendar, reagendar e registrar retorno                                | Recepcionista, Coordenador, Setor Administrativo e Desenvolvedor                                                              |
+| Cadastrar, editar e excluir **ACS**                                   | Acesso total                                                                                                                  |
+| **Excluir** APAC                                                      | Acesso total + Médico(a), Enfermeiro(a) e Dentista. **Recepcionista não exclui.**                                             |
+| Ver os cartões de resumo por status em APACs                          | Acesso total + Recepcionista                                                                                                  |
+| Cadastrar documento                                                   | Todos os cargos que acessam Documentos                                                                                        |
+| **Ver a lista**, editar e excluir documento                           | Acesso total + Médico(a), Enfermeiro(a) e Dentista. **Recepcionista só cadastra** (não vê a lista).                           |
+| Entrada e saída no almoxarifado, cadastrar, editar e excluir produto  | Todos os cargos que acessam o almoxarifado                                                                                    |
+| Ver os cartões de indicadores do almoxarifado                         | Acesso total (os demais não veem os cartões)                                                                                  |
+| Gerar relatório                                                       | Acesso total + Recepcionista (a seção do almoxarifado no relatório só aparece para quem acessa o almoxarifado)                |
+| Cadastrar usuário                                                     | Acesso total                                                                                                                  |
+| **Excluir usuário**                                                   | Somente **Desenvolvedor** e **Secretário(a)**. Só o Desenvolvedor exclui outro Desenvolvedor. Ninguém exclui a própria conta. |
+| Criar usuário com cargo **Desenvolvedor**                             | Somente o Desenvolvedor                                                                                                       |
+| Ver auditoria e a aba "Suporte" do cartão de Auditoria                | Desenvolvedor, Secretário(a) e Diretor Geral                                                                                  |
+| **Editar** o calendário de vacinas e o catálogo de vacinas            | Diretor Geral, Coordenador, Secretário(a)                                                                                     |
+| **Corrigir** uma aplicação de dose já registrada                      | Desenvolvedor, Diretor Geral, Secretário(a), Coordenador                                                                      |
 
 ### 2.4 Para onde cada cargo vai depois do login
 
 **Contexto:** tela inicial por cargo.
 
 - **Acesso total** (Desenvolvedor, Diretor Geral, Secretário(a), Regulador, Coordenador, Setor Administrativo): abre **Gerenciamento**.
-- **Médico(a), Enfermeiro(a), Dentista e Recepcionista:** abre **APACs**.
-- **Tester:** abre **Vacinação infantil**.
+- **Médico(a):** abre **Prontuário**.
+- **Enfermeiro(a), Dentista e Recepcionista:** abrem **APACs**.
+- **Equipe do laboratório:** abre **Laboratório**.
+- **Tester:** conta de testes da plataforma (modo de teste).
 - Se você tentou abrir um endereço antes de entrar, o sistema leva você a ele **somente se o seu cargo tiver acesso**; senão, vai para a tela inicial acima.
 
 ### 2.5 "Acesso negado": o que significa
@@ -169,16 +200,17 @@ Observações:
 
 **Contexto:** perguntas frequentes de acesso, uma por tela. Responda sempre pelo cargo.
 
-- **"Não vejo Gerenciamento."** Essa tela é do grupo de acesso total. Médico(a), Enfermeiro(a), Dentista e Recepcionista não a têm; a tela inicial deles é APACs.
-- **"Não vejo Usuários."** Ela não fica no menu. Quem gerencia usuários chega por **Gerenciamento → Atalhos → Usuários**. Se o cargo é Médico(a), Enfermeiro(a), Dentista ou Recepcionista, a tela não está liberada.
+- **"Não vejo Gerenciamento."** Essa tela é do grupo de acesso total. Os demais cargos começam em Prontuário (Médico(a)), APACs (Enfermeiro(a), Dentista, Recepcionista) ou Laboratório (equipe do laboratório).
+- **"Não vejo Usuários" ou "Não vejo ACS."** Essas telas não ficam no menu. O caminho é **Gerenciamento → Atalhos → Usuários** (ou **ACS**), e só o acesso total tem.
 - **"Não vejo Auditoria."** Só o Desenvolvedor, o Secretário(a) e o Diretor Geral acessam. O caminho é **Gerenciamento → cartão Auditoria → "Abrir auditoria completa"**.
-- **"Não vejo Almoxarifado."** A Recepcionista não tem acesso. Os demais cargos têm.
-- **"Não vejo Relatórios."** Médico(a), Enfermeiro(a) e Dentista não têm acesso. Os demais têm.
-- **"Não vejo Vacinação infantil."** O módulo ainda está em fase de teste e só alguns perfis o acessam (seção 9.1).
+- **"Não vejo Almoxarifado."** A Recepcionista e a equipe do laboratório não têm o Almoxarifado geral. A equipe do laboratório usa o **Laboratório → Almoxarifado**.
+- **"Não vejo Relatórios."** Médico(a), Enfermeiro(a), Dentista e a equipe do laboratório não têm acesso.
+- **"Não vejo Prontuário."** O conteúdo clínico é do Médico(a) e do Desenvolvedor. Recepcionista, Coordenador e Setor Administrativo veem só Retornos e Agendamentos. Os demais cargos não têm o item.
+- **"Não vejo Vacinação infantil."** O módulo é só de alguns cargos: Desenvolvedor, Diretor Geral, Secretário(a), Coordenador, Médico(a) e Enfermeiro(a) (seção 9.1).
 - **"Em Documentos só vejo o formulário, sem a lista."** É o comportamento da Recepcionista: ela cadastra documentos, mas não vê nem edita os já cadastrados.
 - **"Não aparece o botão Excluir."** Na APAC, a Recepcionista não exclui. Em Usuários, só o Desenvolvedor e o Secretário(a) excluem, e nunca a própria conta.
 - **"Não vejo os cartões de resumo (Total, Pendentes...) em APACs."** Eles aparecem só para quem pode gerar relatório (acesso total e Recepcionista).
-- **"Não tenho o sino."** O sino é para acesso total (e Tester). Os demais cargos não o recebem.
+- **"Não tenho o sino."** Só o cargo Dentista não recebe o sino (seção 12).
 - **"Não consigo criar usuário com o cargo Desenvolvedor."** Só o Desenvolvedor cria outro Desenvolvedor.
 
 ---
@@ -204,7 +236,7 @@ O título da tela mostra "Entrar — [nome do município]". A conta é **do muni
 - **Verifique o endereço:** o CPF só vale no município do endereço. Confirme que está no site da sua prefeitura.
 - **"Município não encontrado":** o endereço digitado não corresponde a nenhuma prefeitura. Confira o endereço.
 - **"Acesso suspenso — O acesso de [município] está suspenso. Procure o suporte do ICOS.":** o município está suspenso na plataforma. Só o suporte resolve (seção 17).
-- **Esqueci a senha:** não há "esqueci minha senha" na tela. Procure o gestor do município ou o suporte para **redefinir a senha**.
+- **Esqueci a senha:** não há "esqueci minha senha" na tela de login. Procure o gestor do município ou o suporte para **redefinir a senha**. Quem está logado e sabe a senha atual troca em **Meu perfil** (seção 9F).
 
 ### 3.3 Sessão expira em 1 hora
 
@@ -249,14 +281,15 @@ O título da tela mostra "Entrar — [nome do município]". A conta é **do muni
 
 1. Clique em **"Nova APAC"** (no celular, o botão redondo fixo no canto inferior direito). Também há o atalho **"Nova APAC"** em Gerenciamento → Atalhos.
 2. **Etapa 1 — Paciente:**
+   - **CNS** (15 números) **ou** **CPF** (11 números, válido): é obrigatório informar **pelo menos um dos dois**. Com o documento completo, os dados de quem **já tem cadastro** são sugeridos: pressione **Tab** ou clique fora do campo para preencher e confira.
    - **Nome completo** (obrigatório).
-   - **CNS** (15 números) **ou** **CPF** (11 números, válido): é obrigatório informar **pelo menos um dos dois**.
    - **Data de nascimento** (entre 1900 e 2030).
-   - **Município** (escolha na lista; opcional).
+   - **Município:** vale o município do sistema. Se o paciente mora em outro, clique em **"Paciente não é de [município]?"** e digite o nome.
 3. Clique em **"Continuar"**.
 4. **Etapa 2 — Solicitação:**
-   - **Tipo de procedimento** (obrigatório; campo com busca, digite parte do nome).
-   - **ACS responsável** (obrigatório): o Agente Comunitário de Saúde responsável pelo paciente.
+   - **Tipo de procedimento** (obrigatório; campo com busca).
+   - **ACS responsável** (obrigatório).
+   - **Unidade de saúde** (preenchida pela unidade do ACS; pode trocar).
    - **Prioridade** (obrigatória): **Urgente** ou **Eletivo**.
    - **Observação** (opcional, até 2.000 caracteres).
 5. Clique em **"Continuar"**.
@@ -269,8 +302,10 @@ Pontos importantes:
 
 - Os dados só são salvos no final, em "Cadastrar APAC". Em **"Cancelar"** (etapa 1) ou fechando o painel, nada é salvo.
 - O **status inicial é sempre "Pendente"** e não pode ser escolhido no cadastro.
+- Cada APAC recebe um **código de protocolo** gerado pelo sistema, no formato **APAC26-4821-K**. Ele aparece na tabela e nos detalhes.
+- Toda APAC fica ligada a um **paciente**. Se o CPF ou CNS já existe com **outro nome**, o cadastro é recusado: confira o documento e o nome ou corrija a ficha do paciente (botão **"Abrir a ficha"**, seção 9E).
 - Se faltar um campo obrigatório, aparece "Campos obrigatórios — Preencha os campos destacados para continuar."
-- Não há campo de número da APAC, CID, médico ou unidade no formulário.
+- Não há campo de CID nem de médico no formulário.
 
 ### 4.3 Erros comuns no cadastro
 
@@ -298,20 +333,23 @@ Pontos importantes:
 
 **Contexto:** tabela e filtros de APACs.
 
-A tabela mostra: **Paciente** (com município e prévia da observação), **Procedimento**, **Prioridade**, **Status**, **Cadastro** (data) e **Ações**. Mostra **6 APACs por página**; use a paginação embaixo.
+A tabela mostra: código e **Paciente** (com município e prévia da observação), **Procedimento**, **Unidade**, **Prioridade**, **Status**, **Cadastro** (data) e **Ações**. A lista é paginada: use a paginação embaixo.
 
-**Filtros** (uma linha acima da tabela):
+**Filtros** (acima da tabela):
 
-- **Busca:** "Buscar pelo nome do paciente". **A busca é só pelo nome.** Não dá para pesquisar por CPF ou CNS.
+- **Busca:** por nome do paciente ou pelo código de protocolo da APAC. **Não** dá para pesquisar por CPF ou CNS na tabela.
 - **Status:** "Todos os status" ou um status específico.
 - **Prioridade:** "Todas as prioridades", Urgente ou Eletivo.
-- **Município:** "Todos os municípios", um município ou "Sem município".
+- **Procedimento:** "Todos os procedimentos" ou um tipo específico.
+- **Unidade de saúde:** "Todas as unidades" ou uma unidade.
 - **Período:** intervalo de datas de cadastro.
 - **"Limpar filtros"** aparece quando há filtro ativo.
 
-**Atalho pelos cartões:** os cartões de resumo (**Total, Pendentes, Inserido, Em análise, Aprovadas, Negadas, Entregues**) funcionam também como filtro de status: clicar em um cartão filtra a tabela; clicar de novo remove o filtro. Os números dos cartões contam **toda a base do município**, não só a página.
+**Atalho pelos cartões:** os cartões de resumo (**Total, Pendentes, Inserido, Em análise, Aprovadas, Negadas, Entregues**) funcionam também como filtro de status: clicar em um cartão filtra a tabela; clicar de novo remove o filtro. Os números dos cartões contam **toda a base do município**.
 
-**Para encontrar as pendências** (antes existia a tela "Pendências", que foi removida): use o filtro **Status = Pendente** (ou clique no cartão "Pendentes"). Para APACs que esperam análise, use também **Inserido** e **Em análise**.
+**Para encontrar as APACs pendentes:** use o filtro **Status = Pendente** (ou clique no cartão "Pendentes"). Para APACs que esperam análise, use também **Inserido** e **Em análise**. A página **APACs → Pendências** é outra coisa: são as APACs encaminhadas ao médico para complemento (seção 9C).
+
+**Ficha do paciente:** na tela de APACs, o botão **"Ficha do paciente"** (para quem tem permissão) busca pelo documento para conferir e corrigir os dados (seção 9E).
 
 **Tabela vazia:** "Nenhuma APAC encontrada — Nenhuma APAC corresponde à busca. Ajuste o nome, limpe o filtro de status ou cadastre uma nova."
 
@@ -352,8 +390,9 @@ O cartão é um **guia de referência** (não muda o status de nada). As etapas,
 
 **Contexto:** botão lápis "Editar" na linha da APAC, ou "Editar" dentro dos detalhes.
 
-- Dá para alterar: **Nome**, **Tipo de procedimento**, **ACS responsável**, **Município**, **Situação** (status), **Observação** e o **PDF**.
-- **Não dá para alterar:** CNS, CPF, data de nascimento e **prioridade**. Se algum desses estiver errado, é preciso excluir e cadastrar de novo (quem puder excluir) ou falar com o suporte.
+- Dá para alterar: **Nome**, **Tipo de procedimento**, **ACS responsável**, **Situação** (status), **Observação** e o **PDF**.
+- **Mudar o nome corrige a ficha do paciente:** ele muda em todo o sistema.
+- **Não dá para alterar aqui:** CPF, CNS, data de nascimento e município (são da **ficha do paciente**, seção 9E) e a **prioridade** (só excluindo e cadastrando de novo).
 - **Observação:** deixar em branco **remove** a observação.
 - Botão **"Salvar"**. Se nada mudou, a janela só fecha.
 - Mensagem de sucesso: "APAC atualizada".
@@ -362,7 +401,7 @@ O cartão é um **guia de referência** (não muda o status de nada). As etapas,
 
 **Contexto:** detalhes da APAC.
 
-- **Ver detalhes:** clique na linha ou no ícone do olho. A janela mostra as seções **Solicitação**, **Paciente** e **Observação**, com os botões de editar e (se permitido) excluir.
+- **Ver detalhes:** clique na linha ou no ícone do olho. A janela mostra o código, as seções **Solicitação**, **Paciente** e **Observação**, as **pendências com o médico** (para a Regulação, com o botão **"Encaminhar ao médico"**, seção 9C) e os botões de editar e (se permitido) excluir.
 - **Excluir:** só no detalhe da APAC, para quem tem permissão (seção 2.3). A exclusão é **definitiva**. A Recepcionista não vê esse botão.
 - CPF e CNS aparecem **apenas** nos detalhes (nunca na tabela) e não são usados em busca.
 
@@ -394,7 +433,7 @@ O cartão é um **guia de referência** (não muda o status de nada). As etapas,
 - **"Urgentes na fila":** APACs urgentes ainda não analisadas. Quando está tudo analisado, mostra "Nenhuma urgente na fila".
 - **"Estoque abaixo do mínimo":** produtos abaixo da quantidade mínima. Sem alertas: "Estoque em dia".
 - **"Almoxarifado no mês":** entradas, saídas e itens mais retirados.
-- **"Atalhos":** botões para **Nova APAC**, **Novo documento**, **Entrada/saída** (almoxarifado), **Relatório** e **Usuários** (este último só para quem gerencia usuários).
+- **"Atalhos":** botões para **Nova APAC**, **Novo documento**, **Entrada/saída** (almoxarifado), **Relatório**, **Usuários** e **ACS**.
 - **"Auditoria"** (só Desenvolvedor, Secretário(a) e Diretor Geral): últimas ações do município. Tem as abas **Município** e **Suporte**.
 - **Faixa de suporte:** quando o suporte da plataforma fez ações recentes no município, aparece uma faixa que abre a aba "Suporte".
 
@@ -425,7 +464,7 @@ A auditoria **não está no menu lateral**. O caminho é **Gerenciamento → car
 
 **Contexto:** módulo Almoxarifado.
 
-- **Subtítulo:** "Controle de estoque dos setores da saúde."
+- **Subtítulo:** "Controle de estoque dos setores da saúde." A tela tem as abas **Produtos** e **Histórico** (movimentações de todos os produtos, com filtro por produto e por entrada ou saída).
 - **Quem acessa:** acesso total, Médico(a), Enfermeiro(a) e Dentista. **A Recepcionista não acessa.**
 - **Tipos de produto:** Medicamento, Odontológico, Laboratorial, Expediente, Insumo, Consumo geral, Material de limpeza e Equipamento.
 
@@ -434,12 +473,12 @@ A auditoria **não está no menu lateral**. O caminho é **Gerenciamento → car
 **Contexto:** botão de novo produto na tela de Almoxarifado.
 
 1. Abra Almoxarifado e clique no botão de cadastro (**"Novo produto"**).
-2. Preencha: **Nome**, **Tipo**, **Quantidade inicial** (número inteiro, pode ser 0), **Quantidade mínima** (para o alerta de estoque baixo), **Descrição** (opcional) e **Foto** (opcional).
+2. Preencha: **Nome**, **Tipo**, **Quantidade mínima** (para o alerta de estoque baixo), **Descrição** (opcional) e **Foto** (opcional).
 3. Confirme.
 
 Detalhes:
 
-- Se a **quantidade inicial for maior que zero**, o sistema registra automaticamente uma **entrada "Estoque inicial"** com o nome de quem cadastrou.
+- O produto é cadastrado com **saldo zero**. Para lançar a quantidade em estoque, abra o produto e registre uma **entrada**.
 - **Quantidade mínima = 0** significa que **não há alerta** de estoque baixo para o produto.
 - Se o envio da **foto** falhar, o produto **já foi cadastrado**: aparece "Produto cadastrado — envio da foto pendente". Reenvie a foto; **não cadastre o produto de novo**.
 - Mensagem de sucesso: "Produto cadastrado".
@@ -595,29 +634,28 @@ Pontos importantes:
 
 **Contexto:** disponibilidade da Vacinação infantil.
 
-- O módulo está em **fase de teste**. **Hoje só os cargos Desenvolvedor e Tester** o acessam. Os demais cargos (Diretor Geral, Secretário(a), Coordenador, Médico(a), Enfermeiro(a)) vão receber o acesso **no lançamento**.
-- Quem pergunta "por que não vejo Vacinação infantil?" tem, quase sempre, um cargo que ainda não foi liberado. Não é falha da conta.
-- No lançamento, apenas a lista de cargos muda; o funcionamento das telas é o mesmo.
-- O **Tester** usa um **"Modo de teste"**: tudo que faz fica **só naquela aba do navegador**, some ao sair ou fechar a aba, **não vai para o banco** e **não entra na auditoria**. CPF e CNS das crianças são conferidos, mas não guardados. Há o botão **"Restaurar dados de exemplo"**.
-- O **Desenvolvedor** usa o módulo de verdade (com dados reais), mas **só lê** o calendário (não o edita).
+- O módulo está **liberado**. Acessam: **Desenvolvedor, Diretor Geral, Secretário(a), Coordenador, Médico(a) e Enfermeiro(a)**. Os demais cargos (Regulador, Setor Administrativo, Dentista, Recepcionista e os do laboratório) não veem o item no menu.
+- Quem pergunta "por que não vejo Vacinação infantil?" tem, quase sempre, um cargo que não está nessa lista. Não é falha da conta; o gestor do município pode conferir o cargo (seção 2.6).
+- **Editar o calendário e as vacinas:** só Diretor Geral, Coordenador e Secretário(a). **Corrigir uma dose já registrada:** Desenvolvedor, Secretário(a), Diretor Geral e Coordenador. Os demais só consultam.
+- Tudo é gravado de verdade e entra na auditoria (não existe mais "modo de teste").
 
 ### 9.2 Visão geral das telas
 
 **Contexto:** módulo Vacinação infantil.
 
 - **Subtítulo:** "Acompanhamento vacinal de crianças de 0 a 24 meses, com agendamento e registro das aplicações."
-- Quatro abas: **Crianças**, **Agenda**, **Profissionais** e **Calendário**.
+- Quatro páginas, no menu lateral: **Crianças**, **Agenda**, **Profissionais** e **Calendário**.
 - O acompanhamento segue o **Calendário Nacional de Vacinação (PNI)**. As doses são agrupadas pela **idade recomendada** (ao nascer, 2, 3, 4, 5, 6, 7, 9, 12 e 15 meses). Uma mesma idade pode ter várias vacinas.
 - **Nada é apagado** no módulo: criança sai do acompanhamento por **concluir** ou **inativar** (reversível); profissional é **desativado**.
 
-### 9.3 Aba Crianças: cadastrar e acompanhar
+### 9.3 Página Crianças: cadastrar e acompanhar
 
-**Contexto:** Vacinação infantil → aba Crianças.
+**Contexto:** Vacinação infantil → Crianças.
 
 - Botão **"Nova criança"**. Campos: **Nome completo da criança**, **Data de nascimento**, **CPF ou CNS** (opcional, só números), **Nome completo do responsável**, **Telefone do responsável**, **Possui alergia?** (se sim, **Descrição da alergia** é obrigatória) e **Observações**.
 - **Criança com mais de 24 meses** não pode ser cadastrada no módulo (aparece o aviso "Criança com mais de 24 meses").
 - Ao cadastrar, o sistema **gera todas as doses** do calendário do município para a criança.
-- **Busca:** "Nome da criança ou do responsável". **Filtros:** **Status** (Em acompanhamento, Concluído ou Inativo; o padrão é "Em acompanhamento"), **Próxima dose** (por situação) e **Data da próxima dose**.
+- **Busca:** "Nome da criança ou do responsável". **Filtros:** **Status** (Em acompanhamento, Concluído ou Inativo; o padrão é "Em acompanhamento"), **Próxima dose** (por situação), **Data da próxima dose** e **Idade** (faixa em meses).
 - Clique no nome da criança para abrir a **ficha de acompanhamento**.
 - **A abertura da ficha fica registrada na auditoria** (dado de saúde).
 
@@ -664,32 +702,240 @@ Pontos importantes:
 
 ### 9.8 Agenda
 
-**Contexto:** aba Agenda.
+**Contexto:** Vacinação infantil → Agenda.
 
 - Mostra as **doses com data prevista**, por dia, com **filtro por criança** ("Filtrar por criança"), profissional e situação. Há atalho para as **doses atrasadas**.
-- Entram só crianças **em acompanhamento** e só doses **com data prevista**. Doses "aguardando agendamento" **não aparecem** na agenda: use a aba Crianças com o filtro de próxima dose "Aguardando agendamento".
+- Entram só crianças **em acompanhamento** e só doses **com data prevista**. Doses "aguardando agendamento" **não aparecem** na agenda: use a página Crianças com o filtro de próxima dose "Aguardando agendamento".
 - Dia vazio: "Nenhuma dose neste dia — Agende pela ficha da criança, na aba Crianças."
 - Nota: para agendar, abra a **ficha da criança**.
 
 ### 9.9 Profissionais
 
-**Contexto:** aba Profissionais.
+**Contexto:** Vacinação infantil → Profissionais.
 
 - Cadastro **independente**: o profissional da vacinação **não precisa ser usuário do sistema**.
 - Botões de criar, editar e **desativar** (não existe exclusão). Profissional desativado **some do seletor** de aplicação, mas continua no histórico. **Busca:** "Buscar pelo nome". O nome não pode repetir no município.
 
 ### 9.10 Calendário e vacinas
 
-**Contexto:** aba Calendário.
+**Contexto:** Vacinação infantil → Calendário.
 
 - Mostra o **calendário de vacinação do município**, agrupado por idade. A frase da tela é "Você pode editar as doses e o catálogo de vacinas." para quem edita, ou **"Somente consulta."** para os demais.
-- **Quem edita:** Diretor Geral, Coordenador e Secretário(a) (e o Tester). O Desenvolvedor e os demais só consultam.
+- **Quem edita:** Diretor Geral, Coordenador e Secretário(a) . O Desenvolvedor e os demais só consultam.
 - Botões: **"Vacinas"** (catálogo de vacinas do município: cadastrar e renomear), **"Nova dose"** e o lápis de cada dose.
 - Interruptor **"Mostrar doses desativadas"**.
 - **Efeito das edições:** criar ou desativar uma dose vale **só para crianças cadastradas depois**. Mudar idade, janela ou observação altera a data recomendada das doses ainda não aplicadas das crianças existentes. **Exceção:** o campo **"Conta para concluir o acompanhamento"** vale **também para crianças já cadastradas** (muda na hora o aviso de conclusão).
 - Dose com aplicação registrada **nunca é excluída**, só desativada. **"Restaurar ao padrão PNI"** devolve a dose ao padrão (não existe para doses criadas pelo município).
 - Toda alteração do calendário fica na auditoria (antes e depois).
 - O calendário PNI carregado cobre de **0 a 15 meses** e está **em validação pela equipe de saúde**: cada município pode ajustar o seu.
+
+---
+
+## 9A. Laboratório
+
+### 9A.1 Onde fica e como se organiza
+
+**Contexto:** menu e páginas do módulo Laboratório.
+
+- No menu lateral aparece **Laboratório**, com as páginas **Fichas**, **Agendamentos**, **Laudos** e **Almoxarifado** (abas **"Insumos e lotes"** e **"Equipamentos"**). O **Catálogo** de exames abre pelo botão **"Catálogo"** da página Fichas.
+- **Médico(a), Enfermeiro(a) e Dentista** têm no menu o item **"Pedir exames"**, que só cadastra a ficha.
+- **Fichas:** lista com busca por **nome do paciente ou código da ficha**, filtros (local, situação, resultado) e cartões de resumo. O botão **"Nova ficha"** cria o pedido; abrir uma ficha mostra as abas **Ficha, Exames, Agenda, Laudos e Histórico**.
+- **Agendamentos:** calendário mensal com **"Novo horário"** e **"Em lote"**, além das fichas aguardando agendamento.
+- **Laudos:** fichas pelo andamento do laudo (**Todas as fichas, Aguardando PDF, Para revisar, Liberados, Retificados**, filtro **"Com laudo recusado"**) e o cartão **"Perguntas de médicos"**.
+- Se a pessoa não vê o Laboratório ou alguma página, o motivo é o cargo (9A.2).
+
+### 9A.2 Quem acessa o quê
+
+**Contexto:** cargos e permissões do módulo Laboratório.
+
+- **Cargos só do laboratório:** Bioquímico(a), Biomédico(a), Técnico(a) de laboratório, Auxiliar de laboratório e Coordenador(a) do laboratório.
+- **Acesso total** acessa o módulo inteiro, **exceto** liberar, recusar ou retificar laudo e fazer encaixe.
+
+| O que se faz                                                                 | Quem pode                                                                                                      |
+| ---------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| Ver e editar ficha, agenda, busca, anotação interna, trocar exames do pedido | Acesso total, Coordenador(a) do laboratório, Recepcionista, Bioquímico(a), Biomédico(a), Técnico(a) e Auxiliar |
+| Criar e bloquear horários, catálogo de exames, cadastrar insumo              | Acesso total e Coordenador(a) do laboratório                                                                   |
+| Enviar, confirmar e abrir laudo; cadastrar equipamento e manutenção          | Os de cima (configuração) + Técnico(a), Bioquímico(a) e Biomédico(a)                                           |
+| Ver e movimentar o estoque do laboratório                                    | Os de cima + Auxiliar de laboratório                                                                           |
+| Editar ou excluir insumo e equipamento                                       | Coordenador(a) do laboratório, Coordenador e Desenvolvedor                                                     |
+| **Liberar, recusar e retificar laudo**                                       | Somente Bioquímico(a), Biomédico(a) e Coordenador(a) do laboratório                                            |
+| **Encaixe** em horário lotado                                                | Somente Coordenador(a) do laboratório                                                                          |
+
+**Criar ficha** é a exceção: todos os cargos podem, **menos Diretor Geral, Secretário(a) e Biomédico(a)**, que veem e editam as fichas mas não criam. Médico(a), Enfermeiro(a) e Dentista **só criam** a ficha (em "Pedir exames"): não veem a lista nem as demais páginas.
+
+### 9A.3 Ficha do paciente e exames pedidos
+
+**Contexto:** cadastro da ficha (pedido de exames), "Nova ficha de exames".
+
+- A ficha reúne **paciente, solicitante, local do atendimento, horário (opcional) e exames**. Cada ficha recebe um **código** no formato **LAB26-4821-K**.
+- **CPF é obrigatório** no laboratório (conferido pelos dígitos verificadores). **CNS** (15 dígitos) e **telefone** são opcionais. Com o documento completo, os dados de quem já tem cadastro são sugeridos.
+- Se o documento já tem cadastro com **outro nome**, o sistema recusa: confira o cadastro (botão **"Abrir a ficha"**, para quem pode corrigir).
+- **Médico solicitante:** escolha na lista ou **"Outro (digitar o nome)"**. É essa escolha que decide qual médico recebe o laudo no Prontuário.
+- **Local do atendimento:** na unidade ou em domicílio. Em domicílio são obrigatórios **rua, número, bairro e cidade** (ponto de referência é opcional). Numa ficha aberta o endereço é corrigido em **"Editar local"**.
+- Telefone, endereço e anotação interna ficam criptografados. **Cada abertura de ficha fica registrada na auditoria.**
+- Dá para trocar os exames de uma ficha **aberta**, mas **não** retirar um exame que já tem laudo confirmado.
+- A **anotação interna** é só da equipe.
+
+### 9A.4 Agenda, encaixe e situação do pedido
+
+**Contexto:** horários de coleta e situação da ficha.
+
+- Os **horários** são criados um a um (**"Novo horário"**) ou em lote (dia, início, fim, intervalo, vagas e repetição por 1 a 12 semanas). Só valem para o **futuro**. Cada um tem vagas; dá para **Bloquear** e **Desbloquear**, e só se bloqueia horário sem pedidos.
+- A ficha pode ser agendada na criação ou depois, na aba **Agenda** dela (**Agendar/Reagendar**). Aparecem só horários futuros, livres e do mesmo local.
+- **Encaixe** (horário lotado): só o Coordenador(a) do laboratório, com **justificativa obrigatória**.
+- **Situação:** aberto, cancelado, ausente ou realizado (muda em **"Editar"** na lista). **Ausente** e **Realizado** só depois do horário marcado. Cancelado ou ausente pode voltar a **Aberto**; ficha **realizada não muda mais**. Ficha com laudo liberado não é cancelada nem marcada como ausente.
+
+### 9A.5 Laudos em PDF
+
+**Contexto:** aba "Laudos" dentro da ficha.
+
+1. **Enviar laudo:** marque os **exames cobertos** pelo PDF e envie o arquivo (**PDF de até 20 MB**). Pedido cancelado ou ausente não aceita laudo.
+2. **Conferir:** quem vai liberar usa **"Abrir PDF e conferir"**. Sem abrir e conferir, não dá para liberar nem recusar.
+3. **Liberar laudo** (o resultado fica disponível ao médico) ou **recusar e pedir correção**, com justificativa. Só Bioquímico(a), Biomédico(a) e Coordenador(a) do laboratório.
+4. **Laudo recusado:** o médico não vê aquela versão. Quem envia laudo usa **"Enviar PDF corrigido"**. Os recusados aparecem no sino e no filtro "Com laudo recusado".
+5. **Retificar:** corrige um laudo liberado com uma **nova versão** (motivo obrigatório). A nova só substitui a atual depois de conferida e liberada.
+
+- A aba mostra se o **médico solicitante** visualizou e analisou o laudo, e a **"Conversa com o médico"** (seção 9B.5).
+
+### 9A.6 Estoque e equipamentos do laboratório
+
+**Contexto:** Laboratório → Almoxarifado.
+
+- É **separado do Almoxarifado geral** (seção 6).
+- **Insumos e lotes:** **"Novo insumo"** (nome, unidade, prateleira e estoque mínimo); o saldo começa zerado e só muda por **entrada** ou **saída**, por **lote** e validade. **Lote vencido só aceita saída**; saída maior que o saldo do lote é recusada. Há extrato e histórico de movimentações.
+- **Excluir** insumo só sem nenhuma movimentação; **excluir** equipamento só sem nenhuma manutenção.
+- **Equipamentos:** código (único), nome e setor; insumos usados; **manutenção** com início, previsão de volta e encerramento.
+
+---
+
+## 9B. Prontuário (médico)
+
+### 9B.1 O que é e quem acessa
+
+**Contexto:** módulo Prontuário.
+
+- Acesso ao conteúdo clínico: **Médico(a)** e Desenvolvedor. Diretor Geral, Secretário(a), Enfermeiro(a) e Dentista **não** acessam.
+- Páginas do médico: **Exames**, **Pacientes**, **Retornos** (seção 9D) e **Pendências de APACs** (seção 9C).
+
+### 9B.2 Exames: ler e analisar laudos
+
+**Contexto:** Prontuário → Exames.
+
+- Lista os **laudos liberados dos exames que você pediu** (você é o médico solicitante da ficha). Filtros por leitura, análise, ficha, período de liberação e busca por nome.
+- **"Abrir laudo"** mostra o PDF. Quando ele aparece na tela, fica marcado como **visualizado**.
+- Na **Avaliação do laudo**: **"Salvar rascunho"** ou **"Marcar como analisado"**. Depois de concluída, a análise **não muda mais**. Só você vê o texto da sua análise.
+- Se o laudo não aparece: confira se ele já foi **liberado** e se você foi escolhido como solicitante na ficha.
+- Laudo **retificado** volta como não visualizado.
+
+### 9B.3 Pacientes, linha do tempo e PDF do prontuário
+
+**Contexto:** Prontuário → Pacientes.
+
+- Busque por **nome, CPF ou CNS** (CPF e CNS completos) e clique em **"Abrir prontuário"**. Vale para **qualquer paciente do município**.
+- A ficha mostra os dados e a **linha do tempo** (APACs, pendências, pedidos de laboratório, laudos, evoluções e retornos), com filtros por tipo e período.
+- **"Gerar prontuário (PDF)"** monta o documento para imprimir ou salvar como PDF. Entra só o que está concluído ou liberado; arquivos anexados não vão dentro dele. É sigiloso e a geração fica registrada.
+
+### 9B.4 Evolução clínica
+
+**Contexto:** botão "Evoluções" na ficha do paciente ou a partir de Exames.
+
+- **"Nova evolução"**: dia do atendimento, **motivo da consulta / queixa**, **hipótese diagnóstica / avaliação**, **conduta** e **CID** (texto livre).
+- **"Salvar rascunho"** (só você vê) ou **"Concluir evolução"**. Concluída **não muda mais e não se apaga**.
+- Erro se corrige por **retificação**: escreva a **justificativa da correção** e conclua a nova versão. Só o autor retifica.
+- Evoluções concluídas são visíveis a todo médico.
+
+### 9B.5 Perguntar ao laboratório sobre um laudo
+
+**Contexto:** "Pergunte ao laboratório" (médico) e "Perguntas de médicos" (laboratório).
+
+- O **médico** começa: abre o laudo e escreve a pergunta. O laboratório responde em **Laudos → "Perguntas de médicos"** ou em **"Conversa com o médico"**, dentro da ficha.
+- É só texto, sem anexos, e não é em tempo real. Mensagem enviada **não se edita nem apaga**.
+- Se o laudo for retificado, a conversa antiga fica só para leitura.
+- Participam: Médico(a), Coordenador(a) do laboratório, Bioquímico(a), Biomédico(a), Técnico(a) e Desenvolvedor.
+
+---
+
+## 9C. Pendências de APAC (Regulação e médico)
+
+### 9C.1 Lado da Regulação
+
+**Contexto:** detalhes da APAC e APACs → Pendências.
+
+- Para devolver uma APAC ao médico: abra os **detalhes da APAC → "Encaminhar ao médico"**, escolha o **Médico**, o **Motivo** (Complemento de justificativa, Correção de dados, Documento faltante ou Outro) e escreva o que o sistema regulador pediu. Só existe **uma pendência aberta por APAC**.
+- Anexos do pedido vão pelo **histórico** da APAC (PDF ou imagem, até 20 MB).
+- Em **APACs → Pendências**, a situação é: **Aguardando leitura do médico**, **Lida**, **Revisada** (respondida, não quer dizer aprovada), **Concluída** ou **Retornada**.
+- **"Visualizar resposta"** → concluir a pendência ou **pedir novo complemento**. Concluir **não muda o status** da APAC nem envia nada a sistema externo.
+- Acessam: Desenvolvedor, Diretor Geral, Secretário(a), Regulador, Coordenador e Setor Administrativo.
+
+### 9C.2 Lado do médico
+
+**Contexto:** Prontuário → Pendências de APACs.
+
+- Abra a pendência para ler o pedido, escreva a **resposta** (o rascunho se salva sozinho e a Regulação não o vê) e anexe o que precisar.
+- **"Reenviar para a regulação"**: depois disso a resposta e os anexos **não mudam**.
+- O médico não edita os dados da APAC por aqui.
+
+---
+
+## 9D. Retornos do paciente
+
+### 9D.1 Pedir um retorno (médico)
+
+**Contexto:** Prontuário → Retornos → "Pedir retorno".
+
+- Escolha o **paciente** (entre os que têm laudo de exame que você pediu), o **motivo clínico** (só o médico vê), o local, o período sugerido e as **observações para a recepção** (não escreva informação clínica nelas).
+- A recepção combina o horário com o paciente.
+
+### 9D.2 Agendar e registrar (recepção)
+
+**Contexto:** Prontuário → Retornos e Prontuário → Agendamentos.
+
+- Acessam: Recepcionista, Coordenador, Setor Administrativo e Desenvolvedor.
+- Em **Retornos**, abra o pedido para **Agendar** ou **Reagendar** (horário combinado e observação do contato), **Editar local** ou **Cancelar retorno** (com motivo; é definitivo).
+- No dia marcado: **"Compareceu"** (encerra como realizado) ou **"Registrar ausência"** (pode reagendar).
+- **Situações:** Aguardando contato, Agendado, Realizado, Ausente e Cancelado.
+- **Agendamentos** mostra em calendário os retornos com horário marcado.
+- A recepção **não vê o motivo clínico**. Não há exclusão.
+
+---
+
+## 9E. Ficha do paciente e ACS
+
+### 9E.1 Corrigir a ficha do paciente
+
+**Contexto:** botão "Ficha do paciente" na tela de APACs, ou "Abrir a ficha" quando há conflito de nome.
+
+- Busque pelo **CPF ou CNS** e corrija **nome, CPF, CNS, telefone, data de nascimento ou município**, depois **"Salvar correção"**. A mudança vale em todo o sistema.
+- O **"Histórico de correções"** guarda o que mudou, quem mudou e quando.
+- Quem pode: Desenvolvedor, Regulador, Coordenador, Setor Administrativo, Recepcionista e equipe do laboratório.
+- Nomes de pessoas são gravados **sem acento e sem cedilha**: é esperado.
+
+### 9E.2 Agentes de saúde (ACS)
+
+**Contexto:** Gerenciamento → Atalhos → ACS.
+
+- **"Novo ACS"**: nome completo e **unidade de saúde** (obrigatória).
+- ACS **desativado** não entra em APAC nova. **Excluir** só quando não há APAC com ele.
+- Acesso total. Não há tela para cadastrar **unidade de saúde**: peça ao suporte.
+
+---
+
+## 9F. Meu perfil e Minha atividade
+
+### 9F.1 Nome, foto e senha
+
+**Contexto:** menu do usuário → "Meu perfil". Todos os cargos.
+
+- **"Trocar foto":** PNG, JPEG ou WEBP; ajuste o recorte e **"Salvar foto"**. Dá para trocar, não para remover.
+- **Nome:** **"Salvar nome"**. Só **uma vez a cada 72 horas**; fica em maiúsculas.
+- **Senha:** informe a **senha atual** e a nova (mínimo **8 caracteres**, diferente da atual) e clique em **"Trocar senha"**. Os outros dispositivos conectados são desconectados.
+- Cargo e município **não** podem ser alterados ali.
+
+### 9F.2 Minha atividade
+
+**Contexto:** menu do usuário → "Minha atividade".
+
+- Mostra o que **você** fez no sistema, do mais recente para o mais antigo.
 
 ---
 
@@ -735,8 +981,8 @@ Regras e erros:
 
 **Contexto:** limites do módulo.
 
-- **Não altera cargo**, nome, CPF ou senha de uma conta existente. Para isso, é preciso o **suporte** (seção 17).
-- **Não existe "esqueci minha senha"** na tela: a redefinição é feita pelo suporte.
+- **Não altera cargo**, nome, CPF ou senha de uma conta de outra pessoa. Cada um troca o próprio nome e senha em **Meu perfil** (seção 9F); cargo e CPF, só com o **suporte** (seção 17).
+- **Não existe "esqueci minha senha"**: a redefinição é feita pelo suporte.
 
 ---
 
@@ -746,7 +992,7 @@ Regras e erros:
 
 **Contexto:** tela Auditoria (endereço interno `/auditoria`). Fora do menu lateral.
 
-- **Subtítulo:** "Quem fez o quê neste município: acessos, APACs, documentos, almoxarifado, vacinação infantil e ações do suporte."
+- **Subtítulo:** "Quem fez o quê neste município, em todos os módulos ou em um de cada vez."
 - **Quem acessa:** **Desenvolvedor, Secretário(a) e Diretor Geral.**
 - **Caminho:** Gerenciamento → cartão "Auditoria" → **"Abrir auditoria completa"**.
 
@@ -755,7 +1001,7 @@ Regras e erros:
 **Contexto:** registro de atividade.
 
 - A lista **"Registro de atividade"** mostra os registros **mais recentes primeiro**, 20 por página.
-- **Filtro "Ação":** escolha o tipo de ação, agrupado por área (acessos, usuários, APACs, documentos, almoxarifado, vacinação, suporte).
+- **Filtro "Módulo":** Acesso, Usuários, Perfil, Pacientes e ACS, APACs, Documentos, Almoxarifado, Vacinação infantil, Laboratório, Prontuário, Assistente ou Suporte da plataforma. **Filtro "Ação":** o tipo de ação.
 - **Filtro por pessoa:** **clique no nome** de quem fez a ação para ver só as ações dessa pessoa. O filtro aparece como "Só [nome]" e tem um **X** para remover.
 - **"Limpar filtros"** remove tudo. Sem resultados: "Nenhum registro — Nada corresponde aos filtros escolhidos."
 - O registro **não mostra o endereço de IP** nem o nome de pacientes: o alvo aparece só de forma genérica (ex.: "abriu o PDF de uma APAC").
@@ -769,6 +1015,9 @@ Regras e erros:
 - **APACs:** cadastrar, editar, excluir, **enviar PDF** e **abrir PDF**.
 - **Documentos:** cadastrar, editar e excluir.
 - **Almoxarifado:** cadastrar, editar e excluir item; enviar foto; **registrar entrada/saída**; anexar comprovante.
+- **Laboratório:** criar ficha, agendar e encaixar, enviar, liberar, recusar e retificar laudo, abrir a ficha e o PDF de um laudo, movimentar estoque e equipamentos. Nunca aparecem nome, documento, telefone nem o conteúdo do laudo.
+- **Prontuário:** abrir laudo e prontuário de paciente, gerar o PDF, evoluções, pendências de APAC e retornos. Nunca aparece texto clínico.
+- **Perfil, pacientes e ACS:** troca de nome, foto e senha; correção de ficha; cadastro de ACS.
 - **Vacinação:** cadastrar e editar criança; inativar e reativar; **abrir a ficha da criança**; concluir acompanhamento; anotação fora do plano; agendar, reagendar e cancelar dose; registrar e **corrigir** aplicação; criar, editar e restaurar dose do calendário; cadastrar e alterar vacina e profissional.
 - **Suporte da plataforma:** ações feitas pela equipe de suporte no município (cadastro do município, criar, alterar e excluir usuário, **redefinir senha**, cadastrar e alterar ACS). Aparecem na aba **"Suporte"** do cartão de Auditoria, **por 30 dias**.
 - Algumas ações aparecem sem nome de usuário: ações do suporte (o autor fica nos detalhes), de usuário já excluído e tentativas de login com CPF desconhecido.
@@ -784,21 +1033,27 @@ Regras e erros:
 - Mostra **alertas calculados na hora**. **Não existe "marcar como lida":** o alerta **some sozinho** quando o problema é resolvido (por exemplo, quando o estoque é reposto ou a APAC deixa de estar na fila).
 - O número vermelho é o total de alertas (aparece **99+** acima disso). Sem alertas: **"Nenhum alerta — Nada pendente no momento."**
 - Atualiza sozinho a cada **1 minuto** enquanto a aba está aberta.
-- **Quem tem sino:** acesso total e Tester. **Médico(a), Enfermeiro(a), Dentista e Recepcionista não têm** o sino.
+- **Quem tem sino:** todos os cargos, menos **Dentista**. Cada um vê só os grupos do seu cargo.
 
 ### 12.2 Grupos de alerta
 
 **Contexto:** o que aparece no sino e para onde cada clique leva.
 
-| Grupo                               | O que mostra                                       | Quem vê                 | Ao clicar                            |
-| ----------------------------------- | -------------------------------------------------- | ----------------------- | ------------------------------------ |
-| **Estoque baixo**                   | Produtos com saldo abaixo do mínimo                | Acesso total            | Abre o Almoxarifado no produto       |
-| **APACs urgentes na fila**          | APACs Urgentes pendentes, inseridas ou em análise  | Acesso total            | Abre APACs filtrada, com os detalhes |
-| **Vacinas atrasadas**               | Doses não aplicadas com data anterior a hoje       | Quem acessa a Vacinação | Abre a ficha da criança              |
-| **Vacinas para hoje**               | Doses não aplicadas agendadas para hoje            | Quem acessa a Vacinação | Abre a ficha da criança              |
-| **Conclusão de vacinação pendente** | Crianças com todas as doses obrigatórias aplicadas | Quem acessa a Vacinação | Abre a ficha da criança              |
+| Grupo                               | O que mostra                                       | Quem vê                                                          | Ao clicar                  |
+| ----------------------------------- | -------------------------------------------------- | ---------------------------------------------------------------- | -------------------------- |
+| **Estoque baixo**                   | Produtos abaixo do mínimo                          | Acesso total                                                     | Almoxarifado               |
+| **APACs urgentes na fila**          | APACs Urgentes pendentes, inseridas ou em análise  | Acesso total                                                     | APACs, com os detalhes     |
+| **Pendências para responder**       | APACs devolvidas ao médico                         | Médico(a) e Desenvolvedor                                        | Prontuário → Pendências    |
+| **Respostas para conferir**         | Respostas do médico                                | Acesso total                                                     | APACs → Pendências         |
+| **Retornos a contatar**             | Retornos aguardando contato ou com ausência        | Recepcionista, Coordenador, Setor Administrativo e Desenvolvedor | Prontuário → Retornos      |
+| **Estoque baixo no laboratório**    | Insumos do laboratório abaixo do mínimo            | Equipe do laboratório, Coordenador e Desenvolvedor               | Laboratório → Almoxarifado |
+| **Laudos para conferir**            | Laudos enviados, sem liberação nem recusa          | Bioquímico(a), Biomédico(a) e Coordenador(a) do laboratório      | Laboratório → Laudos       |
+| **Laudos recusados**                | Recusados que ainda não foram reenviados           | Quem envia laudo                                                 | Laboratório → Laudos       |
+| **Vacinas atrasadas**               | Doses não aplicadas com data anterior a hoje       | Quem acessa a Vacinação                                          | Ficha da criança           |
+| **Vacinas para hoje**               | Doses não aplicadas agendadas para hoje            | Quem acessa a Vacinação                                          | Ficha da criança           |
+| **Conclusão de vacinação pendente** | Crianças com todas as doses obrigatórias aplicadas | Quem acessa a Vacinação                                          | Ficha da criança           |
 
-- Cada grupo mostra os **10 primeiros** e um link **"Ver ... (N)"** para a lista completa.
+- Cada grupo mostra os **primeiros** e um link para a lista completa.
 - Alertas de **suporte** (ações da equipe do ICOS no município) **não entram no sino**; aparecem no Gerenciamento.
 
 ---
@@ -807,9 +1062,9 @@ Regras e erros:
 
 ### 13.1 Onde ficam as APACs pendentes?
 
-**Contexto:** a tela "Pendências" foi removida.
+**Contexto:** APACs com status pendente.
 
-Em **APACs**, use o filtro **Status = Pendente** (ou clique no cartão **"Pendentes"**). Para a fila de análise, use também **Inserido** e **Em análise**.
+Em **APACs**, use o filtro **Status = Pendente** (ou clique no cartão **"Pendentes"**). Para a fila de análise, use também **Inserido** e **Em análise**. A página **APACs → Pendências** mostra as APACs encaminhadas ao médico (seção 9C).
 
 ### 13.2 Como corrijo o status de uma APAC?
 
@@ -819,9 +1074,9 @@ Na linha da APAC, clique no **lápis (Editar)**, troque o campo **"Situação"**
 
 ### 13.3 Cadastrei uma APAC com o CPF errado. E agora?
 
-**Contexto:** CPF e CNS não editáveis.
+**Contexto:** CPF, CNS, nascimento e município são da ficha do paciente.
 
-CPF, CNS, data de nascimento e prioridade **não podem ser editados**. Quem tem permissão de excluir (seção 2.3) pode excluir a APAC (nos detalhes) e cadastrar de novo. Os demais devem falar com a coordenação ou o suporte.
+Quem tem permissão usa **APACs → "Ficha do paciente"**, busca pelo documento, corrige e clica em **"Salvar correção"** (seção 9E.1). Os demais pedem à recepção, à regulação ou ao suporte. A **prioridade** não se edita: só excluindo e cadastrando de novo.
 
 ### 13.4 Como anexar o PDF depois de cadastrar?
 
@@ -900,6 +1155,8 @@ Botão de menu no canto superior esquerdo. Recolhido, o menu mostra só os ícon
 
 - **APAC:** Autorização de Procedimento Ambulatorial de Alta Complexidade.
 - **ACS:** Agente Comunitário de Saúde. Na APAC, o ACS responsável pelo paciente.
+- **Unidade de saúde:** posto ou PSF ligado ao ACS e à APAC.
+- **Evolução clínica:** registro do atendimento feito pelo médico no Prontuário.
 - **CNS:** Cartão Nacional de Saúde (15 dígitos).
 - **CPF:** Cadastro de Pessoa Física (11 dígitos).
 - **SISREG:** sistema de regulação em que as APACs são inseridas (referido no status "Inserido").
@@ -910,6 +1167,8 @@ Botão de menu no canto superior esquerdo. Recolhido, o menu mostra só os ícon
 - **Protocolo:** número gerado pelo sistema ao cadastrar um documento.
 - **Estoque mínimo:** quantidade abaixo da qual o produto entra em alerta.
 - **Tenant / município:** cada prefeitura tem o seu ambiente separado.
+- **Laudo:** documento em PDF com o resultado de exames; passa por envio, conferência, liberação (ou recusa) e, se preciso, retificação (seção 9A.5).
+- **Encaixe:** agendamento acima da capacidade de um horário lotado, autorizado pelo Coordenador(a) do laboratório.
 
 ---
 
@@ -940,9 +1199,9 @@ Botão de menu no canto superior esquerdo. Recolhido, o menu mostra só os ícon
 
 **Contexto:** cuidados com dados pessoais de saúde.
 
-- **CPF e CNS** são dados pessoais de saúde. Aparecem **apenas** nos detalhes da APAC e na ficha da criança; **nunca** na tabela, na busca ou no endereço do navegador.
-- A **busca** é sempre por **nome**.
-- **Tudo é auditado:** entradas no sistema, abertura de PDFs, abertura da ficha da criança e alterações. Cada ação fica ligada à conta de quem a fez. **Não compartilhe sua senha.**
+- **CPF, CNS e informação clínica** são dados sensíveis de saúde. Só aparecem a quem tem permissão, e nunca no endereço do navegador.
+- A **busca** das tabelas de APACs é por nome ou código; CPF e CNS só são usados na ficha do paciente, no Prontuário → Pacientes e nas fichas do laboratório.
+- **Tudo é auditado:** entradas no sistema, abertura de PDFs, fichas e prontuários e alterações. Cada ação fica ligada à conta de quem a fez. **Não compartilhe sua senha.**
 - A sessão **termina ao fechar a aba** e após 1 hora. Em computador compartilhado, use sempre **"Sair"**.
 - O assistente **não vê** dados do sistema e **não deve receber** dados pessoais.
 
@@ -954,7 +1213,7 @@ Botão de menu no canto superior esquerdo. Recolhido, o menu mostra só os ícon
 
 - **E-mail:** italo.oliveira@wirgo.com.br (abre o Gmail com o destinatário preenchido).
 - **WhatsApp:** +55 (83) 9379-4071 (abre a conversa com a mensagem "Olá, gostaria de iniciar um atendimento de suporte.").
-- **O suporte resolve:** redefinição de senha, mudança de cargo, município suspenso, erros que persistem após recarregar a página e dúvidas que este assistente não resolve.
+- **O suporte resolve:** redefinição de senha esquecida, mudança de cargo, município suspenso, cadastro de unidade de saúde, erros que persistem após recarregar a página e dúvidas que este assistente não resolve.
 - **Ao pedir ajuda, informe:** o município, o **cargo** (perfil), a **tela**, o que tentou fazer e a mensagem exibida. **Não envie CPF, CNS ou nome de pacientes.**
 - A **versão do sistema** aparece no rodapé do menu lateral (hoje 2.1.0).
 
@@ -966,9 +1225,9 @@ Botão de menu no canto superior esquerdo. Recolhido, o menu mostra só os ícon
 
 1. **Contato de suporte (seção 17):** copiado do menu lateral do código. Confirmar se é o contato oficial a divulgar.
 2. **"Enviada" e "Finalizada" (seção 4.7):** o guia da tela tem 7 etapas, mas os status gravados são 7 diferentes (Pendente, Inserido, Em análise, Aprovada, Cancelada, Negada, Entregue). Confirmar com o produto a correspondência (por exemplo, se "Finalizada" = "Entregue") antes de o assistente afirmá-la.
-3. **Vacinação (seção 9):** a regra de quem acessa **muda no lançamento**. Atualizar as seções 2.2, 2.3, 9.1 e 12.2 nessa data.
+3. **Prontuário:** os textos do lado do médico e da recepção vieram das telas do front `main` de 30/12/2026; conferir na tela se algum fluxo mudar.
 4. **Agenda da Vacinação (seção 9.8):** descrita a partir do contrato do backend e dos textos da tela; conferir a aparência final (calendário mensal e lista do dia).
-5. **"Central de ajuda":** o botão de interrogação do cabeçalho ainda **não faz nada**; é o local previsto para abrir o assistente.
+5. **Botão "Ajuda" do cabeçalho:** ainda não faz nada; o assistente abre pelo botão flutuante.
 6. **Alterar cargo e redefinir senha:** hoje só pelo suporte. Se a tela de Usuários ganhar essas ações, atualizar as seções 2.6, 10.4 e 13.9.1.
 7. **Manutenção:** gerar este documento de novo sempre que mudarem permissões (`src/lib/permissions.ts`), o menu (`src/components/layout/app-sidebar.tsx`) ou os comunicados do backend em `.docs/att-backend/`.
 8. **Para o assistente saber o cargo:** o aplicativo pode enviar **apenas o cargo** (não o CPF, nome ou token) junto com a pergunta, para as respostas de acesso da seção 2 saírem sem perguntar ao usuário.

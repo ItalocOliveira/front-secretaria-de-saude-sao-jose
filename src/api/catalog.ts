@@ -31,9 +31,22 @@ export function listHealthAgents(signal?: AbortSignal) {
   return call<HealthAgentDto[]>("/health-agents", { signal })
 }
 
-/** Unidades de saúde do município. O cadastro delas é só do painel admin. */
+/** Unidades de saúde do município. */
 export function listHealthUnits(signal?: AbortSignal) {
   return call<CatalogItemDto[]>("/health-units", { signal })
+}
+
+/** Sem `code`: a API o gera a partir do nome, e ele não muda depois (comunicado de 30/12). */
+export type CreateHealthUnitPayload = { name: string }
+/** Não há exclusão: desative com `active: false`. */
+export type UpdateHealthUnitPayload = { name?: string; active?: boolean }
+
+export function createHealthUnit(payload: CreateHealthUnitPayload) {
+  return call<CatalogItemDto>("/health-units", { method: "POST", body: payload })
+}
+
+export function updateHealthUnit(id: string, payload: UpdateHealthUnitPayload) {
+  return call<CatalogItemDto>(`/health-units/${encodeURIComponent(id)}`, { method: "PATCH", body: payload })
 }
 
 /** Sem `code`: a API o gera a partir do nome, e ele não muda depois. */

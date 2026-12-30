@@ -106,7 +106,9 @@ export function HealthAgentDialog({ agent, onClose }: { agent: HealthAgentDto | 
               {units.isError ? (
                 <FieldDescription>Não foi possível carregar as unidades.</FieldDescription>
               ) : !units.isPending && options.length === 0 ? (
-                <FieldDescription>Nenhuma unidade cadastrada. Peça o cadastro ao suporte.</FieldDescription>
+                <FieldDescription>
+                  Nenhuma unidade cadastrada. Cadastre em Unidades de saúde, no Gerenciamento.
+                </FieldDescription>
               ) : null}
             </Field>
 

@@ -2,13 +2,16 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 
 import {
   createHealthAgent,
+  createHealthUnit,
   deleteHealthAgent,
   listHealthAgents,
   listHealthUnits,
   listProcedures,
   updateHealthAgent,
+  updateHealthUnit,
   type CatalogItemDto,
   type UpdateHealthAgentPayload,
+  type UpdateHealthUnitPayload,
 } from "@/api/catalog"
 import { fallbackAcsLabel, fallbackProcedureLabel } from "@/lib/apac"
 import { normalizeSearchText } from "@/lib/search"
@@ -129,6 +132,22 @@ export function useUpdateHealthAgent() {
   return useMutation({
     mutationFn: ({ id, payload }: { id: string; payload: UpdateHealthAgentPayload }) => updateHealthAgent(id, payload),
     onSuccess: useRefreshHealthAgents(),
+  })
+}
+
+function useRefreshHealthUnits() {
+  const queryClient = useQueryClient()
+  return () => queryClient.invalidateQueries({ queryKey: HEALTH_UNITS_QUERY_KEY })
+}
+
+export function useCreateHealthUnit() {
+  return useMutation({ mutationFn: createHealthUnit, onSuccess: useRefreshHealthUnits() })
+}
+
+export function useUpdateHealthUnit() {
+  return useMutation({
+    mutationFn: ({ id, payload }: { id: string; payload: UpdateHealthUnitPayload }) => updateHealthUnit(id, payload),
+    onSuccess: useRefreshHealthUnits(),
   })
 }
 

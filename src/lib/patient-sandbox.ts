@@ -5,6 +5,8 @@
  */
 import type { Patient, PatientChange } from "@/api/patients"
 import { ApiError, type RequestOptions } from "@/api/client"
+import { ACTIVITY_ACTION } from "@/lib/activity"
+import { logSandboxActivity } from "@/lib/admin-sandbox"
 import { samePersonName, stripAccents } from "@/lib/names"
 import { decodeToken, getToken } from "@/lib/session"
 import { TENANT_SLUG } from "@/lib/tenant"
@@ -253,12 +255,36 @@ export function updateSandboxPatient(id: string, body: Record<string, unknown>):
   return toPatient(patient)
 }
 
+/** `POST /patients`: recusa documento que já tem ficha, em vez de atualizá-la. */
+function createSandboxPatient(body: Record<string, unknown>): Patient {
+  const store = load()
+  const cpf = onlyDigits(String(body.cpf ?? ""))
+  const cns = onlyDigits(String(body.cns ?? ""))
+  const name = String(body.name ?? "").trim()
+  if (name === "") fail(400, "Informe o nome do paciente.")
+  if (cpf === "" && cns === "") fail(400, "Informe o CPF ou o CNS.")
+  if (cpf !== "" && findByCpf(store, cpf) !== undefined) fail(409, "CPF já cadastrado para outro paciente.")
+  if (cns !== "" && findByCns(store, cns) !== undefined) fail(409, "CNS já cadastrado para outro paciente.")
+  const { id } = resolveSandboxPatient({
+    name,
+    cpf,
+    cns,
+    phone: onlyDigits(String(body.phone ?? "")) || null,
+    birthDate: String(body.birthDate ?? "") || null,
+    municipality: String(body.municipality ?? ""),
+    requireCpf: false,
+  })
+  logSandboxActivity(ACTIVITY_ACTION.PATIENT_CREATED, id)
+  return toPatient(findById(load(), id))
+}
+
 export function patientSandboxCall(path: string, options: RequestOptions) {
   const store = load()
   const body = (options.body ?? {}) as Record<string, unknown>
   const key = `${options.method ?? "GET"} ${path}`
   let found: RegExpExecArray | null
 
+  if (key === "POST /patients") return createSandboxPatient(body)
   if (key === "POST /patients/search") {
     const cpf = onlyDigits(String(body.cpf ?? ""))
     const cns = onlyDigits(String(body.cns ?? ""))

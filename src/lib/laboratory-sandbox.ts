@@ -24,7 +24,9 @@ import { DOCTOR_PORTRAIT, LABORATORY_PORTRAIT } from "@/lib/sandbox-portraits"
 import { ApiError, type RequestOptions } from "@/api/client"
 import { buildSandboxPdf } from "@/lib/sandbox-pdf"
 import { onSandboxPatientChange, resolveSandboxPatient } from "@/lib/patient-sandbox"
-import { LABORATORY_SANDBOX_ROLES } from "@/lib/permissions"
+import { adminSandboxCall } from "@/lib/admin-sandbox"
+import { LABORATORY_CREATE_ROLES, LABORATORY_SANDBOX_ROLES } from "@/lib/permissions"
+import type { UserDto } from "@/api/users"
 import { decodeToken, getToken } from "@/lib/session"
 import { TENANT_SLUG } from "@/lib/tenant"
 import { isValidCpf } from "@/lib/utils"
@@ -1609,6 +1611,14 @@ export function sandboxLabInventory(start: string, end: string) {
   }
 }
 
+/** Usuários do modo de teste cujo cargo cria ficha; a própria conta de teste fica de fora, como na API. */
+function listRequesters() {
+  const { data } = adminSandboxCall("/users?pageSize=100") as { data: UserDto[] }
+  return data
+    .filter((user) => user.role !== "TESTER" && LABORATORY_CREATE_ROLES.includes(user.role))
+    .map(({ id, name }) => ({ id, name }))
+}
+
 /** `labLowStock` do sino: saldo utilizável (lote vencido não conta) abaixo do mínimo. */
 export function sandboxLabLowStock() {
   const store = load()
@@ -1780,6 +1790,7 @@ export function laboratorySandboxCall(path: string, options: RequestOptions = {}
   const result = ((): unknown => {
     if (area === "report-messages" && get) return listQuestions(store, params)
     if (area === "doctors" && get) return store.doctors
+    if (area === "requesters" && get) return listRequesters()
     if (area === "exams" && get) {
       return store.exams.filter((exam) => exam.enabled).map(({ id, name, category }) => ({ id, name, category }))
     }

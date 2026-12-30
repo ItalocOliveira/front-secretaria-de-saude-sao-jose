@@ -7,6 +7,7 @@ import {
   DASHBOARD_ROLES,
   DOCUMENT_ROLES,
   HEALTH_AGENT_MANAGE_ROLES,
+  PATIENT_RECORD_ROLES,
   ITEM_ROLES,
   LABORATORY_CONFIG_ROLES,
   LABORATORY_ORDER_ONLY_ROLES,
@@ -29,6 +30,8 @@ import { ProntuarioGuidePage } from "@/pages/prontuario-guide-page"
 import { AuditPage } from "@/pages/audit-page"
 import { DashboardPage } from "@/pages/dashboard-page"
 import { DocumentsPage } from "@/pages/documents-page"
+import { HealthUnitsPage } from "@/pages/health-units-page"
+import { NewPatientPage } from "@/pages/new-patient-page"
 import { HealthAgentsPage } from "@/pages/health-agents-page"
 import { ItensPage } from "@/pages/itens-page"
 import { LaboratoryPage } from "@/pages/laboratory-page"
@@ -98,7 +101,16 @@ export const router = createBrowserRouter([
               },
               {
                 element: <RequireRole allowed={HEALTH_AGENT_MANAGE_ROLES} />,
-                children: [{ path: "/acs", element: <HealthAgentsPage />, errorElement: <RouteErrorBoundary /> }],
+                children: [
+                  { path: "/acs", element: <HealthAgentsPage />, errorElement: <RouteErrorBoundary /> },
+                  { path: "/unidades", element: <HealthUnitsPage />, errorElement: <RouteErrorBoundary /> },
+                ],
+              },
+              {
+                element: <RequireRole allowed={PATIENT_RECORD_ROLES} />,
+                children: [
+                  { path: "/pacientes/novo", element: <NewPatientPage />, errorElement: <RouteErrorBoundary /> },
+                ],
               },
               {
                 element: <RequireRole allowed={VACCINATION_ROLES} />,

@@ -29,3 +29,6 @@ export function useUpdatePatient() {
       ),
   })
 }
+
+/** `gcTime: 0`: CPF/CNS das variáveis não ficam no cache. */
+export const useCreatePatient = () => useMutation({ mutationFn: api.createPatient, gcTime: 0 })
