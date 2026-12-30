@@ -224,7 +224,7 @@ export function OrderFormDialog({
             </Field>
 
             <Field>
-              <PatientAutofillHint state={autofill} className="sm:col-span-2" />
+              <PatientAutofillHint state={autofill} className="sm:col-span-2" hideIdle />
 
               <Field className="sm:col-span-2" data-invalid={errors.name !== undefined}>
                 <FieldLabel htmlFor="lab-nome">Nome completo do paciente</FieldLabel>
