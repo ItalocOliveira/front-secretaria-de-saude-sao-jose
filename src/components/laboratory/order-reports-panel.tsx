@@ -1,6 +1,8 @@
-import { useRef, useState } from "react"
+import { Fragment, useEffect, useRef, useState } from "react"
 import {
-  CornerUpLeftIcon,
+  CheckIcon,
+  ChevronRightIcon,
+  CircleXIcon,
   FileCheckIcon,
   FileSearchIcon,
   MessageSquareIcon,
@@ -16,8 +18,10 @@ import {
   LAB_REPORT_SITUATION_LABEL,
   formatInstant,
   reportSituation,
+  type LabReportSituation,
 } from "@/lib/laboratory"
 import { MAX_TEXT_LENGTH } from "@/lib/field-limits"
+import { cn } from "@/lib/utils"
 import {
   useCorrectLabReport,
   useLabReports,
@@ -87,6 +91,36 @@ function PdfField({
   )
 }
 
+const REPORT_STEPS = ["Enviado", "Conferência", "Liberado ao médico"]
+
+/** Em que etapa o laudo está: deixa claro que quem envia e quem confere são passos diferentes. */
+function ReportSteps({ situation }: { situation: Exclude<LabReportSituation, "SUBSTITUIDO"> }) {
+  const current = situation === "LIBERADO" ? REPORT_STEPS.length : 1
+  const rejected = situation === "DEVOLVIDO"
+
+  return (
+    <ol className="flex flex-wrap items-center gap-1.5 text-xs">
+      {REPORT_STEPS.map((step, index) => (
+        <Fragment key={step}>
+          {index === 0 ? null : <ChevronRightIcon className="size-3.5 text-muted-foreground" aria-hidden />}
+          <li
+            aria-current={index === current ? "step" : undefined}
+            className={cn(
+              "flex items-center gap-1 text-muted-foreground",
+              index === current && "font-semibold text-foreground",
+              index === current && rejected && "text-destructive"
+            )}
+          >
+            {index < current ? <CheckIcon className="size-3.5" aria-hidden /> : null}
+            {index === current && rejected ? <CircleXIcon className="size-3.5" aria-hidden /> : null}
+            {index === current && rejected ? "Recusado na conferência" : step}
+          </li>
+        </Fragment>
+      ))}
+    </ol>
+  )
+}
+
 function RejectDialog({
   report,
   open,
@@ -110,12 +144,14 @@ function RejectDialog({
     <Dialog open={open} onOpenChange={(next) => (next ? null : close())}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Devolver laudo</DialogTitle>
-          <DialogDescription>O laudo volta para quem enviou. A justificativa fica registrada.</DialogDescription>
+          <DialogTitle>Recusar e pedir correção</DialogTitle>
+          <DialogDescription>
+            O médico não verá esta versão. Será preciso enviar um novo PDF. A justificativa fica registrada.
+          </DialogDescription>
         </DialogHeader>
-        <MutationError error={reject.error} title="Não foi possível devolver" />
+        <MutationError error={reject.error} title="Não foi possível recusar" />
         <Field>
-          <FieldLabel htmlFor={`lab-devolver-${report.id}`}>Justificativa</FieldLabel>
+          <FieldLabel htmlFor={`lab-devolver-${report.id}`}>O que precisa ser corrigido</FieldLabel>
           <Textarea
             id={`lab-devolver-${report.id}`}
             rows={3}
@@ -140,7 +176,7 @@ function RejectDialog({
                 { id: report.id, reason: reason.trim() },
                 {
                   onSuccess: () => {
-                    toast.add({ title: "Laudo devolvido" })
+                    toast.add({ title: "Laudo recusado" })
                     close()
                   },
                   onError: onConflict,
@@ -148,8 +184,8 @@ function RejectDialog({
               )
             }
           >
-            {reject.isPending ? <Spinner data-icon="inline-start" /> : <CornerUpLeftIcon data-icon="inline-start" />}
-            Devolver laudo
+            {reject.isPending ? <Spinner data-icon="inline-start" /> : <CircleXIcon data-icon="inline-start" />}
+            Recusar laudo
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -259,11 +295,14 @@ function ReportCard({
   report,
   checked,
   onChecked,
+  onResend,
 }: {
   order: LabOrderDetail
   report: LabReportItem
   checked: boolean
   onChecked: (id: string) => void
+  /** Só num laudo recusado cujos exames ainda esperam um novo PDF. */
+  onResend?: () => void
 }) {
   const open = useOpenLabReport()
   const release = useReleaseLabReport()
@@ -296,6 +335,14 @@ function ReportCard({
           </Badge>
         ))}
       </div>
+      {situation === "SUBSTITUIDO" ? null : <ReportSteps situation={situation} />}
+      {situation === "AGUARDANDO_REVISAO" ? (
+        <p className="text-sm text-muted-foreground">
+          {canRelease
+            ? "Abra o PDF e confira. Ao liberar, o resultado fica disponível ao médico."
+            : "Aguardando conferência do bioquímico, biomédico ou coordenador do laboratório."}
+        </p>
+      ) : null}
       {report.released_at === null ? null : (
         <p className="text-sm text-muted-foreground">
           Liberado por {report.released_name ?? "—"} em {formatInstant(report.released_at)}.
@@ -311,7 +358,21 @@ function ReportCard({
       {report.correction_reason === null ? null : (
         <p className="text-sm">Motivo da retificação: {report.correction_reason}</p>
       )}
-      {report.rejection_reason === null ? null : <p className="text-sm">Devolvido: {report.rejection_reason}</p>}
+      {situation === "DEVOLVIDO" ? (
+        <Alert variant="destructive">
+          <CircleXIcon />
+          <AlertTitle>Laudo recusado: o médico não vê esta versão</AlertTitle>
+          <AlertDescription>
+            <p>{report.rejection_reason}</p>
+            {onResend === undefined ? null : (
+              <Button size="sm" variant="outline" className="mt-2" onClick={onResend}>
+                <UploadIcon data-icon="inline-start" />
+                Enviar PDF corrigido
+              </Button>
+            )}
+          </AlertDescription>
+        </Alert>
+      ) : null}
       {report.notes === null ? null : <p className="text-sm text-muted-foreground">Observação: {report.notes}</p>}
 
       <MutationError error={open.error ?? release.error} title="Não foi possível concluir" />
@@ -344,9 +405,16 @@ function ReportCard({
               {release.isPending ? <Spinner data-icon="inline-start" /> : <FileCheckIcon data-icon="inline-start" />}
               Liberar laudo
             </Button>
-            <Button size="sm" variant="outline" onClick={() => setRejecting(true)}>
-              <CornerUpLeftIcon data-icon="inline-start" />
-              Devolver
+            <Button
+              size="sm"
+              variant="ghost"
+              className="ml-auto"
+              disabled={!checked || release.isPending}
+              title={checked ? undefined : "Abra o PDF e confira o conteúdo antes de recusar"}
+              onClick={() => setRejecting(true)}
+            >
+              <CircleXIcon data-icon="inline-start" />
+              Recusar e pedir correção
             </Button>
           </>
         ) : null}
@@ -372,8 +440,18 @@ function ReportCard({
   )
 }
 
-function SendReportForm({ order, pendingExamIds }: { order: LabOrderDetail; pendingExamIds: string[] }) {
-  const [exams, setExams] = useState<string[]>([])
+function SendReportForm({
+  order,
+  pendingExamIds,
+  initialExams,
+}: {
+  order: LabOrderDetail
+  pendingExamIds: string[]
+  /** Exames já marcados quando é o reenvio de um laudo recusado. */
+  initialExams: string[]
+}) {
+  const [exams, setExams] = useState<string[]>(initialExams)
+  const section = useRef<HTMLElement>(null)
   const [notes, setNotes] = useState("")
   const [file, setFile] = useState<File | null>(null)
   const [fileKey, setFileKey] = useState(0)
@@ -382,6 +460,10 @@ function SendReportForm({ order, pendingExamIds }: { order: LabOrderDetail; pend
   const onConflict = useReloadOnConflict()
   const fileError = submitted ? checkPdf(file) : null
   const noExams = submitted && exams.length === 0
+
+  useEffect(() => {
+    if (initialExams.length > 0) section.current?.scrollIntoView({ behavior: "smooth", block: "nearest" })
+  }, [initialExams])
 
   const submit = () => {
     setSubmitted(true)
@@ -403,7 +485,7 @@ function SendReportForm({ order, pendingExamIds }: { order: LabOrderDetail; pend
   }
 
   return (
-    <section className="flex flex-col gap-3 rounded-lg border p-3">
+    <section ref={section} className="flex flex-col gap-3 rounded-lg border p-3">
       <h3 className="text-sm font-medium">Enviar laudo</h3>
       <MutationError error={send.error} title="Não foi possível enviar o laudo" />
       <Field data-invalid={noExams}>
@@ -451,12 +533,15 @@ function SendReportForm({ order, pendingExamIds }: { order: LabOrderDetail; pend
 
 /**
  * Laudos de um pedido, passo a passo: enviar o PDF (envio + confirmação), conferir o conteúdo (abre o PDF, calcula o
- * SHA-256 e avisa a API), liberar ou devolver, e retificar um laudo já liberado (versão nova, que só substitui a atual
+ * SHA-256 e avisa a API), liberar ou recusar (só depois de abrir o PDF), e retificar um laudo já liberado (versão nova, que só substitui a atual
  * quando liberada). Nada aqui abre o PDF sem clique.
  */
 export function OrderReportsPanel({ order }: { order: LabOrderDetail }) {
   const { data: reports, isPending, error } = useLabReports(order.id)
   const [checked, setChecked] = useState<string[]>([])
+
+  // `key` remonta o formulário a cada pedido de reenvio, já com os exames marcados.
+  const [resend, setResend] = useState<{ key: number; exams: string[] }>({ key: 0, exams: [] })
 
   const blocked = order.state === "CANCELADO" || order.state === "AUSENTE"
   const covered = new Set(
@@ -482,15 +567,23 @@ export function OrderReportsPanel({ order }: { order: LabOrderDetail }) {
         )
       ) : (
         <ul className="flex flex-col gap-3">
-          {reports.map((report) => (
-            <ReportCard
-              key={report.id}
-              order={order}
-              report={report}
-              checked={checked.includes(report.id)}
-              onChecked={(id) => setChecked((current) => [...current, id])}
-            />
-          ))}
+          {reports.map((report) => {
+            const resendable = report.exam_ids.filter((id) => pendingExamIds.includes(id))
+            return (
+              <ReportCard
+                key={report.id}
+                order={order}
+                report={report}
+                checked={checked.includes(report.id)}
+                onChecked={(id) => setChecked((current) => [...current, id])}
+                onResend={
+                  blocked || report.rejected_at === null || resendable.length === 0
+                    ? undefined
+                    : () => setResend((current) => ({ key: current.key + 1, exams: resendable }))
+                }
+              />
+            )
+          })}
         </ul>
       )}
 
@@ -499,7 +592,7 @@ export function OrderReportsPanel({ order }: { order: LabOrderDetail }) {
           Pedido cancelado ou ausente não aceita laudo. Reabra o pedido para enviar.
         </p>
       ) : pendingExamIds.length > 0 ? (
-        <SendReportForm order={order} pendingExamIds={pendingExamIds} />
+        <SendReportForm key={resend.key} order={order} pendingExamIds={pendingExamIds} initialExams={resend.exams} />
       ) : reports !== undefined ? (
         <p className="text-sm text-muted-foreground">
           Todos os exames do pedido já têm laudo vigente. Para corrigir, use Retificar.

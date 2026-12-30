@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useState, type ReactNode } from "react"
 import type { DateRange } from "react-day-picker"
 import { format } from "date-fns"
 import { ArrowLeftIcon, ClipboardListIcon, XIcon } from "lucide-react"
@@ -6,8 +6,7 @@ import { ArrowLeftIcon, ClipboardListIcon, XIcon } from "lucide-react"
 import type { PatientSummary, TimelineItem, TimelineType } from "@/api/prontuario"
 import { usePatientRecord, usePatientTimeline } from "@/hooks/use-prontuario"
 import { formatPatientBirth, formatProntuarioInstant, TIMELINE_TYPE_LABEL } from "@/lib/prontuario"
-import { formatDocument } from "@/lib/utils"
-import { formatPhone } from "@/lib/vaccination"
+import { CopyValue } from "@/components/copy-value"
 import { DateRangePicker } from "@/components/apacs/date-range-picker"
 import { EvolutionsSheet } from "@/components/prontuario/evolutions-sheet"
 import { ReportDialog, type DialogReport } from "@/components/prontuario/report-dialog"
@@ -41,14 +40,14 @@ export function PatientRecordView({ patient, onBack }: { patient: PatientSummary
 
   const data = record.data
   const name = data?.name ?? patient.name
-  const details =
+  const details: [string, ReactNode][] =
     data === undefined
       ? []
       : [
           ["Nascimento", formatPatientBirth(data)],
-          ["CPF", data.cpf === null ? "—" : formatDocument(data.cpf)],
-          ["CNS", data.cns === null ? "—" : formatDocument(data.cns)],
-          ["Telefone", data.phone === null ? "—" : formatPhone(data.phone)],
+          ["CPF", data.cpf === null ? "—" : <CopyValue kind="CPF" value={data.cpf} />],
+          ["CNS", data.cns === null ? "—" : <CopyValue kind="CNS" value={data.cns} />],
+          ["Telefone", data.phone === null ? "—" : <CopyValue kind="Telefone" value={data.phone} />],
           ["Município", data.municipality ?? "—"],
           ["Próximo retorno", data.nextReturnAt === null ? "Sem data" : formatProntuarioInstant(data.nextReturnAt)],
         ]
@@ -84,7 +83,7 @@ export function PatientRecordView({ patient, onBack }: { patient: PatientSummary
               <ListSkeleton />
             ) : null
           ) : (
-            <dl className="grid grid-cols-2 gap-3 *:min-w-0 md:grid-cols-3">
+            <dl className="grid grid-cols-2 gap-3 *:min-w-0 lg:grid-cols-3">
               {details.map(([label, value]) => (
                 <div key={label}>
                   <dt className="text-xs text-muted-foreground">{label}</dt>

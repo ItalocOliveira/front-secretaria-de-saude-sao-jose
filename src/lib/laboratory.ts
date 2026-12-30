@@ -89,7 +89,7 @@ export const LAB_EVENT_LABEL: Record<string, string> = {
   RETIFICACAO_ANEXADA: "Retificação anexada",
   LAUDO_LIBERADO: "Laudo liberado",
   LAUDO_RETIFICADO: "Laudo retificado",
-  LAUDO_DEVOLVIDO: "Laudo devolvido",
+  LAUDO_DEVOLVIDO: "Laudo recusado",
   ENDERECO_ALTERADO: "Endereço alterado",
   LINK_LAUDO_SOLICITADO: "PDF do laudo aberto",
   PDF_CARREGADO: "Conteúdo do PDF conferido",
@@ -158,7 +158,7 @@ export type LabReportSituation = "AGUARDANDO_REVISAO" | "LIBERADO" | "DEVOLVIDO"
 export const LAB_REPORT_SITUATION_LABEL: Record<LabReportSituation, string> = {
   AGUARDANDO_REVISAO: "Aguardando revisão",
   LIBERADO: "Liberado",
-  DEVOLVIDO: "Devolvido",
+  DEVOLVIDO: "Recusado",
   SUBSTITUIDO: "Substituído",
 }
 
