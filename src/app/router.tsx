@@ -1,6 +1,7 @@
 import { createBrowserRouter, Navigate } from "react-router"
 
 import {
+  APAC_REVIEW_ROLES,
   APAC_ROLES,
   AUDIT_ROLES,
   DASHBOARD_ROLES,
@@ -8,6 +9,7 @@ import {
   HEALTH_AGENT_MANAGE_ROLES,
   ITEM_ROLES,
   LABORATORY_CONFIG_ROLES,
+  LABORATORY_ORDER_ONLY_ROLES,
   LABORATORY_ROLES,
   LABORATORY_STOCK_ROLES,
   PRONTUARIO_GUIDE_ROLES,
@@ -38,7 +40,8 @@ import { DoctorReviewsTab } from "@/components/prontuario/doctor-reviews-tab"
 import { ExamsTab } from "@/components/prontuario/exams-tab"
 import { PatientsTab } from "@/components/prontuario/patients-tab"
 import { ApacReviewsPage } from "@/pages/apac-reviews-page"
-import { PRONTUARIO_DEFAULT_PATH } from "@/lib/prontuario-sections"
+import { ProntuarioIndexRedirect } from "@/components/prontuario/prontuario-index-redirect"
+import { LabOrderRequestPage } from "@/pages/lab-order-request-page"
 import { ReturnsTab } from "@/components/prontuario/returns-tab"
 import { ReturnsPage } from "@/pages/returns-page"
 import { ReportsPage } from "@/pages/reports-page"
@@ -119,7 +122,7 @@ export const router = createBrowserRouter([
                 children: [{ path: "/guia", element: <ProntuarioGuidePage />, errorElement: <RouteErrorBoundary /> }],
               },
               {
-                element: <RequireRole allowed={PRONTUARIO_ROLES} />,
+                element: <RequireRole allowed={APAC_REVIEW_ROLES} />,
                 children: [
                   { path: "/apacs/pendencias", element: <ApacReviewsPage />, errorElement: <RouteErrorBoundary /> },
                 ],
@@ -133,7 +136,7 @@ export const router = createBrowserRouter([
                     element: <ProntuarioPage />,
                     errorElement: <RouteErrorBoundary />,
                     children: [
-                      { index: true, element: <Navigate to={PRONTUARIO_DEFAULT_PATH} replace /> },
+                      { index: true, element: <ProntuarioIndexRedirect /> },
                       {
                         element: <RequireRole allowed={PRONTUARIO_ROLES} />,
                         children: [
@@ -153,6 +156,12 @@ export const router = createBrowserRouter([
                   { path: "/prontuario/agendamentos", element: <ReturnsPage />, errorElement: <RouteErrorBoundary /> },
                   // Endereço antigo, de quando a tela era um módulo à parte.
                   { path: "/retornos", element: <Navigate to="/prontuario/agendamentos" replace /> },
+                ],
+              },
+              {
+                element: <RequireRole allowed={LABORATORY_ORDER_ONLY_ROLES} />,
+                children: [
+                  { path: "/pedido-de-exames", element: <LabOrderRequestPage />, errorElement: <RouteErrorBoundary /> },
                 ],
               },
               {

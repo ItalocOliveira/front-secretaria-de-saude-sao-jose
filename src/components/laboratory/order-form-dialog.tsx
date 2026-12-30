@@ -103,7 +103,7 @@ export function OrderFormDialog({
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
-  onSaved?: (id: string) => void
+  onSaved?: (order: { id: string; number: number; code?: string | null }) => void
 }) {
   const [values, setValues] = useState<FormValues>(EMPTY)
   const [submitted, setSubmitted] = useState(false)
@@ -166,7 +166,7 @@ export function OrderFormDialog({
     create.mutate(payload, {
       onSuccess: ({ id, number, code }) => {
         toast.add({ title: "Ficha cadastrada", description: `Ficha ${codeOrNumber(code, number, "#")}` })
-        onSaved?.(id)
+        onSaved?.({ id, number, code })
         close()
       },
     })

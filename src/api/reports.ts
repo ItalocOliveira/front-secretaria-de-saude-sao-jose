@@ -60,9 +60,24 @@ export type ApacsReport = {
    * `null` para quem não acessa o almoxarifado (`RECEPCIONISTA`) — esconda a seção.
    */
   inventory: ReportInventory | null
+  /** Almoxarifado do laboratório (comunicado 2026-12-24-almoxarifado, §4); `null` para quem não o vê. */
+  labInventory?: ReportLabInventory | null
 }
 
 export type MovementTotals = { count: number; units: number }
+
+export type ReportLabInventory = {
+  /** Estado atual; `totalUnits` é o saldo utilizável, o vencido vem em `expiredUnits`. */
+  stock: { totalItems: number; totalUnits: number; expiredUnits: number; lowStockCount: number }
+  movementsInPeriod: {
+    entries: MovementTotals
+    outputs: MovementTotals
+    balance: number
+    outputsByDestination: Record<string, MovementTotals>
+    /** Os 10 mais retirados. */
+    topOutputItems: { id: string; name: string; unit: string; amount: number; units: number }[]
+  }
+}
 
 export type ReportTopOutputItem = {
   id: string

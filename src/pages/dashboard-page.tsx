@@ -11,6 +11,7 @@ import { useNotifications } from "@/hooks/use-notifications"
 import { useSession } from "@/hooks/use-session"
 import { useApacsReport } from "@/hooks/use-reports"
 import { useTenantName } from "@/hooks/use-tenant"
+import { ProntuarioSandboxNotice } from "@/components/prontuario/sandbox-notice"
 import { ApacFormSheet } from "@/components/apacs/apac-form-sheet"
 import { DashboardAuditCard } from "@/components/dashboard/dashboard-audit-card"
 import { DashboardCreatedCard } from "@/components/dashboard/dashboard-created-card"
@@ -76,6 +77,7 @@ export function DashboardPage() {
             {monthLabel}
           </span>
         </div>
+        <ProntuarioSandboxNotice />
 
         {support === null || support === undefined || support.count === 0 ? null : (
           <DashboardSupportStrip support={support} onOpen={openSupport} />

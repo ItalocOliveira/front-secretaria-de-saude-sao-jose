@@ -32,11 +32,12 @@ import {
   useSendLabReport,
 } from "@/hooks/use-laboratory"
 import { MutationError } from "@/components/laboratory/mutation-error"
+import { UserAvatar } from "@/components/user-avatar"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Badge } from "@/components/ui/badge"
 import { useLabAccess } from "@/hooks/use-laboratory-access"
 import { useSession } from "@/hooks/use-session"
-import { canUseProntuario, canUseReportMessages } from "@/lib/permissions"
+import { canUseReportMessages } from "@/lib/permissions"
 import { ReportThread } from "@/components/prontuario/report-thread"
 import { RequesterStatus } from "@/components/prontuario/requester-status"
 import { Button } from "@/components/ui/button"
@@ -306,9 +307,8 @@ function ReportCard({
 }) {
   const open = useOpenLabReport()
   const release = useReleaseLabReport()
-  const { release: canRelease } = useLabAccess()
+  const { release: canRelease, reports: showRequester } = useLabAccess()
   const { claims } = useSession()
-  const showRequester = claims !== null && canUseProntuario(claims.role)
   const onConflict = useReloadOnConflict()
   const [rejecting, setRejecting] = useState(false)
   const [correcting, setCorrecting] = useState(false)
@@ -335,7 +335,12 @@ function ReportCard({
           </Badge>
         ))}
       </div>
-      {report.author_name ? <p className="text-sm text-muted-foreground">Enviado por {report.author_name}.</p> : null}
+      {report.author_name ? (
+        <div className="flex items-center gap-2">
+          <UserAvatar name={report.author_name} src={report.author_avatar_url} size="sm" />
+          <p className="text-sm text-muted-foreground">Enviado por {report.author_name}.</p>
+        </div>
+      ) : null}
       {situation === "SUBSTITUIDO" ? null : <ReportSteps situation={situation} />}
       {situation === "AGUARDANDO_REVISAO" ? (
         <p className="text-sm text-muted-foreground">

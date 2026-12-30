@@ -2,8 +2,10 @@ import { useQueryClient } from "@tanstack/react-query"
 import { FlaskConicalIcon, RotateCcwIcon } from "lucide-react"
 
 import { useSession } from "@/hooks/use-session"
-import { NOTIFICATIONS_QUERY_KEY } from "@/hooks/use-notifications"
-import { PRONTUARIO_QUERY_KEY } from "@/hooks/use-prontuario"
+import { resetAdminSandbox } from "@/lib/admin-sandbox"
+import { resetDocumentsSandbox } from "@/lib/documents-sandbox"
+import { resetItensSandbox } from "@/lib/itens-sandbox"
+import { resetVaccinationSandbox } from "@/lib/vaccination-sandbox"
 import { PRONTUARIO_SANDBOX_ROLES } from "@/lib/permissions"
 import { resetProntuarioSandbox } from "@/lib/prontuario-sandbox"
 import { ConfirmButton } from "@/components/prontuario/shared"
@@ -25,9 +27,9 @@ export function ProntuarioSandboxNotice() {
       <AlertTitle>Modo de teste</AlertTitle>
       <AlertDescription>
         <p>
-          Pacientes, laudos e APACs são fictícios. O que você faz fica só nesta aba do navegador, some quando você sai
-          ou fecha a aba e nunca vai para o banco de dados nem para a auditoria. Os anexos ficam só na memória (somem ao
-          recarregar a página). Ficha de exemplo para testar: CPF 529.982.247-25.
+          Todos os dados são fictícios. O que você faz fica só nesta aba do navegador, some quando você sai ou fecha a
+          aba e nunca vai para o banco de dados nem para a auditoria. Os anexos ficam só na memória (somem ao recarregar
+          a página). Ficha de exemplo para testar: CPF 529.982.247-25. CPF e senha digitados são descartados.
         </p>
         <ConfirmButton
           trigger={
@@ -37,12 +39,16 @@ export function ProntuarioSandboxNotice() {
             </Button>
           }
           title="Restaurar os dados de exemplo?"
-          description="Leituras, análises, evoluções, pendências, retornos, fichas e anexos feitos neste navegador serão apagados."
+          description="Tudo o que foi feito neste navegador, em qualquer módulo, será apagado."
           action="Restaurar"
           onConfirm={() => {
             resetProntuarioSandbox()
-            void queryClient.resetQueries({ queryKey: PRONTUARIO_QUERY_KEY })
-            void queryClient.invalidateQueries({ queryKey: NOTIFICATIONS_QUERY_KEY })
+            resetAdminSandbox()
+            resetItensSandbox()
+            resetDocumentsSandbox()
+            resetVaccinationSandbox()
+            // Só há dados de teste no cache: recarrega tudo menos o município.
+            void queryClient.resetQueries({ predicate: (query) => query.queryKey[0] !== "auth" })
           }}
         />
       </AlertDescription>

@@ -1,3 +1,5 @@
+import { adminSandboxCall } from "@/lib/admin-sandbox"
+import { currentClaims } from "@/lib/sandbox-store"
 import type { ActivityLogDto } from "@/api/activity-logs"
 import { request } from "@/api/client"
 import { toListQuery, type ListParams, type Paginated } from "@/api/pagination"
@@ -73,10 +75,10 @@ export async function replaceAvatar(blob: Blob, contentType: AvatarMimeType) {
 export type ProfileActivityParams = Pick<ListParams, "page" | "pageSize"> & { action?: string }
 
 export function listProfileActivity({ action, ...list }: ProfileActivityParams, signal?: AbortSignal) {
-  // Modo de teste não gera registro de atividade: não há o que listar.
+  // Modo de teste: as ações do próprio `TESTER` na auditoria local.
   if (isTestAccount()) {
-    const pagination = { page: 1, pageSize: list.pageSize ?? 50, total: 0, totalPages: 1 }
-    return Promise.resolve<Paginated<ActivityLogDto>>({ data: [], pagination })
+    const query = toListQuery(list, { action, userId: currentClaims()?.id })
+    return Promise.resolve(adminSandboxCall(`/activity-logs${query}`) as Paginated<ActivityLogDto>)
   }
 
   return request<Paginated<ActivityLogDto>>(`/profile/activity${toListQuery(list, { action })}`, { signal })

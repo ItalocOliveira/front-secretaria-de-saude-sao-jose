@@ -4,7 +4,7 @@ import { ReturnCalendar } from "@/components/returns/return-calendar"
 
 /**
  * Prontuário → Agendamentos: o calendário dos retornos, do lado da recepção (comunicado 2026-12-22-prontuario-retornos).
- * Em teste, só `TESTER`. Quem aguarda horário é buscado em Prontuário → Retornos.
+ * Quem aguarda horário é buscado em Prontuário → Retornos.
  */
 export function ReturnsPage() {
   return (

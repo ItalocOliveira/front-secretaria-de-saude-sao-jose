@@ -349,7 +349,8 @@ const ACCESS = {
   itens: OPERATIONAL_ROLES,
   documents: ALL_ROLES,
   reports: [...ALL_EXCEPT_RECEPCIONISTA, "RECEPCIONISTA"],
-  notifications: ALL_EXCEPT_RECEPCIONISTA,
+  // Comunicado 2026-12-30: a recepcionista também chama; os grupos que ela não vê vêm `null`.
+  notifications: ALL_ROLES,
   // Comunicados 2026-11-16-auditoria-municipio e 2026-11-16-dev-acesso-total.
   "activity-logs": ["DEV", "SECRETARIO", "DIRETOR"],
   // Comunicado 2026-11-30-acs-procedimentos: catálogos só de leitura, para todos os cargos.
@@ -1522,6 +1523,10 @@ function supportActivity(user) {
 
 /** Alertas calculados na hora: itens com `amount < min_amount` e APACs urgentes na fila. */
 function getNotifications(res, user) {
+  if (user.role === "RECEPCIONISTA") {
+    return send(res, 200, { total: 0, lowStock: null, urgentApacs: null, support: null })
+  }
+
   const lowStock = db.data.itens
     .filter((item) => (item.min_amount ?? 0) > 0 && item.amount < item.min_amount)
     .sort((a, b) => a.amount - b.amount)

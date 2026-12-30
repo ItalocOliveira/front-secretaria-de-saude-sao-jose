@@ -11,12 +11,8 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { UserAvatar } from "@/components/user-avatar"
 
-/**
- * Uma fala da devolução: foto, quem enviou (grande), o papel dele, para quem e quando. Com `emphasis`, é a mensagem
- * que se veio ler (a janela do médico): texto maior e caixa em destaque.
- */
-export function Message({
-  emphasis = false,
+/** Uma fala da devolução: foto, quem enviou (grande), o papel dele, para quem e quando. */
+function Message({
   kind,
   from,
   fromRole,
@@ -33,7 +29,6 @@ export function Message({
   to: string
   at: string
   text: string
-  emphasis?: boolean
   children?: ReactNode
 }) {
   return (
@@ -54,13 +49,10 @@ export function Message({
         <div
           className={cn(
             "flex flex-col gap-2 rounded-lg rounded-tl-none border p-3",
-            kind === "Pedido" ? "bg-muted/50" : "border-primary/40 bg-primary/10",
-            emphasis && "gap-3 border-warning/50 bg-warning/10 p-4"
+            kind === "Pedido" ? "bg-muted/50" : "border-primary/40 bg-primary/10"
           )}
         >
-          <p className={cn("break-words whitespace-pre-wrap", emphasis ? "text-base leading-relaxed" : "text-sm")}>
-            {text}
-          </p>
+          <p className="text-sm break-words whitespace-pre-wrap">{text}</p>
           {children}
         </div>
       </div>

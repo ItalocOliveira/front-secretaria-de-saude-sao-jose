@@ -22,6 +22,7 @@ import {
   toBreakdown,
   unitsOf,
 } from "@/lib/report"
+import { ProntuarioSandboxNotice } from "@/components/prontuario/sandbox-notice"
 import { DateRangePicker } from "@/components/apacs/date-range-picker"
 import { BrandLoader } from "@/components/brand-loader"
 import { AppHeader } from "@/components/layout/app-header"
@@ -29,6 +30,7 @@ import { ReportBreakdownCard } from "@/components/reports/report-breakdown-card"
 import { ReportInventoryListCard } from "@/components/reports/report-inventory-list-card"
 import { ReportPrintDocument } from "@/components/reports/report-print-document"
 import { ReportInventorySummaryCards } from "@/components/reports/report-inventory-summary-cards"
+import { ReportLabInventorySection } from "@/components/reports/report-lab-inventory-section"
 import { ReportSummaryCards } from "@/components/reports/report-summary-cards"
 import { ReportTopOutputsCard } from "@/components/reports/report-top-outputs-card"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
@@ -109,6 +111,7 @@ export function ReportsPage() {
             Exportar PDF
           </Button>
         </div>
+        <ProntuarioSandboxNotice />
 
         <Card>
           <CardContent>
@@ -281,6 +284,7 @@ export function ReportsPage() {
                 <ReportInventoryListCard items={allItens.data} isPending={allItens.isPending} error={allItens.error} />
               </section>
             ) : null}
+            {report?.labInventory ? <ReportLabInventorySection inventory={report.labInventory} /> : null}
           </>
         )}
       </div>

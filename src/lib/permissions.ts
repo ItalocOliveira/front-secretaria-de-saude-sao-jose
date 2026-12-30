@@ -45,6 +45,8 @@ const FULL_ACCESS_ROLES: readonly UserRole[] = [
   "REGULADOR",
   "COORDENADOR",
   "SETOR_ADMINISTRATIVO",
+  // Sem feature nova em teste, o `TESTER` vê tudo — sempre no navegador, sem API (`API_BLOCKED_ROLES`).
+  "TESTER",
 ]
 
 /**
@@ -64,10 +66,10 @@ export const APAC_SANDBOX_ROLES: readonly UserRole[] = ["TESTER"]
 export const PRONTUARIO_GUIDE_ROLES: readonly UserRole[] = ["TESTER"]
 
 /** Roles com acesso à tela de APACs: `POST /apacs`, `GET /apacs` e `PATCH /apacs/:id`. */
-export const APAC_ROLES: readonly UserRole[] = [...ALL_ROLES, ...APAC_SANDBOX_ROLES]
+export const APAC_ROLES: readonly UserRole[] = [...ALL_ROLES, "TESTER"]
 
 /** Roles que podem chamar `DELETE /apacs/:id` (`RECEPCIONISTA` cria, lista e edita, mas não exclui). */
-export const APAC_DELETE_ROLES: readonly UserRole[] = [...OPERATIONAL_ROLES, ...APAC_SANDBOX_ROLES]
+export const APAC_DELETE_ROLES: readonly UserRole[] = OPERATIONAL_ROLES
 
 /** Roles com acesso a `/users` (listar e criar). */
 export const USER_MANAGEMENT_ROLES = FULL_ACCESS_ROLES
@@ -76,11 +78,10 @@ export const USER_MANAGEMENT_ROLES = FULL_ACCESS_ROLES
  * Roles que podem chamar `DELETE /users/:id` (comunicados 2026-11-16-lgpd-users-e-pdf-apacs, seção 5,
  * e 2026-11-16-dev-acesso-total). Os demais recebem `403`: o botão de excluir não aparece.
  */
-export const USER_DELETE_ROLES: readonly UserRole[] = ["DEV", "SECRETARIO"]
+export const USER_DELETE_ROLES: readonly UserRole[] = ["DEV", "SECRETARIO", "TESTER"]
 
 /**
- * Cadastro de ACS pelo município (comunicado 2026-12-29-unidades-de-saude). A API também aceita `TESTER`, que fica
- * de fora por decisão de produto.
+ * Cadastro de ACS pelo município (comunicado 2026-12-29-unidades-de-saude).
  */
 export const HEALTH_AGENT_MANAGE_ROLES = FULL_ACCESS_ROLES
 
@@ -88,7 +89,7 @@ export const HEALTH_AGENT_MANAGE_ROLES = FULL_ACCESS_ROLES
 export const ITEM_ROLES = OPERATIONAL_ROLES
 
 /** Roles com acesso à tela de ofícios — basta `POST /documents` (criar). */
-export const DOCUMENT_ROLES = ALL_ROLES
+export const DOCUMENT_ROLES: readonly UserRole[] = [...ALL_ROLES, "TESTER"]
 
 /**
  * Roles que podem listar e editar ofícios (`GET /documents`, `PATCH /documents/:id`).
@@ -113,14 +114,13 @@ export const DASHBOARD_ROLES = FULL_ACCESS_ROLES
  * 2026-11-16-auditoria-municipio e 2026-11-16-dev-acesso-total). Os demais recebem `403`: a tela e o
  * card somem. Os mesmos cargos recebem `support` no `GET /notifications`.
  */
-export const AUDIT_ROLES: readonly UserRole[] = ["DEV", "SECRETARIO", "DIRETOR"]
+export const AUDIT_ROLES: readonly UserRole[] = ["DEV", "SECRETARIO", "DIRETOR", "TESTER"]
 
 /**
  * Roles com acesso a `GET /notifications` (sino do header). `MEDICO` e `ENFERMEIRO` entram pela vacinação (comunicado
- * 2026-12-16-modulo-vacinacao-infantil): cada grupo vem `null` para quem não o enxerga — `lowStock`/`urgentApacs`
- * para eles, `vaccination` para `REGULADOR` e `SETOR_ADMINISTRATIVO`.
+ * 2026-12-16-modulo-vacinacao-infantil) e `RECEPCIONISTA` pelos retornos: cada grupo vem `null` para quem não o enxerga.
  */
-export const NOTIFICATION_ROLES: readonly UserRole[] = [...FULL_ACCESS_ROLES, "MEDICO", "ENFERMEIRO"]
+export const NOTIFICATION_ROLES: readonly UserRole[] = [...FULL_ACCESS_ROLES, "MEDICO", "ENFERMEIRO", "RECEPCIONISTA"]
 
 /**
  * Módulo de vacinação infantil (comunicado 2026-12-16-modulo-vacinacao-infantil): crianças, doses, agenda e
@@ -134,23 +134,24 @@ export const VACCINATION_ROLES: readonly UserRole[] = [
   "COORDENADOR",
   "MEDICO",
   "ENFERMEIRO",
+  "TESTER",
 ]
 
 /**
  * Cargos da vacinação em **modo de teste**: nada vai para a API, tudo fica no `sessionStorage`
- * (`src/lib/vaccination-sandbox.ts`). Vazia desde o lançamento; o modo de teste continua no código para uma nova trava.
+ * (`src/lib/vaccination-sandbox.ts`).
  */
-export const VACCINATION_SANDBOX_ROLES: readonly UserRole[] = []
+export const VACCINATION_SANDBOX_ROLES: readonly UserRole[] = ["TESTER"]
 
 /** Quem edita o calendário PNI e o catálogo de vacinas do município; os demais só consultam (`403` no `POST`/`PATCH`). */
-export const VACCINATION_CALENDAR_EDIT_ROLES: readonly UserRole[] = ["DIRETOR", "COORDENADOR", "SECRETARIO"]
+export const VACCINATION_CALENDAR_EDIT_ROLES: readonly UserRole[] = ["DIRETOR", "COORDENADOR", "SECRETARIO", "TESTER"]
 
 export function canEditVaccinationCalendar(role: UserRole) {
   return VACCINATION_CALENDAR_EDIT_ROLES.includes(role)
 }
 
 /** Quem **corrige** uma aplicação já registrada (com motivo obrigatório). */
-export const VACCINATION_CORRECT_ROLES: readonly UserRole[] = ["DEV", "DIRETOR", "SECRETARIO", "COORDENADOR"]
+export const VACCINATION_CORRECT_ROLES: readonly UserRole[] = ["DEV", "DIRETOR", "SECRETARIO", "COORDENADOR", "TESTER"]
 
 export function canAccessVaccination(role: UserRole) {
   return VACCINATION_ROLES.includes(role)
@@ -176,16 +177,10 @@ export const LABORATORY_ROLES: readonly UserRole[] = [
   "BIOMEDICO",
   "TECNICO_LABORATORIO",
   "AUXILIAR_LABORATORIO",
-  // Modo de teste (`LABORATORY_SANDBOX_ROLES`).
-  "TESTER",
 ]
 
 /** **Config**: criar e bloquear horários, catálogo de exames, cadastrar insumo e ajustar limites. */
-export const LABORATORY_CONFIG_ROLES: readonly UserRole[] = [
-  ...LABORATORY_FULL_ACCESS_ROLES,
-  "COORDENADOR_LABORATORIO",
-  "TESTER",
-]
+export const LABORATORY_CONFIG_ROLES: readonly UserRole[] = [...LABORATORY_FULL_ACCESS_ROLES, "COORDENADOR_LABORATORIO"]
 
 /** **Laudos**: enviar, confirmar, listar e abrir laudo; cadastro, manutenção e insumos dos equipamentos. */
 export const LABORATORY_REPORT_ROLES: readonly UserRole[] = [
@@ -209,11 +204,34 @@ export const LABORATORY_RELEASE_ROLES: readonly UserRole[] = [
 /** **Encaixe**: autorizar encaixe em horário lotado. Fora do acesso total. */
 export const LABORATORY_OVERBOOK_ROLES: readonly UserRole[] = ["COORDENADOR_LABORATORIO", "TESTER"]
 
-/** Editar o nome e excluir insumo/equipamento (comunicado 2026-12-24-almoxarifado): em teste, só `TESTER`. */
-export const LABORATORY_MANAGE_ROLES: readonly UserRole[] = ["TESTER"]
+/** Editar o nome e excluir insumo/equipamento (comunicado 2026-12-30-liberacao-dos-modulos-em-teste). */
+export const LABORATORY_MANAGE_ROLES: readonly UserRole[] = ["DEV", "COORDENADOR", "COORDENADOR_LABORATORIO", "TESTER"]
 
-/** Alerta de estoque baixo do laboratório no sino (`labLowStock`): em teste, só `TESTER`. */
-export const LABORATORY_ALERT_ROLES: readonly UserRole[] = ["TESTER"]
+/** Alerta de estoque baixo do laboratório no sino (`labLowStock`). */
+export const LABORATORY_ALERT_ROLES: readonly UserRole[] = ["DEV", "COORDENADOR", ...LABORATORY_STAFF_ROLES, "TESTER"]
+
+/**
+ * **Criar ficha** (`POST /laboratory/orders`, comunicado 2026-12-30-quem-cria-ficha): todos menos `DIRETOR`,
+ * `SECRETARIO` e `BIOMEDICO`, que seguem vendo e editando.
+ */
+export const LABORATORY_CREATE_ROLES: readonly UserRole[] = [
+  "DEV",
+  "REGULADOR",
+  "COORDENADOR",
+  "SETOR_ADMINISTRATIVO",
+  "MEDICO",
+  "ENFERMEIRO",
+  "DENTISTA",
+  "RECEPCIONISTA",
+  "COORDENADOR_LABORATORIO",
+  "BIOQUIMICO",
+  "TECNICO_LABORATORIO",
+  "AUXILIAR_LABORATORIO",
+  "TESTER",
+]
+
+/** Só criam a ficha, sem lista nem detalhe (`403`): entram pela tela "Pedir exames" (`/pedido-de-exames`). */
+export const LABORATORY_ORDER_ONLY_ROLES: readonly UserRole[] = ["MEDICO", "ENFERMEIRO", "DENTISTA", "TESTER"]
 
 /**
  * Cargos que trabalham o laboratório em **modo de teste** (sem API, tudo no `sessionStorage`, `src/lib/laboratory-sandbox.ts`).
@@ -222,23 +240,48 @@ export const LABORATORY_ALERT_ROLES: readonly UserRole[] = ["TESTER"]
 export const LABORATORY_SANDBOX_ROLES: readonly UserRole[] = ["TESTER"]
 
 /**
- * Prontuário e pendências de APAC (comunicados 2026-12-21-prontuario-*): em fase de teste, **só `TESTER`**, do lado
- * do médico e da Regulação. Na liberação entram aqui os cargos que a API liberar.
+ * Prontuário, lado do médico: laudos, evolução, pacientes, retornos pedidos e pendências de APAC a responder
+ * (comunicado 2026-12-30-liberacao-dos-modulos-em-teste). `DIRETOR` e `SECRETARIO` não veem o conteúdo clínico.
  */
-export const PRONTUARIO_ROLES: readonly UserRole[] = ["TESTER"]
+export const PRONTUARIO_ROLES: readonly UserRole[] = ["DEV", "MEDICO", "TESTER"]
+
+/** Pendências de APAC, lado da Regulação: encaminhar ao médico, conferir e concluir. */
+export const APAC_REVIEW_ROLES: readonly UserRole[] = [
+  "DEV",
+  "DIRETOR",
+  "SECRETARIO",
+  "COORDENADOR",
+  "REGULADOR",
+  "SETOR_ADMINISTRATIVO",
+  "TESTER",
+]
 
 /** Cargos do prontuário em **modo de teste** (sem API, tudo no `sessionStorage`, `src/lib/prontuario-sandbox.ts`). */
 export const PRONTUARIO_SANDBOX_ROLES: readonly UserRole[] = ["TESTER"]
 
-/** Ficha do paciente: consultar e corrigir (comunicado 2026-12-22-ficha-do-paciente). Em teste, só `TESTER`. */
-export const PATIENT_RECORD_ROLES: readonly UserRole[] = ["TESTER"]
+/** Ficha do paciente: corrigir e ver o histórico (comunicado 2026-12-30-liberacao-dos-modulos-em-teste). */
+export const PATIENT_RECORD_ROLES: readonly UserRole[] = [
+  "DEV",
+  "RECEPCIONISTA",
+  "REGULADOR",
+  "COORDENADOR",
+  "SETOR_ADMINISTRATIVO",
+  ...LABORATORY_STAFF_ROLES,
+  "TESTER",
+]
 export const PATIENT_SANDBOX_ROLES: readonly UserRole[] = ["TESTER"]
 
 /**
  * Retornos, lado da recepção (comunicado 2026-12-22-prontuario-retornos). O lado do médico é `PRONTUARIO_ROLES`; o
  * modo de teste dos dois é `PRONTUARIO_SANDBOX_ROLES`.
  */
-export const RETURN_RECEPTION_ROLES: readonly UserRole[] = ["TESTER"]
+export const RETURN_RECEPTION_ROLES: readonly UserRole[] = [
+  "DEV",
+  "RECEPCIONISTA",
+  "COORDENADOR",
+  "SETOR_ADMINISTRATIVO",
+  "TESTER",
+]
 
 export function canUsePatientRecord(role: UserRole) {
   return PATIENT_RECORD_ROLES.includes(role)
@@ -250,11 +293,27 @@ export function canUsePatientRecord(role: UserRole) {
  */
 export const API_BLOCKED_ROLES: readonly UserRole[] = ["TESTER"]
 
-/** Esclarecimento do laudo entre médico e laboratório (comunicado 2026-12-22): em teste, só `TESTER`. */
-export const REPORT_MESSAGES_ROLES: readonly UserRole[] = ["TESTER"]
+/** Esclarecimento do laudo: o médico de um lado, o laboratório (quem envia laudo) do outro. */
+export const REPORT_MESSAGES_ROLES: readonly UserRole[] = [
+  "DEV",
+  "MEDICO",
+  "COORDENADOR_LABORATORIO",
+  "BIOQUIMICO",
+  "BIOMEDICO",
+  "TECNICO_LABORATORIO",
+  "TESTER",
+]
 
 export function canUseReportMessages(role: UserRole) {
   return REPORT_MESSAGES_ROLES.includes(role)
+}
+
+export function canReviewApacs(role: UserRole) {
+  return APAC_REVIEW_ROLES.includes(role)
+}
+
+export function canCreateLabOrder(role: UserRole) {
+  return LABORATORY_CREATE_ROLES.includes(role)
 }
 
 export function canUseProntuario(role: UserRole) {
@@ -286,7 +345,7 @@ export function canManageHealthAgents(role: UserRole) {
  * `403`). Excluir a si mesmo (`400`) e o último gestor (`409`) quem barra é a API.
  */
 export function canDeleteUser(role: UserRole, target: UserRole) {
-  return USER_DELETE_ROLES.includes(role) && (target !== "DEV" || role === "DEV")
+  return USER_DELETE_ROLES.includes(role) && (target !== "DEV" || role === "DEV" || role === "TESTER")
 }
 
 export function canAccessItens(role: UserRole) {
@@ -331,12 +390,12 @@ export function canSeeAudit(role: UserRole) {
  * como rede de segurança caso a matriz volte a ter cargos sem APACs.
  */
 export function homeRouteFor(role: UserRole) {
-  if (canUseProntuario(role)) {
-    return "/prontuario"
-  }
-
   if (canAccessDashboard(role)) {
     return "/dashboard"
+  }
+
+  if (canUseProntuario(role)) {
+    return "/prontuario"
   }
 
   if (canAccessApacs(role)) {
@@ -373,6 +432,15 @@ export function resolveDestination(from: string | undefined, role: UserRole) {
 
   if (from.startsWith("/dashboard")) {
     return canAccessDashboard(role) ? from : home
+  }
+
+  // Tela da Regulação: antes do `/apacs`, que mais cargos alcançam.
+  if (from.startsWith("/apacs/pendencias")) {
+    return APAC_REVIEW_ROLES.includes(role) ? from : home
+  }
+
+  if (from.startsWith("/pedido-de-exames")) {
+    return LABORATORY_ORDER_ONLY_ROLES.includes(role) ? from : home
   }
 
   if (from.startsWith("/apacs")) {
@@ -429,5 +497,5 @@ export function resolveDestination(from: string | undefined, role: UserRole) {
  */
 export function creatableRolesFor(role: UserRole): readonly UserRole[] {
   const roles = [...ALL_ROLES, ...LABORATORY_STAFF_ROLES]
-  return role === "DEV" ? roles : roles.filter((candidate) => candidate !== "DEV")
+  return role === "DEV" || role === "TESTER" ? roles : roles.filter((candidate) => candidate !== "DEV")
 }

@@ -1,7 +1,14 @@
 import type { ActivityArea } from "@/lib/activity"
 import type { UserRole } from "@/lib/apac"
-import { request } from "@/api/client"
+import { request, type RequestOptions } from "@/api/client"
 import { toListQuery, type ListParams, type Paginated } from "@/api/pagination"
+import { adminSandboxCall } from "@/lib/admin-sandbox"
+import { isTesterSandbox } from "@/lib/sandbox-store"
+
+/** No modo de teste nada chega à API. */
+function call<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  return isTesterSandbox() ? Promise.resolve(adminSandboxCall(path, options) as T) : request<T>(path, options)
+}
 
 /**
  * Contrato de `GET /activity-logs` — `.docs/att-backend/2026-11-16-auditoria-municipio.md`.
@@ -39,5 +46,5 @@ export type ActivityLogParams = Pick<ListParams, "page" | "pageSize"> & {
 
 export function listActivityLogs(params: ActivityLogParams, signal?: AbortSignal) {
   const { action, area, userId, ...list } = params
-  return request<Paginated<ActivityLogDto>>(`/activity-logs${toListQuery(list, { action, area, userId })}`, { signal })
+  return call<Paginated<ActivityLogDto>>(`/activity-logs${toListQuery(list, { action, area, userId })}`, { signal })
 }

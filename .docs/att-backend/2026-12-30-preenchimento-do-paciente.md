@@ -1,7 +1,7 @@
 # Ficha do paciente: consultar e corrigir
 
-Branch `feat/prontuario-retornos`. Aditivo, com a migration `20261222230000_patient_changes`. **A busca (`POST /patients/search`) é liberada para quem cria APAC ou ficha.** Corrigir (`PATCH`) e ver o histórico seguem
-**em fase de teste: só o cargo `TESTER`** (os demais recebem `403`; esconda o botão de corrigir para eles).
+Branch `feat/prontuario-retornos`. Aditivo, com a migration `20261222230000_patient_changes`. **A busca (`POST /patients/search`) é liberada para quem cria APAC ou ficha.** Corrigir (`PATCH`) e ver o histórico têm cargos próprios:
+veja o item 3 de `2026-12-30-resumo-para-o-front.md`.
 
 Serve para destravar o `409 "Já existe um paciente com esse CPF, mas com outro nome."` quando o nome errado é o da ficha.
 

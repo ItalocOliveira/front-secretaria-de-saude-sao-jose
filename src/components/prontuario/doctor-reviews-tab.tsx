@@ -20,8 +20,8 @@ import {
   REVIEW_STATE_LABEL,
   type DoctorReviewLocationState,
 } from "@/lib/prontuario"
-import { Message } from "@/components/prontuario/apac-review-history"
 import { Attachments } from "@/components/prontuario/attachments"
+import { ChatBubble } from "@/components/prontuario/chat-bubble"
 import { ConfirmButton, ErrorAlert, ListSkeleton } from "@/components/prontuario/shared"
 import { ListPagination } from "@/components/list-pagination"
 import { Badge } from "@/components/ui/badge"
@@ -30,15 +30,13 @@ import { Card, CardContent } from "@/components/ui/card"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty"
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field"
-import { Separator } from "@/components/ui/separator"
 import { Spinner } from "@/components/ui/spinner"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Textarea } from "@/components/ui/textarea"
 import { toast } from "@/components/ui/toast"
 
-/** Rascunho com autosave: grava o texto depois de uma pausa na digitação. */
+/** Caixa de resposta do chat, com rascunho automático: grava o texto depois de uma pausa na digitação. */
 function ResponseForm({ review }: { review: ReviewDetail }) {
-  const sent = review.respondedAt !== null
   const [value, setValue] = useState(review.response ?? "")
   const debounced = useDebouncedValue(value, 800)
   const saved = useRef((review.response ?? "").trim())
@@ -49,10 +47,10 @@ function ResponseForm({ review }: { review: ReviewDetail }) {
 
   useEffect(() => {
     const text = debounced.trim()
-    if (sent || !ready || text === saved.current) return
+    if (!ready || text === saved.current) return
     saved.current = text
     save({ id: review.id, response: text === "" ? null : text })
-  }, [debounced, sent, ready, review.id, save])
+  }, [debounced, ready, review.id, save])
 
   return (
     <div className="flex flex-col gap-3">
@@ -61,19 +59,14 @@ function ResponseForm({ review }: { review: ReviewDetail }) {
         <FieldLabel htmlFor="pendencia-resposta">Sua resposta</FieldLabel>
         <Textarea
           id="pendencia-resposta"
-          rows={6}
+          rows={3}
           maxLength={PRONTUARIO_MAX_TEXT}
           disabled={!ready}
-          readOnly={sent}
           value={value}
           onChange={(event) => setValue(event.target.value)}
         />
         <FieldDescription>
-          {sent
-            ? "Resposta reenviada: não pode mais ser alterada."
-            : draft.isPending
-              ? "Salvando rascunho…"
-              : "O rascunho é salvo sozinho e a Regulação não o vê."}
+          {draft.isPending ? "Salvando rascunho…" : "O rascunho é salvo sozinho e a Regulação não o vê."}
         </FieldDescription>
       </Field>
       <Attachments
@@ -81,27 +74,26 @@ function ResponseForm({ review }: { review: ReviewDetail }) {
         side="RESPOSTA"
         openAs="RESPOSTA"
         attachments={review.attachments}
-        canAttach={!sent && ready}
+        canAttach={ready}
+        compact
       />
-      {sent ? null : (
-        <ConfirmButton
-          trigger={
-            <Button className="self-start" disabled={!ready || value.trim() === "" || respond.isPending}>
-              {respond.isPending ? <Spinner data-icon="inline-start" /> : <SendIcon data-icon="inline-start" />}
-              Reenviar para a regulação
-            </Button>
-          }
-          title="Reenviar para a regulação?"
-          description="A resposta e os anexos não mudam depois do reenvio. Isso não aprova a APAC."
-          action="Reenviar"
-          onConfirm={() =>
-            respond.mutate(
-              { id: review.id, response: value.trim() },
-              { onSuccess: () => toast.add({ title: "Resposta reenviada para a regulação" }) }
-            )
-          }
-        />
-      )}
+      <ConfirmButton
+        trigger={
+          <Button className="self-end" size="sm" disabled={!ready || value.trim() === "" || respond.isPending}>
+            {respond.isPending ? <Spinner data-icon="inline-start" /> : <SendIcon data-icon="inline-start" />}
+            Reenviar para a regulação
+          </Button>
+        }
+        title="Reenviar para a regulação?"
+        description="A resposta e os anexos não mudam depois do reenvio. Isso não aprova a APAC."
+        action="Reenviar"
+        onConfirm={() =>
+          respond.mutate(
+            { id: review.id, response: value.trim() },
+            { onSuccess: () => toast.add({ title: "Resposta reenviada para a regulação" }) }
+          )
+        }
+      />
     </div>
   )
 }
@@ -125,20 +117,21 @@ function ReviewBody({ id }: { id: string }) {
   }
 
   return (
-    <div className="flex flex-col gap-4">
+    <section className="flex min-w-0 flex-col gap-3 rounded-lg border p-3">
       <ErrorAlert error={read.error} />
-      {review.statusMessage === null ? null : <p className="text-sm font-medium">{review.statusMessage}</p>}
-      <div className="flex flex-col gap-3">
-        <p className="text-sm text-muted-foreground">{REVIEW_REASON_LABEL[review.reason]}</p>
-        <Message
-          emphasis
-          kind="Pedido"
-          from={review.requestedByName}
-          fromRole="Regulação"
-          photo={review.requestedByAvatarUrl}
-          to="você"
-          at={formatProntuarioInstant(review.requestedAt)}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="text-sm font-medium">Conversa com a Regulação · {review.round}ª devolução</h3>
+        <Badge variant="outline">{REVIEW_REASON_LABEL[review.reason]}</Badge>
+      </div>
+
+      <ul className="flex flex-col gap-2">
+        <ChatBubble
+          mine={false}
+          name={review.requestedByName}
+          role="Regulação"
+          avatarUrl={review.requestedByAvatarUrl}
           text={review.request}
+          footer={formatProntuarioInstant(review.requestedAt)}
         >
           <Attachments
             reviewId={review.id}
@@ -147,11 +140,34 @@ function ReviewBody({ id }: { id: string }) {
             attachments={review.attachments}
             canAttach={false}
           />
-        </Message>
-      </div>
-      <Separator />
-      <ResponseForm review={review} />
-    </div>
+        </ChatBubble>
+        {review.respondedAt === null ? null : (
+          <ChatBubble
+            mine
+            name={review.respondedByName ?? review.assignedTo.name}
+            role="Médico"
+            avatarUrl={review.assignedToAvatarUrl}
+            text={review.response ?? ""}
+            footer={formatProntuarioInstant(review.respondedAt)}
+          >
+            <Attachments
+              reviewId={review.id}
+              side="RESPOSTA"
+              openAs="RESPOSTA"
+              attachments={review.attachments}
+              canAttach={false}
+            />
+          </ChatBubble>
+        )}
+      </ul>
+
+      {review.statusMessage === null ? null : <p className="text-sm font-medium">{review.statusMessage}</p>}
+      {review.respondedAt === null ? (
+        <ResponseForm review={review} />
+      ) : (
+        <p className="text-sm text-muted-foreground">Resposta reenviada: não pode mais ser alterada.</p>
+      )}
+    </section>
   )
 }
 
