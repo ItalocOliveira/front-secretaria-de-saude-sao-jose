@@ -6,9 +6,9 @@ import type { MessageSide } from "@/api/report-messages"
 import { useMarkReportMessagesRead, useReportThread, useSendReportMessage } from "@/hooks/use-report-messages"
 import { formatProntuarioInstant, PRONTUARIO_MAX_TEXT } from "@/lib/prontuario"
 import { cn } from "@/lib/utils"
+import { ChatBubble } from "@/components/prontuario/chat-bubble"
 import { ErrorAlert, ListSkeleton } from "@/components/prontuario/shared"
 import { Button } from "@/components/ui/button"
-import { UserAvatar } from "@/components/user-avatar"
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field"
 import { Spinner } from "@/components/ui/spinner"
 import { Textarea } from "@/components/ui/textarea"
@@ -98,31 +98,21 @@ export function ReportThread({
       ) : (
         <ul ref={list} className="flex max-h-72 flex-col gap-2 overflow-y-auto">
           {messages.map((message) => (
-            <li
+            <ChatBubble
               key={message.id}
-              className={cn("flex max-w-[90%] gap-2", message.mine ? "flex-row-reverse self-end" : "self-start")}
-            >
-              <UserAvatar name={message.senderName} src={message.senderAvatarUrl} />
-              <div
-                className={cn(
-                  "flex min-w-0 flex-col gap-1 rounded-lg px-3 py-2",
-                  message.mine ? "bg-primary/10" : "bg-muted"
-                )}
-              >
-                <span className="text-xs font-medium">
-                  {message.senderName} · {message.side === "MEDICO" ? "Médico" : "Laboratório"}
-                </span>
-                <p className="text-sm break-words whitespace-pre-wrap">{message.text}</p>
-                <span className="text-xs text-muted-foreground tabular-nums">
-                  {formatProntuarioInstant(message.sentAt)}
-                  {message.mine
-                    ? message.readAt === null
-                      ? " · não lida"
-                      : ` · lida por ${message.readBy ?? "—"} em ${formatProntuarioInstant(message.readAt)}`
-                    : null}
-                </span>
-              </div>
-            </li>
+              mine={message.mine}
+              name={message.senderName}
+              role={message.side === "MEDICO" ? "Médico" : "Laboratório"}
+              avatarUrl={message.senderAvatarUrl}
+              text={message.text}
+              footer={`${formatProntuarioInstant(message.sentAt)}${
+                message.mine
+                  ? message.readAt === null
+                    ? " · não lida"
+                    : ` · lida por ${message.readBy ?? "—"} em ${formatProntuarioInstant(message.readAt)}`
+                  : ""
+              }`}
+            />
           ))}
         </ul>
       )}

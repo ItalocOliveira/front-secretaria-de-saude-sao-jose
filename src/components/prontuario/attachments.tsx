@@ -1,9 +1,10 @@
-import { useId, useState } from "react"
+import { useId, useRef, useState } from "react"
 import { PaperclipIcon, XIcon } from "lucide-react"
 
 import type { ReviewAttachment, ReviewSide } from "@/api/prontuario"
 import { useAttachReviewFile, useOpenAttachment, useRemoveReviewAttachment } from "@/hooks/use-prontuario"
 import { PRONTUARIO_ATTACHMENT_TYPES, PRONTUARIO_MAX_ATTACHMENT_BYTES } from "@/lib/prontuario"
+import { cn } from "@/lib/utils"
 import { ErrorAlert } from "@/components/prontuario/shared"
 import { Button } from "@/components/ui/button"
 import { Field, FieldDescription, FieldLabel } from "@/components/ui/field"
@@ -22,14 +23,18 @@ export function Attachments({
   openAs,
   attachments,
   canAttach,
+  compact = false,
 }: {
   reviewId: string
   side: ReviewSide
   openAs: ReviewSide
   attachments: ReviewAttachment[]
   canAttach: boolean
+  /** Na caixa de resposta do chat: só um botão de clipe, sem o campo de arquivo inteiro. */
+  compact?: boolean
 }) {
   const id = useId()
+  const input = useRef<HTMLInputElement>(null)
   const attach = useAttachReviewFile()
   const open = useOpenAttachment()
   const remove = useRemoveReviewAttachment()
@@ -79,7 +84,30 @@ export function Attachments({
           ))}
         </div>
       )}
-      {canAttach ? (
+      {canAttach && compact ? (
+        <div className="flex flex-wrap items-center gap-2">
+          <Button size="sm" variant="ghost" disabled={attach.isPending} onClick={() => input.current?.click()}>
+            {attach.isPending ? <Spinner data-icon="inline-start" /> : <PaperclipIcon data-icon="inline-start" />}
+            Anexar arquivo
+          </Button>
+          <span
+            className={cn("text-xs", invalid === null ? "text-muted-foreground" : "text-destructive")}
+            role="status"
+          >
+            {invalid ?? "PDF ou imagem, até 20 MB."}
+          </span>
+          <input
+            ref={input}
+            type="file"
+            className="hidden"
+            accept={PRONTUARIO_ATTACHMENT_TYPES.join(",")}
+            onChange={(event) => {
+              send(event.target.files?.[0])
+              event.target.value = ""
+            }}
+          />
+        </div>
+      ) : canAttach ? (
         <Field data-invalid={invalid !== null}>
           <FieldLabel htmlFor={id}>
             Anexar arquivo {attach.isPending ? <Spinner aria-label="Enviando" /> : null}
