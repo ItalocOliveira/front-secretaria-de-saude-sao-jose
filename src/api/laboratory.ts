@@ -45,6 +45,8 @@ const post = <T>(path: string, body: unknown) => call<T>(path, { method: "POST",
 // ---------------------------------------------------------------------------
 
 export type LabDoctor = { id: string; name: string }
+/** Usuário do município que pode criar ficha (todos os cargos de `LABORATORY_CREATE_ROLES`). */
+export type LabRequester = { id: string; name: string }
 export type LabExam = { id: string; name: string; category: string }
 
 export type LabSlot = {
@@ -212,6 +214,8 @@ export type LabAsset = {
 // ---------------------------------------------------------------------------
 
 export const listLabDoctors = (signal?: AbortSignal) => call<LabDoctor[]>("/laboratory/doctors", { signal })
+/** Comunicado 2026-12-30-solicitantes-foto-unidades-pacientes. */
+export const listLabRequesters = (signal?: AbortSignal) => call<LabRequester[]>("/laboratory/requesters", { signal })
 export const listLabExams = (signal?: AbortSignal) => call<LabExam[]>("/laboratory/exams", { signal })
 
 export type CreateLabOrderPayload = {

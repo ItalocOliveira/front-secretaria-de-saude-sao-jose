@@ -154,6 +154,26 @@ function agentRoute(data: Store, id: string, method: string, body: Body, agentIn
   return agent
 }
 
+function unitRoute(data: Store, id: string | undefined, method: string, body: Body) {
+  const name = text(body.name)
+  if (id === undefined) {
+    if (name === "") fail(400, "Informe o nome.")
+    const code = stripAccents(name).toUpperCase().replace(/\W+/g, "_")
+    if (data.units.some((item) => item.code === code)) fail(409, "Já existe uma unidade com este nome.")
+    const unit: CatalogItemDto = { ...catalogItem(code, name), created_at: nowIso() }
+    data.units.push(unit)
+    logSandboxActivity(ACTIVITY_ACTION.HEALTH_UNIT_CREATED, unit.id)
+    return unit
+  }
+  const unit = data.units.find((item) => item.id === id) ?? fail(404, "Unidade não encontrada.")
+  if (method !== "PATCH") return fail(404, "Rota não simulada no modo de teste.")
+  if (name !== "") unit.name = name
+  if (typeof body.active === "boolean") unit.active = body.active
+  unit.updated_at = nowIso()
+  logSandboxActivity(ACTIVITY_ACTION.HEALTH_UNIT_UPDATED, unit.id)
+  return unit
+}
+
 function route(data: Store, path: string, method: string, body: Body, agentInUse: (code: string) => boolean) {
   const url = new URL(path, "http://sandbox")
   const key = `${method} ${url.pathname}`
@@ -169,6 +189,7 @@ function route(data: Store, path: string, method: string, body: Body, agentInUse
   if (key === "POST /users") return createUser(data, body)
   if (key === "GET /activity-logs") return listLogs(data, url.searchParams)
   if (key === "GET /health-units") return data.units
+  if (key === "POST /health-units") return unitRoute(data, undefined, method, body)
   if (key === "GET /health-agents") return [...data.agents].sort((a, b) => a.name.localeCompare(b.name, "pt-BR"))
   if (key === "POST /health-agents") {
     const name = stripAccents(text(body.name))
@@ -181,6 +202,7 @@ function route(data: Store, path: string, method: string, body: Body, agentInUse
   }
 
   const [, area, id] = url.pathname.split("/")
+  if (area === "health-units") return unitRoute(data, decodeURIComponent(id), method, body)
   if (area === "health-agents") return agentRoute(data, decodeURIComponent(id), method, body, agentInUse)
   if (area === "users" && method === "DELETE") {
     if (id === currentClaims()?.id) fail(400, "Você não pode excluir a própria conta.")

@@ -7,7 +7,7 @@ import { MAX_NAME_LENGTH, MAX_TEXT_LENGTH } from "@/lib/field-limits"
 import { LAB_LOCATION_LABEL, type LabLocation } from "@/lib/laboratory"
 import { formatCpf, isValidCpf, onlyDigits } from "@/lib/utils"
 import { formatPhone } from "@/lib/vaccination"
-import { useCreateLabOrder, useLabDoctors, useLabExams, useLabSlots } from "@/hooks/use-laboratory"
+import { useCreateLabOrder, useLabDoctors, useLabExams, useLabRequesters, useLabSlots } from "@/hooks/use-laboratory"
 import { ghostClass, usePatientAutofill } from "@/hooks/use-patient-autofill"
 import { PatientAutofillHint } from "@/components/patients/patient-autofill-hint"
 import { PatientConflictAction } from "@/components/patients/patient-record-dialog"
@@ -72,7 +72,7 @@ function validate(values: FormValues): Errors {
   if (values.cns !== "" && values.cns.length !== 15) errors.cns = "O CNS tem 15 dígitos."
 
   if ((values.doctorId === "" || values.doctorId === OTHER_DOCTOR) && values.requester.trim() === "") {
-    errors.requester = "Informe o solicitante."
+    errors.requester = "Selecione o solicitante."
   }
 
   if (
@@ -110,6 +110,7 @@ export function OrderFormDialog({
   const create = useCreateLabOrder()
   const doctors = useLabDoctors()
   const exams = useLabExams()
+  const requesters = useLabRequesters()
   const slots = useLabSlots()
 
   const errors = submitted ? validate(values) : {}
@@ -140,12 +141,15 @@ export function OrderFormDialog({
     if (Object.keys(validate(values)).length > 0) return
 
     const domicile = values.location === "DOMICILIO"
+    // Usuário que também é médico do município vai como `requesterId`, para o laudo chegar na fila dele.
+    const picked = requesters.data?.find((user) => user.id === values.requester)
+    const isDoctor = picked !== undefined && (doctors.data ?? []).some((doctor) => doctor.id === picked.id)
     const payload: CreateLabOrderPayload = {
       name: values.name.trim(),
       document: values.document,
       ...(values.cns === "" ? {} : { cns: values.cns }),
-      requester: needsRequesterText ? values.requester.trim() : null,
-      requesterId: needsRequesterText ? null : values.doctorId,
+      requester: needsRequesterText && !isDoctor ? (picked?.name ?? "") : null,
+      requesterId: needsRequesterText ? (isDoctor ? picked.id : null) : values.doctorId,
       location: values.location,
       visit: domicile
         ? {
@@ -277,20 +281,33 @@ export function OrderFormDialog({
                     {doctor.name}
                   </option>
                 ))}
-                <option value={OTHER_DOCTOR}>Outro (digitar o nome)</option>
+                <option value={OTHER_DOCTOR}>Outro (escolher na lista)</option>
               </NativeSelect>
             </Field>
 
             {needsRequesterText ? (
               <Field data-invalid={errors.requester !== undefined}>
                 <FieldLabel htmlFor="lab-solicitante-nome">Nome do solicitante</FieldLabel>
-                <Input
+                <NativeSelect
                   id="lab-solicitante-nome"
-                  maxLength={MAX_NAME_LENGTH}
+                  className="w-full"
+                  disabled={requesters.isPending}
                   aria-invalid={errors.requester !== undefined}
                   value={values.requester}
                   onChange={(event) => patch({ requester: event.target.value })}
-                />
+                >
+                  <option value="">{requesters.isPending ? "Carregando…" : "Selecione…"}</option>
+                  {(requesters.data ?? []).map((user) => (
+                    <option key={user.id} value={user.id}>
+                      {user.name}
+                    </option>
+                  ))}
+                </NativeSelect>
+                {requesters.error === null ? null : (
+                  <FieldDescription className="text-destructive">
+                    Não foi possível carregar os nomes: {requesters.error.message}
+                  </FieldDescription>
+                )}
                 {errors.requester === undefined ? null : (
                   <FieldDescription className="text-destructive">{errors.requester}</FieldDescription>
                 )}

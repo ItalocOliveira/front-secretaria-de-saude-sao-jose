@@ -468,7 +468,11 @@ export function resolveDestination(from: string | undefined, role: UserRole) {
     return canUseProntuario(role) ? from : home
   }
 
-  if (from.startsWith("/acs")) {
+  if (from.startsWith("/pacientes/novo")) {
+    return PATIENT_RECORD_ROLES.includes(role) ? from : home
+  }
+
+  if (from.startsWith("/acs") || from.startsWith("/unidades")) {
     return canManageHealthAgents(role) ? from : home
   }
 

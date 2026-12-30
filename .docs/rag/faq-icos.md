@@ -21,8 +21,8 @@
 
 ### 3. Esqueci minha senha.
 
-**Variações:** como recuperar a senha; trocar a senha.
-**Resposta:** Não existe "esqueci minha senha" na tela. A redefinição é feita pelo **suporte** (e-mail italo.oliveira@wirgo.com.br ou WhatsApp +55 (83) 9379-4071). Informe município, cargo e que precisa redefinir a senha. Não envie a senha antiga.
+**Variações:** como recuperar a senha; não lembro a senha.
+**Resposta:** Não existe "esqueci minha senha" na tela de login. A redefinição é feita pelo **suporte** (e-mail italo.oliveira@wirgo.com.br ou WhatsApp +55 (83) 9379-4071). Informe município, cargo e que precisa redefinir a senha. Se você está logado e sabe a senha atual, troque em **menu do usuário → "Meu perfil"**.
 
 ### 4. O sistema me desconectou sozinho.
 
@@ -63,7 +63,7 @@
 
 ### 12. Por que não vejo a tela de Gerenciamento?
 
-**Resposta:** O Gerenciamento é de quem tem acesso total (Desenvolvedor, Diretor Geral, Secretário(a), Regulador, Coordenador e Setor Administrativo). Médico(a), Enfermeiro(a), Dentista e Recepcionista começam em **APACs**.
+**Resposta:** O Gerenciamento é de quem tem acesso total (Desenvolvedor, Diretor Geral, Secretário(a), Regulador, Coordenador e Setor Administrativo). Médico(a) começa no **Prontuário**; Enfermeiro(a), Dentista e Recepcionista em **APACs**; a equipe do laboratório no **Laboratório**.
 
 ### 13. Onde fica a tela de Usuários? Não está no menu.
 
@@ -75,15 +75,15 @@
 
 ### 15. Por que não vejo o Almoxarifado?
 
-**Resposta:** A Recepcionista não tem acesso ao Almoxarifado. Os demais cargos têm.
+**Resposta:** A Recepcionista e a equipe do laboratório não têm o Almoxarifado geral. A equipe do laboratório usa **Laboratório → Almoxarifado**.
 
 ### 16. Por que não vejo Relatórios?
 
-**Resposta:** Médico(a), Enfermeiro(a) e Dentista não têm acesso a Relatórios. Os demais cargos têm.
+**Resposta:** Médico(a), Enfermeiro(a), Dentista e a equipe do laboratório não têm acesso a Relatórios.
 
-### 17. Por que não vejo Vacinação infantil? ⚠️
+### 17. Por que não vejo Vacinação infantil?
 
-**Resposta:** O módulo está **em fase de teste** e hoje só os perfis Desenvolvedor e Tester o acessam. Os outros cargos vão receber o acesso no lançamento. Não é falha da sua conta.
+**Resposta:** O módulo é liberado só para Desenvolvedor, Diretor Geral, Secretário(a), Coordenador, Médico(a) e Enfermeiro(a). Com outro cargo o item não aparece no menu. Não é falha da sua conta: peça ao gestor do município para conferir o seu cargo.
 
 ### 18. Em Documentos só vejo o formulário, sem a lista.
 
@@ -99,7 +99,7 @@
 
 ### 21. Por que não tenho o sino de notificações?
 
-**Resposta:** O sino é para quem tem acesso total. Médico(a), Enfermeiro(a), Dentista e Recepcionista não o recebem.
+**Resposta:** Só o cargo **Dentista** não recebe o sino. Os demais veem apenas os alertas do próprio cargo (pergunta 45).
 
 ### 22. Por que não consigo criar um usuário com o cargo Desenvolvedor?
 
@@ -121,10 +121,10 @@
 
 **Resposta:** **APACs → "Nova APAC"**, em 3 etapas:
 
-1. **Paciente:** nome completo, **CNS ou CPF** (pelo menos um), data de nascimento e município.
-2. **Solicitação:** tipo de procedimento, ACS responsável e prioridade (Urgente ou Eletivo); observação é opcional.
+1. **Paciente:** **CNS ou CPF** (pelo menos um), nome completo, data de nascimento e, se o paciente for de fora, o município.
+2. **Solicitação:** tipo de procedimento, ACS responsável, unidade de saúde (vem do ACS) e prioridade (Urgente ou Eletivo); observação é opcional.
 3. **Revisão:** confira, anexe o PDF (opcional) e clique em **"Cadastrar APAC"**.
-   Os dados só são salvos no final. O status inicial é sempre **Pendente**.
+   Os dados só são salvos no final. O status inicial é sempre **Pendente** e o sistema gera o código de protocolo.
 
 ### 26. Preciso informar CPF e CNS?
 
@@ -150,13 +150,14 @@
 
 **Resposta:** Na tabela, clique no ícone **"Ver PDF"** (só aparece quando há PDF). Abre em uma nova aba. Cada abertura fica registrada na auditoria.
 
-### 32. Como acho as APACs pendentes? Sumiu a tela "Pendências".
+### 32. Como acho as APACs pendentes?
 
-**Resposta:** A tela foi removida. Em **APACs**, use o filtro **Status = Pendente** ou clique no cartão **"Pendentes"**. Para a fila de análise, use também **Inserido** e **Em análise**.
+**Variações:** onde estão as pendentes; fila de APACs; status pendente.
+**Resposta:** Em **APACs**, use o filtro **Status = Pendente** ou clique no cartão **"Pendentes"**. Para a fila de análise, use também **Inserido** e **Em análise**. A página **APACs → Pendências** é diferente: mostra as APACs encaminhadas ao médico.
 
 ### 33. Como busco uma APAC pelo CPF ou CNS?
 
-**Resposta:** Não é possível. A busca é **só pelo nome do paciente**, por segurança dos dados. Combine com os filtros de status, prioridade, município e período.
+**Resposta:** Na tabela de APACs a busca é **pelo nome do paciente ou pelo código de protocolo**. Para achar um paciente pelo CPF ou CNS, quem tem permissão usa o botão **"Ficha do paciente"**; o Médico(a) usa **Prontuário → Pacientes**.
 
 ### 34. Como mudo o status de uma APAC?
 
@@ -180,11 +181,11 @@
 
 ### 37. Cadastrei com CPF, CNS, data de nascimento ou prioridade errados. Dá para corrigir?
 
-**Resposta:** Esses campos **não são editáveis**. Quem pode excluir a APAC (nos detalhes) pode excluir e cadastrar de novo. Os demais devem falar com a coordenação ou o suporte.
+**Resposta:** CPF, CNS, nome, data de nascimento e município são da **ficha do paciente**: quem tem permissão usa **APACs → "Ficha do paciente"**, busca pelo documento, corrige e clica em **"Salvar correção"**. A **prioridade** não é editável: só excluindo a APAC e cadastrando de novo.
 
 ### 38. O que dá para editar em uma APAC?
 
-**Resposta:** Nome, tipo de procedimento, ACS, município, situação, observação e PDF. Observação em branco remove a observação.
+**Resposta:** Nome (corrige a ficha do paciente em todo o sistema), tipo de procedimento, ACS, situação, observação e PDF. Observação em branco remove a observação. CPF, CNS, nascimento e município se corrigem na ficha do paciente.
 
 ### 39. Como excluo uma APAC?
 
@@ -194,9 +195,9 @@
 
 **Resposta:** É a prioridade informada no cadastro. **Urgente** aparece nos alertas do sino e do Gerenciamento enquanto a APAC estiver na fila. Não é possível mudar a prioridade depois.
 
-### 41. Como filtro por município, período ou prioridade?
+### 41. Como filtro por procedimento, período ou prioridade?
 
-**Resposta:** Na linha de filtros acima da tabela: **Status**, **Prioridade**, **Município** (inclui "Sem município") e **Período**. Use **"Limpar filtros"** para voltar ao normal.
+**Resposta:** Acima da tabela: **Status**, **Prioridade**, **Procedimento**, **Unidade de saúde** e **Período**. Use **"Limpar filtros"** para voltar ao normal.
 
 ---
 
@@ -216,7 +217,7 @@
 
 ### 45. O que aparece no sino?
 
-**Resposta:** **Estoque baixo**, **APACs urgentes na fila** e, para quem acessa a Vacinação, **Vacinas atrasadas**, **Vacinas para hoje** e **Conclusão de vacinação pendente**. Clicar em um alerta abre a tela já filtrada. O sino atualiza a cada 1 minuto.
+**Resposta:** Depende do cargo: **estoque baixo**, **APACs urgentes**, **pendências para responder** ou **respostas para conferir**, **retornos a contatar**, **estoque baixo no laboratório**, **laudos para conferir** ou **recusados** e os alertas de **vacinação**. Clicar em um alerta abre a tela correspondente. O sino atualiza a cada 1 minuto.
 
 ---
 
@@ -224,7 +225,7 @@
 
 ### 46. Como cadastro um produto?
 
-**Resposta:** **Almoxarifado → "Novo produto"**. Preencha nome, tipo, quantidade inicial, quantidade mínima, descrição (opcional) e foto (opcional). Com quantidade inicial maior que zero, o sistema registra uma entrada "Estoque inicial" automaticamente.
+**Resposta:** **Almoxarifado → "Novo produto"**. Preencha nome, tipo, quantidade mínima, descrição (opcional) e foto (opcional). O produto é cadastrado com saldo zero: para lançar a quantidade, abra o produto e registre uma entrada.
 
 ### 47. Como dou entrada ou saída de material?
 
@@ -332,7 +333,7 @@
 
 ### 70. Posso mudar o cargo ou a senha de uma conta existente?
 
-**Resposta:** Não pela tela de Usuários, que só cadastra e exclui. Para isso, acione o **suporte**.
+**Resposta:** Na tela de Usuários não: ela só cadastra e exclui. Cada pessoa troca o **próprio** nome e senha em **"Meu perfil"**. Cargo, CPF e senha esquecida são com o **suporte**.
 
 ### 71. Quem pode excluir um usuário?
 
@@ -344,27 +345,27 @@
 
 ### 72. O que a auditoria mostra?
 
-**Resposta:** Quem fez o quê no município: acessos, usuários, APACs (inclusive abertura de PDF), documentos, almoxarifado, vacinação e ações do suporte, dos mais recentes para os mais antigos. Não mostra IP nem nome de pacientes.
+**Resposta:** Quem fez o quê no município: acessos, usuários, perfil, pacientes e ACS, APACs (inclusive abertura de PDF), documentos, almoxarifado, vacinação, laboratório, prontuário, assistente e ações do suporte. Não mostra IP, nome de pacientes nem conteúdo clínico.
 
 ### 73. Como filtro por pessoa ou por tipo de ação?
 
-**Resposta:** Use o filtro **"Ação"** (agrupado por área) ou **clique no nome** de quem fez a ação. Use **"Limpar filtros"** para voltar.
+**Resposta:** Use o filtro **"Módulo"**, o filtro **"Ação"** ou **clique no nome** de quem fez a ação. Use **"Limpar filtros"** para voltar.
 
 ---
 
-## J. Vacinação infantil (módulo em teste) ⚠️
+## J. Vacinação infantil
 
 ### 74. Para que serve o módulo de Vacinação infantil?
 
-**Resposta:** Para acompanhar a vacinação de crianças de **0 a 24 meses**, com agendamento e registro das aplicações, seguindo o calendário nacional (PNI) do município. Hoje está em teste (pergunta 17).
+**Resposta:** Para acompanhar a vacinação de crianças de **0 a 24 meses**, com agendamento e registro das aplicações, seguindo o calendário nacional (PNI) do município. Quem acessa está na pergunta 17.
 
 ### 75. Como cadastro uma criança?
 
-**Resposta:** **Vacinação infantil → aba Crianças → "Nova criança"**. Informe nome, nascimento, CPF ou CNS (opcional), responsável, telefone, alergia (se houver, descreva) e observações. Criança com mais de 24 meses não pode ser cadastrada. O sistema gera as doses do calendário automaticamente.
+**Resposta:** **Vacinação infantil → Crianças → "Nova criança"**. Informe nome, nascimento, CPF ou CNS (opcional), responsável, telefone, alergia (se houver, descreva) e observações. Criança com mais de 24 meses não pode ser cadastrada. O sistema gera as doses do calendário automaticamente.
 
 ### 76. Como agendo uma dose?
 
-**Resposta:** Abra a **ficha da criança** (clique no nome) e use **Agendar** na dose. Informe a data prevista (não pode ser passada) e o horário (opcional). A aba **Agenda** só mostra o que já foi agendado.
+**Resposta:** Abra a **ficha da criança** (clique no nome) e use **Agendar** na dose. Informe a data prevista (não pode ser passada) e o horário (opcional). A página **Agenda** só mostra o que já foi agendado.
 
 ### 77. Como registro que a dose foi aplicada?
 
@@ -392,15 +393,87 @@
 
 ### 83. Quem pode editar o calendário de vacinas?
 
-**Resposta:** Diretor Geral, Coordenador e Secretário(a) (e o Tester). Os demais só consultam ("Somente consulta."). Criar ou desativar dose vale só para crianças cadastradas depois; o campo "Conta para concluir o acompanhamento" vale também para as já cadastradas.
+**Resposta:** Diretor Geral, Coordenador e Secretário(a). Os demais só consultam ("Somente consulta."). Criar ou desativar dose vale só para crianças cadastradas depois; o campo "Conta para concluir o acompanhamento" vale também para as já cadastradas.
 
 ### 84. O que é o "Modo de teste"?
 
-**Resposta:** Para o perfil Tester, tudo o que se faz na Vacinação fica **só naquela aba do navegador**: some ao sair ou fechar a aba, não vai ao banco e não entra na auditoria. O botão **"Restaurar dados de exemplo"** volta ao início.
+**Resposta:** É usado só pela conta de teste da plataforma, com dados fictícios. Para os cargos do município, tudo o que se faz é gravado de verdade e entra na auditoria.
 
 ---
 
-## K. Problemas gerais e suporte
+## K. Laboratório
+
+### 91. Onde fica o Laboratório no sistema?
+
+**Variações:** não vejo o laboratório; cadê o módulo de laboratório; laboratório no menu.
+**Resposta:** No **menu lateral**, em **Laboratório**, com as páginas Fichas, Agendamentos, Laudos e Almoxarifado; o catálogo de exames abre pelo botão **"Catálogo"** em Fichas. Médico(a), Enfermeiro(a) e Dentista usam o item **"Pedir exames"**.
+
+---
+
+### 92. Quem pode usar o Laboratório?
+
+**Variações:** quais cargos acessam o laboratório; cargos do laboratório; permissão do laboratório.
+**Resposta:** A equipe do laboratório e o acesso total (Desenvolvedor, Diretor Geral, Secretário(a), Regulador, Coordenador e Setor Administrativo). A Recepcionista também cuida da ficha e da agenda. Criar ficha é liberado a todos os cargos, menos Diretor Geral, Secretário(a) e Biomédico(a). Médico(a), Enfermeiro(a) e Dentista só criam a ficha, em **"Pedir exames"**.
+
+---
+
+### 93. Quem libera o laudo?
+
+**Variações:** quem pode liberar laudo; liberar resultado; recusar laudo.
+**Resposta:** Somente **Bioquímico(a)**, **Biomédico(a)** e **Coordenador(a) do laboratório**. Nem o acesso total libera, recusa ou retifica laudo. Antes de liberar ou recusar, é preciso usar **"Abrir PDF e conferir"**.
+
+---
+
+### 94. Como é o fluxo de um laudo?
+
+**Variações:** passos do laudo; enviar laudo; laudo recusado; retificar laudo.
+**Resposta:** 1) Na ficha, aba **Laudos**, **"Enviar laudo"** (PDF de até 20 MB) marcando os exames cobertos; 2) quem libera usa **"Abrir PDF e conferir"**; 3) **"Liberar laudo"** ou **recusar e pedir correção** (com justificativa). Recusado: **"Enviar PDF corrigido"**. Para corrigir um laudo já liberado, envia-se uma retificação, que vale quando for liberada.
+
+---
+
+### 95. Posso cadastrar um paciente sem CPF no laboratório?
+
+**Variações:** paciente com CNS; ficha sem CPF; documento do paciente no laboratório.
+**Resposta:** Não. No laboratório o **CPF é obrigatório**; o CNS e o telefone são opcionais. Se o documento já existe com outro nome, o sistema recusa: confira o cadastro.
+
+---
+
+### 96. Como funciona a coleta em domicílio?
+
+**Variações:** exame em casa; visita domiciliar; endereço da visita.
+**Resposta:** Na ficha, o local da coleta pode ser **na unidade** ou **em domicílio**. Em domicílio o **endereço da visita é obrigatório** (rua, número, bairro e cidade; referência é opcional). O endereço fica criptografado.
+
+---
+
+### 97. O horário está lotado. Dá para agendar mesmo assim?
+
+**Variações:** encaixe; horário cheio; acima da capacidade.
+**Resposta:** Só por **encaixe**, que é feito apenas pelo **Coordenador(a) do laboratório**, com **justificativa obrigatória**. A autorização fica registrada. Horário bloqueado não recebe pedidos.
+
+---
+
+### 98. Quando posso marcar o pedido como realizado ou ausente?
+
+**Variações:** marcar ausência; paciente faltou; cancelar pedido de laboratório.
+**Resposta:** **Realizado** e **ausente** só depois do horário do atendimento, em **"Editar"** na lista de fichas. Cancelado ou ausente pode voltar a aberto; ficha **realizada não muda mais**. Ficha com **laudo liberado** não pode ser cancelada nem marcada como ausente.
+
+---
+
+### 99. O estoque do laboratório é o mesmo do Almoxarifado?
+
+**Variações:** insumos do laboratório; lote do laboratório; estoque de reagentes.
+**Resposta:** **Não.** O laboratório tem estoque **próprio**, em **Laboratório → Almoxarifado**. O saldo é **por lote** e só muda por entrada ou saída. Lote **vencido** só aceita baixa.
+
+---
+
+### 100. O que fica registrado do Laboratório na auditoria?
+
+**Variações:** auditoria do laboratório; quem abriu o laudo; dados do paciente no laboratório.
+**Resposta:** Ficam registradas as ações (criar ficha, agendar, enviar, liberar ou retificar laudo, movimentar estoque) e também **quando alguém abre uma ficha ou o PDF de um laudo**. A auditoria **não mostra** nome, documento, telefone nem o conteúdo do laudo.
+
+---
+
+## L. Problemas gerais e suporte
 
 ### 85. A tela ficou em branco ou aparece "Algo deu errado".
 
@@ -425,3 +498,146 @@
 ### 90. Qual a versão do sistema?
 
 **Resposta:** Aparece no rodapé do menu lateral (hoje 2.1.0).
+
+---
+
+## M. Meu perfil
+
+### 101. Como troco a minha senha?
+
+**Variações:** mudar senha; alterar minha senha.
+**Resposta:** **Menu do usuário → "Meu perfil"**: informe a senha atual e a nova (mínimo 8 caracteres) e clique em **"Trocar senha"**. Os outros dispositivos conectados são desconectados. Se esqueceu a atual, fale com o suporte.
+
+---
+
+### 102. Como troco a minha foto?
+
+**Variações:** foto de perfil; avatar; mudar imagem.
+**Resposta:** **Meu perfil → "Trocar foto"**: escolha um PNG, JPEG ou WEBP, ajuste o recorte e clique em **"Salvar foto"**. Dá para trocar, não para remover.
+
+---
+
+### 103. Como mudo o meu nome no sistema?
+
+**Variações:** nome errado no meu perfil; alterar meu nome.
+**Resposta:** **Meu perfil**, campo Nome → **"Salvar nome"**. Só uma vez a cada 72 horas; fica em maiúsculas e sem acento.
+
+---
+
+### 104. Onde vejo o que eu fiz no sistema?
+
+**Variações:** minha atividade; meu histórico.
+**Resposta:** No menu do usuário, em **"Minha atividade"**.
+
+---
+
+## N. Prontuário
+
+### 105. Onde o médico vê o resultado dos exames?
+
+**Variações:** laudo do paciente; resultado do exame que pedi.
+**Resposta:** **Prontuário → Exames**: aparecem os laudos **liberados** dos exames em que você foi escolhido como solicitante. Use **"Abrir laudo"**.
+
+---
+
+### 106. Como marco um laudo como analisado?
+
+**Variações:** avaliar laudo; concluir análise.
+**Resposta:** Abra o laudo, escreva a avaliação e clique em **"Marcar como analisado"** (ou **"Salvar rascunho"**). Depois de concluída a análise não muda mais.
+
+---
+
+### 107. Como registro uma evolução clínica?
+
+**Variações:** evolução do paciente; anotar atendimento.
+**Resposta:** Em **Prontuário → Pacientes**, abra o prontuário, clique em **"Evoluções"** e em **"Nova evolução"**. Salve o rascunho ou **"Concluir evolução"**.
+
+---
+
+### 108. Errei uma evolução já concluída. Como corrijo?
+
+**Variações:** retificar evolução; apagar evolução.
+**Resposta:** Ela não se apaga. O autor faz uma **retificação**: escreve a justificativa e conclui uma nova versão.
+
+---
+
+### 109. Como gero o prontuário em PDF?
+
+**Variações:** imprimir prontuário; exportar histórico do paciente.
+**Resposta:** **Prontuário → Pacientes → "Abrir prontuário" → "Gerar prontuário (PDF)"**. Entra só o que está concluído ou liberado; anexos não vão dentro. É sigiloso e fica registrado.
+
+---
+
+### 110. Como pergunto ao laboratório sobre um laudo?
+
+**Variações:** dúvida no laudo; falar com o laboratório.
+**Resposta:** Abra o laudo e escreva a pergunta em **"Pergunte ao laboratório"**. Mensagem enviada não se edita nem apaga. A resposta aparece no mesmo lugar.
+
+---
+
+### 111. Quem pode ver o Prontuário?
+
+**Variações:** não vejo o prontuário; acesso ao prontuário.
+**Resposta:** O conteúdo clínico é de **Médico(a)** e Desenvolvedor. Recepcionista, Coordenador e Setor Administrativo veem só Retornos e Agendamentos. Diretor Geral e Secretário(a) não veem.
+
+---
+
+## O. Pendências de APAC
+
+### 112. Como devolvo uma APAC para o médico completar?
+
+**Variações:** encaminhar APAC ao médico; devolução da regulação.
+**Resposta:** Abra os **detalhes da APAC → "Encaminhar ao médico"**, escolha o médico e o motivo e descreva o que falta. Só há uma pendência aberta por APAC.
+
+---
+
+### 113. Sou médico. Como respondo uma pendência de APAC?
+
+**Variações:** responder devolução; APAC devolvida para mim.
+**Resposta:** **Prontuário → Pendências de APACs**: abra a pendência, escreva a resposta, anexe o que precisar e clique em **"Reenviar para a regulação"**. Depois disso nada muda.
+
+---
+
+### 114. Onde vejo a resposta do médico sobre a APAC?
+
+**Variações:** conferir pendência; concluir pendência.
+**Resposta:** **APACs → Pendências → "Visualizar resposta"**. Lá você conclui ou pede novo complemento. Concluir não muda o status da APAC.
+
+---
+
+## P. Retornos
+
+### 115. Como o médico pede um retorno do paciente?
+
+**Variações:** marcar retorno; pedir retorno.
+**Resposta:** **Prontuário → Retornos → "Pedir retorno"**: escolha o paciente, o motivo (só o médico vê), o período sugerido e as observações para a recepção.
+
+---
+
+### 116. Como agendo um retorno pedido pelo médico?
+
+**Variações:** agendar retorno; retornos da recepção; paciente faltou ao retorno.
+**Resposta:** Em **Prontuário → Retornos**, abra o pedido e use **Agendar**. No dia, marque **"Compareceu"** ou **"Registrar ausência"**. O calendário fica em **Agendamentos**.
+
+---
+
+## Q. Paciente e ACS
+
+### 117. Como corrijo os dados de um paciente?
+
+**Variações:** CPF errado; data de nascimento errada; corrigir ficha do paciente.
+**Resposta:** **APACs → "Ficha do paciente"**: busque pelo CPF ou CNS, corrija e clique em **"Salvar correção"**. Disponível para Recepcionista, Regulador, Coordenador, Setor Administrativo, equipe do laboratório e Desenvolvedor.
+
+---
+
+### 118. Como cadastro um ACS?
+
+**Variações:** novo agente de saúde; mudar a unidade do ACS.
+**Resposta:** **Gerenciamento → Atalhos → "ACS" → "Novo ACS"**: nome e unidade de saúde. Para quem tem acesso total. Unidade nova é pedida ao suporte.
+
+---
+
+### 119. Por que o nome foi salvo sem acento?
+
+**Variações:** sumiu a cedilha; nome sem acento.
+**Resposta:** É o esperado: nomes de pessoas são gravados **sem acento e sem cedilha**, e a busca também ignora os acentos.

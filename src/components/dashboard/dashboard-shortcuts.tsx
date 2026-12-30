@@ -1,8 +1,16 @@
 import { Link } from "react-router"
-import { ArrowLeftRightIcon, ChartColumnIcon, ContactRoundIcon, FileSignatureIcon, PlusIcon } from "lucide-react"
+import {
+  ArrowLeftRightIcon,
+  ChartColumnIcon,
+  ContactRoundIcon,
+  FileSignatureIcon,
+  HospitalIcon,
+  PlusIcon,
+  UserPlusIcon,
+} from "lucide-react"
 
 import { UsuariosIcon } from "@/components/icons/icos-icons"
-import { canManageHealthAgents, canManageUsers } from "@/lib/permissions"
+import { canManageHealthAgents, canManageUsers, PATIENT_RECORD_ROLES } from "@/lib/permissions"
 import { useSession } from "@/hooks/use-session"
 import { Button } from "@/components/ui/button"
 import { buttonVariants } from "@/components/ui/variants/button"
@@ -16,16 +24,19 @@ const LINKS = [
 
 const USERS_LINK = { to: "/usuarios", label: "Usuários", icon: UsuariosIcon } as const
 const HEALTH_AGENTS_LINK = { to: "/acs", label: "ACS", icon: ContactRoundIcon } as const
+const HEALTH_UNITS_LINK = { to: "/unidades", label: "Unidades de saúde", icon: HospitalIcon } as const
+const NEW_PATIENT_LINK = { to: "/pacientes/novo", label: "Novo paciente", icon: UserPlusIcon } as const
 
 /** Atalhos para as ações mais comuns. "Nova APAC" abre o formulário aqui mesmo. */
 export function DashboardShortcuts({ onCreateApac }: { onCreateApac: () => void }) {
   const { claims } = useSession()
-  // "Usuários" e "ACS" não ficam na sidebar: estes atalhos são o caminho para as telas de cadastro.
+  // "Usuários", "ACS" e "Unidades" não ficam na sidebar: estes atalhos são o caminho para as telas de cadastro.
   const role = claims?.role
   const links = [
     ...LINKS,
     ...(role !== undefined && canManageUsers(role) ? [USERS_LINK] : []),
-    ...(role !== undefined && canManageHealthAgents(role) ? [HEALTH_AGENTS_LINK] : []),
+    ...(role !== undefined && canManageHealthAgents(role) ? [HEALTH_AGENTS_LINK, HEALTH_UNITS_LINK] : []),
+    ...(role !== undefined && PATIENT_RECORD_ROLES.includes(role) ? [NEW_PATIENT_LINK] : []),
   ]
 
   return (

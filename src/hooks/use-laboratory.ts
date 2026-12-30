@@ -28,6 +28,7 @@ import {
   getLabStockTotals,
   updateLabOrderAddress,
   listLabDoctors,
+  listLabRequesters,
   listLabExams,
   listLabOrders,
   listLabReports,
@@ -56,6 +57,9 @@ const key = (...parts: unknown[]) => [...LABORATORY_QUERY_KEY, ...parts] as cons
 
 export const useLabDoctors = () =>
   useQuery({ queryKey: key("doctors"), queryFn: ({ signal }) => listLabDoctors(signal) })
+/** Sempre busca de novo ao abrir o formulário: usuário recém-criado já entra na lista. */
+export const useLabRequesters = () =>
+  useQuery({ queryKey: key("requesters"), queryFn: ({ signal }) => listLabRequesters(signal), staleTime: 0 })
 export const useLabExams = () => useQuery({ queryKey: key("exams"), queryFn: ({ signal }) => listLabExams(signal) })
 export const useLabSummary = () =>
   useQuery({ queryKey: key("summary"), queryFn: ({ signal }) => getLabSummary(signal) })

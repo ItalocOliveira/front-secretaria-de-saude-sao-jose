@@ -18,6 +18,8 @@ export type Patient = {
   /** Onde o paciente mora. */
   municipality: string | null
 }
+/** `POST /patients`: CPF ou CNS obrigatório; `409` quando o documento já tem ficha. */
+export type CreatePatientPayload = Omit<Patient, "id">
 export type PatientUpdate = Partial<Pick<Patient, "name" | "cpf" | "cns" | "phone" | "birthDate" | "municipality">>
 export type PatientChange = {
   field: "name" | "cpf" | "cns" | "phone" | "birthDate" | "municipality"
@@ -35,6 +37,9 @@ async function call<T>(path: string, options: RequestOptions = {}): Promise<T> {
   }
   return request<T>(path, options)
 }
+
+export const createPatient = (payload: CreatePatientPayload) =>
+  call<Patient>("/patients", { method: "POST", body: payload })
 
 export const searchPatient = (document: { cpf: string } | { cns: string }) =>
   call<Patient>("/patients/search", { method: "POST", body: document })

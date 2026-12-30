@@ -28,6 +28,7 @@ import {
   PRONTUARIO_GUIDE_ROLES,
   APAC_REVIEW_ROLES,
   LABORATORY_ORDER_ONLY_ROLES,
+  PATIENT_RECORD_ROLES,
   PRONTUARIO_ROLES,
   REPORT_ROLES,
   RETURN_RECEPTION_ROLES,
@@ -124,6 +125,13 @@ const NAV_ITEMS: NavItem[] = [
   },
   // Quem só pede exames (sem lista de fichas).
   { title: "Pedir exames", icon: LaboratorioIcon, url: "/pedido-de-exames", roles: LABORATORY_ORDER_ONLY_ROLES },
+  // Para quem cadastra paciente e não tem o Gerenciamento (recepção e laboratório); os demais usam o atalho de lá.
+  {
+    title: "Novo paciente",
+    icon: FichasIcon,
+    url: "/pacientes/novo",
+    roles: PATIENT_RECORD_ROLES.filter((role) => !DASHBOARD_ROLES.includes(role)),
+  },
   {
     title: "Prontuário",
     icon: FichasIcon,

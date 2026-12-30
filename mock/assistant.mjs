@@ -1,7 +1,7 @@
 /**
  * Mock do assistente de ajuda (`.docs/att-backend/2026-12-17-assistente-de-ajuda.md`).
  *
- * - `GET /assistant/faq`: as 90 perguntas de `.docs/rag/faq-icos.md`, lidas do arquivo.
+ * - `GET /assistant/faq`: as perguntas de `.docs/rag/faq-icos.md`, lidas do arquivo.
  * - `POST /assistant/chat`: sem LLM — devolve uma resposta de exemplo. Reproduz só o que o
  *   front precisa exercitar: validação do corpo, filtro de dado pessoal (`PERSONAL_DATA`),
  *   limite de 300 caracteres e o `429` com `Retry-After`. O filtro real é bem mais amplo.
