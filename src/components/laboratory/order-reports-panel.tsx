@@ -335,6 +335,7 @@ function ReportCard({
           </Badge>
         ))}
       </div>
+      {report.author_name ? <p className="text-sm text-muted-foreground">Enviado por {report.author_name}.</p> : null}
       {situation === "SUBSTITUIDO" ? null : <ReportSteps situation={situation} />}
       {situation === "AGUARDANDO_REVISAO" ? (
         <p className="text-sm text-muted-foreground">
@@ -364,6 +365,7 @@ function ReportCard({
           <AlertTitle>Laudo recusado: o médico não vê esta versão</AlertTitle>
           <AlertDescription>
             <p>{report.rejection_reason}</p>
+            {report.rejected_name ? <p>Recusado por {report.rejected_name}.</p> : null}
             {onResend === undefined ? null : (
               <Button size="sm" variant="outline" className="mt-2" onClick={onResend}>
                 <UploadIcon data-icon="inline-start" />

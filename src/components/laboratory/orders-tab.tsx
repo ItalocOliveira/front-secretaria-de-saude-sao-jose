@@ -1,7 +1,8 @@
 import { useState } from "react"
-import { Link, useNavigate } from "react-router"
+import { Link, useLocation, useNavigate } from "react-router"
 import {
   CalendarDaysIcon,
+  FileXIcon,
   InboxIcon,
   PencilIcon,
   PlusIcon,
@@ -26,6 +27,7 @@ import {
   formatInstant,
   formatSlot,
   type LabLocation,
+  type LaboratoryLocationState,
   type LabOrderState,
   type LabResult,
   type LabReviewFilter,
@@ -101,13 +103,29 @@ export function OrdersTab({ view = "fichas" }: { view?: View }) {
   const { claims } = useSession()
   const showQuestions = reportsView && canSeeReports && claims !== null && canUseReportMessages(claims.role)
   const [filters, setFilters] = useState<Filters>(EMPTY_FILTERS)
-  const [metric, setMetric] = useState("all")
+  const location = useLocation()
+  const target = reportsView ? (location.state as LaboratoryLocationState | null) : null
+  const [metric, setMetric] = useState<string>(target?.filter ?? "all")
   const [showFilters, setShowFilters] = useState(false)
   const [page, setPage] = useState(1)
-  const [openId, setOpenId] = useState<string | null>(null)
+  const [openId, setOpenId] = useState<string | null>(target?.orderId ?? null)
   const [editingId, setEditingId] = useState<string | null>(null)
   const [creating, setCreating] = useState(false)
   const query = useDebouncedValue(filters.search)
+
+  // O sino pode navegar para cá com a tela já aberta: cada navegação é aplicada uma vez.
+  const [locationKey, setLocationKey] = useState(location.key)
+  if (locationKey !== location.key) {
+    setLocationKey(location.key)
+    if (target !== null) {
+      setOpenId(target.orderId ?? null)
+      if (target.filter !== undefined) {
+        setFilters(EMPTY_FILTERS)
+        setMetric(target.filter)
+        setPage(1)
+      }
+    }
+  }
 
   const summary = useLabSummary()
   const mode: LabSearchMode = reportsView ? "results" : metric === "waiting" ? "waiting" : "all"
@@ -246,6 +264,17 @@ export function OrdersTab({ view = "fichas" }: { view?: View }) {
               </option>
             ))}
           </NativeSelect>
+
+          {reportsView ? (
+            <Button
+              variant={metric === "rejected" ? "default" : "outline"}
+              aria-pressed={metric === "rejected"}
+              onClick={() => selectMetric(metric === "rejected" ? "all" : "rejected")}
+            >
+              <FileXIcon data-icon="inline-start" />
+              Com laudo recusado
+            </Button>
+          ) : null}
 
           <Button variant="outline" aria-expanded={showFilters} onClick={() => setShowFilters(!showFilters)}>
             <SlidersHorizontalIcon data-icon="inline-start" />

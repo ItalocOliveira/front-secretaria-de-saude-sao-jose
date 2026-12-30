@@ -18,6 +18,8 @@ export type ApacFiltersValue = {
   priority: ApacPriority | typeof ALL
   /** Código do procedimento (`GET /procedures`) ou `ALL`. */
   procedure: string
+  /** Código da unidade de saúde (`GET /health-units`) ou `ALL`. */
+  unit: string
   period: DateRange | undefined
 }
 
@@ -26,6 +28,7 @@ export const EMPTY_FILTERS: ApacFiltersValue = {
   status: ALL,
   priority: ALL,
   procedure: ALL,
+  unit: ALL,
   period: undefined,
 }
 
@@ -35,6 +38,7 @@ export function isFiltersDirty(value: ApacFiltersValue) {
     value.status !== ALL ||
     value.priority !== ALL ||
     value.procedure !== ALL ||
+    value.unit !== ALL ||
     value.period !== undefined
   )
 }
@@ -51,6 +55,7 @@ export function toApacListFilters(value: ApacFiltersValue): Omit<ApacListParams,
     status: value.status === ALL ? undefined : value.status,
     priority: value.priority === ALL ? undefined : value.priority,
     procedure: value.procedure === ALL ? undefined : value.procedure,
+    unit: value.unit === ALL ? undefined : value.unit,
     startDate: toApiDate(value.period?.from),
     endDate: toApiDate(value.period?.to),
   }

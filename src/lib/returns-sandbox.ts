@@ -167,6 +167,12 @@ export const sandboxReturnsOf = (patientId: string) =>
     .returns.filter((item) => item.patient.id === patientId)
     .map((item) => summaryFor(item, true))
 
+/** Retornos completos (lado do médico, com histórico) para o PDF do prontuário. */
+export const sandboxReturnDetailsOf = (patientId: string) =>
+  load()
+    .returns.filter((item) => item.patient.id === patientId)
+    .map((item) => detailFor(item, true))
+
 /** Grupo `returnsToContact` do sino: quem aguarda contato ou faltou, período sugerido mais antigo primeiro. */
 export function sandboxReturnsToContact() {
   const rows = load()

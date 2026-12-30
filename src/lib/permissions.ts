@@ -310,7 +310,10 @@ export function canAccessReports(role: UserRole) {
 }
 
 export function canSeeNotifications(role: UserRole) {
-  return NOTIFICATION_ROLES.includes(role) || LABORATORY_ALERT_ROLES.includes(role)
+  // Quem envia laudo também recebe alertas (comunicado 2026-12-29-laudos-recusados).
+  return (
+    NOTIFICATION_ROLES.includes(role) || LABORATORY_ALERT_ROLES.includes(role) || LABORATORY_REPORT_ROLES.includes(role)
+  )
 }
 
 export function canAccessDashboard(role: UserRole) {

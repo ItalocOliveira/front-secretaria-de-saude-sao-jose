@@ -95,6 +95,9 @@ type StoredReport = {
   loadedDigest: string | null
   releasedAt: string | null
   releasedName: string | null
+  /** Ausentes em dados de teste gravados antes (comunicado 2026-12-29-laudos-recusados). */
+  authorName?: string
+  rejectedName?: string
   supersededAt: string | null
   rejectedAt: string | null
   rejectionReason: string | null
@@ -364,6 +367,23 @@ export function sandboxReleasedReports() {
         exams: examNames(store, report.examIds),
         releasedAt: report.releasedAt,
         pdf: () => sandboxReportPdf(store, report),
+      },
+    ]
+  })
+}
+
+/** Laudos liberados de um paciente, **incluindo os retificados**, para o PDF do prontuário. */
+export function sandboxPatientReports(patientId: string) {
+  const store = load()
+  return store.reports.flatMap((report) => {
+    const order = findOrder(store, report.orderId)
+    if (report.releasedAt === null || orderPatientId(order) !== patientId) return []
+    return [
+      {
+        orderId: order.id,
+        report: structuredClone(report),
+        releasedAt: report.releasedAt,
+        exams: examNames(store, report.examIds),
       },
     ]
   })
@@ -652,6 +672,7 @@ function buildSeed(): Store {
       loadedDigest: null,
       releasedAt: released,
       releasedName: released === null ? null : "Bioquímica de exemplo",
+      authorName: "Técnico de exemplo",
       supersededAt: null,
       rejectedAt: null,
       rejectionReason: null,
@@ -746,7 +767,22 @@ const hasReleased = (store: Store, order: StoredOrder) =>
     (report) => report.orderId === order.id && report.releasedAt !== null && report.supersededAt === null
   )
 
+/** Recusados que ainda faltam reenviar: cada exame conta só na recusa mais recente. */
+function pendingRejections(store: Store, order: StoredOrder) {
+  if (order.state === "CANCELADO" || order.state === "AUSENTE") return []
+  const covered = new Set(vigentReports(store, order).flatMap((report) => report.examIds))
+  return store.reports
+    .filter((report) => report.orderId === order.id && report.rejectedAt !== null)
+    .sort((a, b) => (b.rejectedAt ?? "").localeCompare(a.rejectedAt ?? ""))
+    .flatMap((report) => {
+      const examIds = report.examIds.filter((id) => order.examIds.includes(id) && !covered.has(id))
+      examIds.forEach((id) => covered.add(id))
+      return examIds.length === 0 ? [] : [{ report, examIds }]
+    })
+}
+
 function matchesReview(store: Store, order: StoredOrder, filter: LabReviewFilter) {
+  if (filter === "rejected") return pendingRejections(store, order).length > 0
   const review = reviewOf(store, order)
   if (filter === "missing") return review === "SEM_LIBERACAO"
   if (filter === "pending") return review === "AGUARDANDO_REVISAO"
@@ -1228,6 +1264,7 @@ function newReport(
     loadedDigest: null,
     releasedAt: null,
     releasedName: null,
+    authorName: TESTER_NAME,
     supersededAt: null,
     rejectedAt: null,
     rejectionReason: null,
@@ -1334,6 +1371,7 @@ function rejectReport(store: Store, body: Body) {
   if (reason.length > LAB_MAX_REASON_LENGTH) fail(400, `A justificativa passa de ${LAB_MAX_REASON_LENGTH} caracteres.`)
   ensureReviewable(report)
   report.rejectedAt = nowIso()
+  report.rejectedName = TESTER_NAME
   report.rejectionReason = reason
   addEvent(findOrder(store, report.orderId), "LAUDO_DEVOLVIDO")
   return { id: report.id }
@@ -1379,6 +1417,8 @@ function listReports(store: Store, body: Body) {
       correction_reason: report.correctionReason,
       released_at: report.releasedAt,
       released_name: report.releasedName,
+      author_name: report.authorName ?? null,
+      rejected_name: report.rejectedName ?? null,
       superseded_at: report.supersededAt,
       rejected_at: report.rejectedAt,
       rejection_reason: report.rejectionReason,
@@ -1492,6 +1532,41 @@ function deleteAsset(store: Store, body: Body) {
   if (asset.services.length > 0) fail(409, "Equipamento com manutenção registrada não pode ser excluído.")
   store.assets = store.assets.filter((candidate) => candidate.id !== asset.id)
   return { id: asset.id }
+}
+
+/** Grupos `labReportsRejected` e `labReportsToReview` do sino. */
+export function sandboxLabReportAlerts() {
+  const store = load()
+  const alert = (order: StoredOrder, report: StoredReport, examIds: string[], since: string) => ({
+    report_id: report.id,
+    order_id: order.id,
+    order_number: order.number,
+    order_code: sandboxCode("LAB", order.number),
+    patient_name: order.name,
+    exams: examNames(store, examIds),
+    since,
+  })
+  const group = (items: ReturnType<typeof alert>[]) => ({
+    count: items.length,
+    items: items.sort((a, b) => a.since.localeCompare(b.since)).slice(0, 10),
+  })
+
+  return {
+    labReportsRejected: group(
+      store.orders.flatMap((order) =>
+        pendingRejections(store, order).map(({ report, examIds }) =>
+          alert(order, report, examIds, report.rejectedAt ?? "")
+        )
+      )
+    ),
+    labReportsToReview: group(
+      store.orders.flatMap((order) =>
+        vigentReports(store, order)
+          .filter((report) => report.releasedAt === null)
+          .map((report) => alert(order, report, report.examIds, report.confirmedAt ?? ""))
+      )
+    ),
+  }
 }
 
 /** `labLowStock` do sino: saldo utilizável (lote vencido não conta) abaixo do mínimo. */

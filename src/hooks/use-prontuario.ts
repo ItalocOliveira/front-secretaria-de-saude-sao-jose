@@ -88,6 +88,9 @@ export const usePatientTimeline = (id: string, params: api.TimelineParams) =>
     placeholderData: keepPreviousData,
   })
 
+/** Mutação, e não consulta: cada chamada é auditada e a resposta não fica em cache (`gcTime: 0` + `reset`). */
+export const useExportPatientRecord = () => useMutation({ mutationFn: api.exportPatientRecord, gcTime: 0 })
+
 export const useCreateEvolution = () => useProntuarioMutation(api.createEvolution)
 
 export const useSaveEvolution = () =>

@@ -228,7 +228,20 @@
 /* Exportação do relatório em PDF (impressão do navegador): some a navegação e
    mantém as cores de fundo. O conteúdo do papel é o `ReportPrintDocument`; o
    rodapé com "Página X de Y" ele mesmo declara (margin boxes do @page). */
+/* Prontuário em PDF: o documento é um portal no `body` e só existe durante a impressão. */
+[data-slot="print-record"] {
+  display: none;
+}
+
 @media print {
+  body:has(> [data-slot="print-record"]) > :not([data-slot="print-record"]) {
+    display: none !important;
+  }
+
+  [data-slot="print-record"] {
+    display: block;
+  }
+
   @page {
     size: A4;
     margin: 14mm 12mm 16mm;

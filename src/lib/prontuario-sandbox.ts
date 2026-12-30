@@ -13,6 +13,7 @@ import { ApiError, type RequestOptions } from "@/api/client"
 import type {
   Evolution,
   EvolutionSummary,
+  PatientFullRecord,
   PatientRecord,
   PatientSummary,
   ReviewAttachment,
@@ -32,6 +33,7 @@ import {
   resetLaboratorySandbox,
   sandboxDoctorReports,
   sandboxLabOrders,
+  sandboxPatientReports,
   sandboxReleasedReports,
   sandboxReportMessages,
 } from "@/lib/laboratory-sandbox"
@@ -47,7 +49,7 @@ import {
   PRONTUARIO_MAX_TEXT,
   todayInFortaleza,
 } from "@/lib/prontuario"
-import { resetReturnsSandbox, sandboxReturnsOf } from "@/lib/returns-sandbox"
+import { resetReturnsSandbox, sandboxReturnDetailsOf, sandboxReturnsOf } from "@/lib/returns-sandbox"
 import { decodeToken, getToken } from "@/lib/session"
 import { TENANT_SLUG } from "@/lib/tenant"
 
@@ -613,6 +615,141 @@ function patientTimeline(store: Store, patientId: string, params: URLSearchParam
   return paginate(rows, params)
 }
 
+// Exportação do prontuário --------------------------------------------------
+
+/** Só o que está fechado, como no contrato: sem rascunhos nem laudo não liberado. */
+function fullRecord(store: Store, patientId: string): PatientFullRecord {
+  const patient = findPatient(patientId)
+  const reports = sandboxPatientReports(patientId)
+
+  const apacs = sandboxApacsOf(patientId).map((apac) => ({
+    id: apac.id,
+    createdAt: apac.createdAt,
+    code: apac.protocol_code ?? sandboxCode("APAC", apac.protocol),
+    procedure: apac.procedure,
+    status: apac.status,
+    priority: apac.priority,
+    acs: apac.acs,
+    unit: apac.unit ?? null,
+    note: apac.note ?? null,
+    hasPdf: apac.has_pdf === true,
+    reviews: store.reviews
+      .filter((review) => review.apacId === apac.id)
+      .sort((a, b) => a.round - b.round)
+      .map((review) => {
+        const sent = review.respondedAt !== null
+        return {
+          round: review.round,
+          reason: review.reason,
+          status: stateOf(review),
+          requestedAt: review.requestedAt,
+          requestedBy: review.requestedByName,
+          request: review.request,
+          respondedAt: review.respondedAt,
+          respondedBy: review.respondedByName,
+          response: sent ? review.response : null,
+          closedAt: review.closedAt,
+          closedBy: review.closedByName,
+          attachments: review.attachments
+            .filter((item) => sent || item.side === "PEDIDO")
+            .map(({ side, name, createdAt }) => ({ side, name, createdAt })),
+        }
+      }),
+  }))
+
+  const labOrders = sandboxLabOrders()
+    .filter((order) => order.patient.id === patientId)
+    .map((order) => ({
+      id: order.id,
+      createdAt: order.createdAt,
+      code: order.code,
+      status: order.status,
+      requester: order.requester,
+      location: order.location,
+      scheduledFor: order.scheduledFor === null ? null : fromFortaleza(order.scheduledFor),
+      exams: order.exams,
+      reports: reports
+        .filter((item) => item.orderId === order.id)
+        .sort((a, b) => a.releasedAt.localeCompare(b.releasedAt))
+        .map(({ report, exams, releasedAt }) => ({
+          id: report.id,
+          exams,
+          version: report.version,
+          releasedAt,
+          releasedBy: report.releasedName,
+          superseded: report.supersededAt !== null,
+          notes: report.notes,
+          correctionReason: report.correctionReason,
+          analyses:
+            report.analyzedAt === undefined || report.analyzedAt === null
+              ? []
+              : [{ author: TESTER_NAME, concludedAt: report.analyzedAt, evaluation: report.evaluation ?? null }],
+          messages: (report.messages ?? []).map((message) => ({
+            side: message.side,
+            author: message.senderName,
+            createdAt: message.sentAt,
+            text: message.text,
+          })),
+        })),
+    }))
+
+  const evolutions = store.evolutions.flatMap((item) =>
+    item.patientId !== patientId || item.status === "RASCUNHO" || item.concludedAt === null
+      ? []
+      : [
+          {
+            id: item.id,
+            version: item.version,
+            replacesId: item.replacesId,
+            superseded: item.status === "SUBSTITUIDA",
+            author: item.authorName,
+            occurredAt: item.occurredAt,
+            concludedAt: item.concludedAt,
+            reason: item.reason,
+            assessment: item.assessment,
+            plan: item.plan,
+            cid: item.cid,
+            correctionReason: item.correctionReason,
+          },
+        ]
+  )
+
+  const returns = sandboxReturnDetailsOf(patientId).map((item) => ({
+    id: item.id,
+    createdAt: item.createdAt,
+    status: item.status,
+    doctor: item.doctorName,
+    location: item.location === "DOMICILIO" ? (item.address ?? item.location) : (item.unit ?? item.location),
+    suggestedFrom: item.suggestedFrom,
+    suggestedTo: item.suggestedTo,
+    scheduledAt: item.scheduledAt,
+    reason: item.reason ?? "",
+    notes: item.notes,
+    events: item.history.map(({ actorName, ...event }) => ({ ...event, author: actorName })),
+  }))
+
+  const lastRecordAt =
+    timelineOf(store, patientId)
+      .map((item) => item.occurredAt)
+      .sort()
+      .at(-1) ?? null
+  const retainUntil = lastRecordAt === null ? null : new Date(lastRecordAt)
+  retainUntil?.setFullYear(retainUntil.getFullYear() + 20)
+
+  const oldestFirst = <T extends { createdAt: string }>(items: T[]) =>
+    items.sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+
+  return {
+    generatedAt: nowIso(),
+    retention: { years: 20, lastRecordAt, retainUntil: retainUntil?.toISOString() ?? null },
+    patient,
+    apacs: oldestFirst(apacs),
+    labOrders: oldestFirst(labOrders),
+    evolutions: evolutions.sort((a, b) => a.occurredAt.localeCompare(b.occurredAt)),
+    returns: oldestFirst(returns),
+  }
+}
+
 // Pendências de APAC --------------------------------------------------------
 
 function stateOf(review: StoredReview): ReviewState {
@@ -882,6 +1019,10 @@ async function route(store: Store, path: string, method: string, body: Body): Pr
   if ((found = match(/^GET \/prontuario\/patients\/([^/]+)$/))) return patientRecord(decodeURIComponent(found[1]))
   if ((found = match(/^GET \/prontuario\/patients\/([^/]+)\/timeline$/))) {
     return patientTimeline(store, decodeURIComponent(found[1]), params)
+  }
+
+  if ((found = match(/^GET \/prontuario\/patients\/([^/]+)\/record$/))) {
+    return fullRecord(store, decodeURIComponent(found[1]))
   }
 
   // Evolução

@@ -1,6 +1,9 @@
 import { BIRTH_DATE_MAX, BIRTH_DATE_MIN, type ApacFormValues } from "@/lib/apac-form"
 import { MUNICIPALITIES } from "@/data/apacs-mock"
+import { sameText } from "@/lib/names"
 import { formatCpf, onlyDigits } from "@/lib/utils"
+import { usePatientAutofill } from "@/hooks/use-patient-autofill"
+import { PatientAutofillHint } from "@/components/patients/patient-autofill-hint"
 import { Button } from "@/components/ui/button"
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
@@ -17,23 +20,25 @@ export function ApacFormPatientStep({
   errors: Set<string>
   onChange: (partial: Partial<ApacFormValues>) => void
 }) {
+  const autofill = usePatientAutofill({
+    cpf: values.cpf,
+    cns: values.cns,
+    current: {
+      name: values.name,
+      cpf: values.cpf,
+      cns: values.cns,
+      birthDate: values.birthDate,
+      municipality: values.otherMunicipality ?? "",
+    },
+    onFill: ({ municipality, ...fields }) => {
+      // Morador do próprio município não usa o campo "de fora".
+      const elsewhere = municipality && !sameText(municipality, tenantName ?? "") ? municipality : null
+      onChange({ ...fields, ...(municipality === undefined ? {} : { otherMunicipality: elsewhere }) })
+    },
+  })
+
   return (
     <FieldGroup className="grid gap-4 sm:grid-cols-2">
-      <Field className="sm:col-span-2" data-invalid={errors.has("name")}>
-        <FieldLabel htmlFor="paciente-nome">
-          Nome completo <span className="text-destructive">*</span>
-        </FieldLabel>
-        <Input
-          id="paciente-nome"
-          maxLength={MAX_NAME_LENGTH}
-          autoComplete="name"
-          placeholder="Digite o nome do paciente"
-          aria-invalid={errors.has("name")}
-          value={values.name}
-          onChange={(event) => onChange({ name: event.target.value })}
-        />
-      </Field>
-
       <Field data-invalid={errors.has("cns") || errors.has("identity")}>
         <FieldLabel htmlFor="paciente-cns">CNS</FieldLabel>
         <Input
@@ -68,6 +73,23 @@ export function ApacFormPatientStep({
               ? "CPF inválido."
               : "Obrigatório se não houver CNS."}
         </FieldDescription>
+      </Field>
+
+      <PatientAutofillHint state={autofill} className="sm:col-span-2" />
+
+      <Field className="sm:col-span-2" data-invalid={errors.has("name")}>
+        <FieldLabel htmlFor="paciente-nome">
+          Nome completo <span className="text-destructive">*</span>
+        </FieldLabel>
+        <Input
+          id="paciente-nome"
+          maxLength={MAX_NAME_LENGTH}
+          autoComplete="name"
+          placeholder="Digite o nome do paciente"
+          aria-invalid={errors.has("name")}
+          value={values.name}
+          onChange={(event) => onChange({ name: event.target.value })}
+        />
       </Field>
 
       <Field data-invalid={errors.has("birthDate")}>

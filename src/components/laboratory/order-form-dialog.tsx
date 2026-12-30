@@ -8,6 +8,8 @@ import { LAB_LOCATION_LABEL, type LabLocation } from "@/lib/laboratory"
 import { formatCpf, isValidCpf, onlyDigits } from "@/lib/utils"
 import { formatPhone } from "@/lib/vaccination"
 import { useCreateLabOrder, useLabDoctors, useLabExams, useLabSlots } from "@/hooks/use-laboratory"
+import { usePatientAutofill } from "@/hooks/use-patient-autofill"
+import { PatientAutofillHint } from "@/components/patients/patient-autofill-hint"
 import { PatientConflictAction } from "@/components/patients/patient-record-dialog"
 import { SlotPicker } from "@/components/laboratory/slot-picker"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
@@ -117,6 +119,13 @@ export function OrderFormDialog({
   )
   const needsRequesterText = values.doctorId === "" || values.doctorId === OTHER_DOCTOR
 
+  const autofill = usePatientAutofill({
+    cpf: values.document,
+    cns: values.cns,
+    current: { name: values.name, cpf: values.document, cns: values.cns, phone: values.phone },
+    onFill: ({ cpf, ...fields }) => patch({ ...fields, ...(cpf === undefined ? {} : { document: cpf }) }),
+  })
+
   const close = () => {
     create.reset()
     setValues(EMPTY)
@@ -180,21 +189,6 @@ export function OrderFormDialog({
           )}
 
           <FieldGroup className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <Field className="sm:col-span-2" data-invalid={errors.name !== undefined}>
-              <FieldLabel htmlFor="lab-nome">Nome completo do paciente</FieldLabel>
-              <Input
-                id="lab-nome"
-                maxLength={MAX_NAME_LENGTH}
-                autoComplete="off"
-                aria-invalid={errors.name !== undefined}
-                value={values.name}
-                onChange={(event) => patch({ name: event.target.value })}
-              />
-              {errors.name === undefined ? null : (
-                <FieldDescription className="text-destructive">{errors.name}</FieldDescription>
-              )}
-            </Field>
-
             <Field data-invalid={errors.document !== undefined}>
               <FieldLabel htmlFor="lab-documento">CPF</FieldLabel>
               <Input
@@ -230,6 +224,23 @@ export function OrderFormDialog({
             </Field>
 
             <Field>
+              <PatientAutofillHint state={autofill} className="sm:col-span-2" />
+
+              <Field className="sm:col-span-2" data-invalid={errors.name !== undefined}>
+                <FieldLabel htmlFor="lab-nome">Nome completo do paciente</FieldLabel>
+                <Input
+                  id="lab-nome"
+                  maxLength={MAX_NAME_LENGTH}
+                  autoComplete="off"
+                  aria-invalid={errors.name !== undefined}
+                  value={values.name}
+                  onChange={(event) => patch({ name: event.target.value })}
+                />
+                {errors.name === undefined ? null : (
+                  <FieldDescription className="text-destructive">{errors.name}</FieldDescription>
+                )}
+              </Field>
+
               <FieldLabel htmlFor="lab-telefone">Telefone</FieldLabel>
               <Input
                 id="lab-telefone"

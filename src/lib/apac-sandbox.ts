@@ -165,6 +165,7 @@ function list(store: Store, params: URLSearchParams) {
   const status = params.get("status")
   const priority = params.get("priority")
   const procedure = params.get("procedure")
+  const unit = params.get("unit")
   const from = params.get("startDate")
   const to = params.get("endDate")
   const rows = store.apacs
@@ -177,6 +178,7 @@ function list(store: Store, params: URLSearchParams) {
     .filter((item) => status === null || item.status === status)
     .filter((item) => priority === null || item.priority === priority)
     .filter((item) => procedure === null || item.procedure === procedure)
+    .filter((item) => unit === null || item.unit === unit)
     .filter((item) => from === null || item.createdAt.slice(0, 10) >= from)
     .filter((item) => to === null || item.createdAt.slice(0, 10) <= to)
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt))

@@ -2025,7 +2025,7 @@ function parseIntParam(searchParams, name, fallback, min, max) {
 }
 
 /**
- * Filtros extras de `GET /apacs`: `priority`, `procedure` (código exato) e `startDate`/`endDate` (`YYYY-MM-DD` = dia inteiro no horário de Brasília, ou ISO
+ * Filtros extras de `GET /apacs`: `priority`, `procedure` e `unit` (códigos exatos) e `startDate`/`endDate` (`YYYY-MM-DD` = dia inteiro no horário de Brasília, ou ISO
  * com hora; cada um vale sozinho). Formato ou ordem inválidos → 400 em português.
  */
 function parseApacFilters(searchParams) {
@@ -2063,11 +2063,13 @@ function parseApacFilters(searchParams) {
   }
 
   const procedure = searchParams.get("procedure")
+  const unit = searchParams.get("unit")
 
   return {
     matches: (apac) => {
       if (priority !== null && apac.priority !== priority) return false
       if (procedure !== null && apac.procedure !== procedure) return false
+      if (unit !== null && apac.unit !== unit) return false
       const created = createdAtMs(apac)
       if (start.value !== null && created < start.value) return false
       if (end.value !== null && created > end.value) return false
