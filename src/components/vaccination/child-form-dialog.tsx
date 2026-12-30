@@ -4,7 +4,7 @@ import { CheckIcon, TriangleAlertIcon } from "lucide-react"
 import type { CreateChildPayload, VaccinationChild } from "@/api/vaccination"
 import { MAX_NAME_LENGTH, MAX_TEXT_LENGTH } from "@/lib/field-limits"
 import { formatPhone, MAX_CHILD_AGE_MONTHS, completedMonths, todayInFortaleza } from "@/lib/vaccination"
-import { isValidCpf, onlyDigits } from "@/lib/utils"
+import { formatIsoDate, isValidCpf, onlyDigits } from "@/lib/utils"
 import { useCreateChild, useUpdateChild } from "@/hooks/use-vaccination"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
@@ -15,7 +15,7 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { Spinner } from "@/components/ui/spinner"
 import { Textarea } from "@/components/ui/textarea"
 import { toast } from "@/components/ui/toast"
-import { usePatientAutofill } from "@/hooks/use-patient-autofill"
+import { ghostClass, usePatientAutofill } from "@/hooks/use-patient-autofill"
 import { PatientAutofillHint } from "@/components/patients/patient-autofill-hint"
 
 type FormValues = {
@@ -118,6 +118,7 @@ export function ChildFormDialog({
     enabled: open && !editing,
   })
 
+  const ghost = autofill.suggestion
   const overAge = current.birthDate !== "" && completedMonths(current.birthDate) > MAX_CHILD_AGE_MONTHS
 
   const close = () => {
@@ -200,6 +201,7 @@ export function ChildFormDialog({
                 id="crianca-documento"
                 inputMode="numeric"
                 placeholder="Somente números"
+                data-autofill-source={current.document.length === 11 ? "cpf" : "cns"}
                 maxLength={15}
                 disabled={editing}
                 aria-invalid={errors.document !== undefined}
@@ -217,6 +219,8 @@ export function ChildFormDialog({
               <FieldLabel htmlFor="crianca-nome">Nome completo da criança</FieldLabel>
               <Input
                 id="crianca-nome"
+                placeholder={ghost.name}
+                className={ghostClass(ghost.name)}
                 maxLength={MAX_NAME_LENGTH}
                 aria-invalid={errors.name !== undefined}
                 value={current.name}
@@ -231,7 +235,10 @@ export function ChildFormDialog({
               <FieldLabel htmlFor="crianca-nascimento">Data de nascimento</FieldLabel>
               <Input
                 id="crianca-nascimento"
-                type="date"
+                // O campo de data não mostra placeholder: vira texto enquanto há sugestão.
+                type={ghost.birthDate ? "text" : "date"}
+                placeholder={ghost.birthDate ? formatIsoDate(ghost.birthDate) : undefined}
+                className={ghostClass(ghost.birthDate)}
                 max={todayInFortaleza()}
                 aria-invalid={errors.birthDate !== undefined}
                 value={current.birthDate}

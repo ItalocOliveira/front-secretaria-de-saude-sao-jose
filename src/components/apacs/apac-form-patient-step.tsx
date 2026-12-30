@@ -1,8 +1,8 @@
 import { BIRTH_DATE_MAX, BIRTH_DATE_MIN, type ApacFormValues } from "@/lib/apac-form"
 import { MUNICIPALITIES } from "@/data/apacs-mock"
 import { sameText } from "@/lib/names"
-import { formatCpf, onlyDigits } from "@/lib/utils"
-import { usePatientAutofill } from "@/hooks/use-patient-autofill"
+import { formatCpf, formatIsoDate, onlyDigits } from "@/lib/utils"
+import { ghostClass, usePatientAutofill } from "@/hooks/use-patient-autofill"
 import { PatientAutofillHint } from "@/components/patients/patient-autofill-hint"
 import { Button } from "@/components/ui/button"
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@/components/ui/field"
@@ -37,6 +37,10 @@ export function ApacFormPatientStep({
     },
   })
 
+  const ghost = autofill.suggestion
+  const ghostMunicipality =
+    ghost.municipality && !sameText(ghost.municipality, tenantName ?? "") ? ghost.municipality : undefined
+
   return (
     <FieldGroup className="grid gap-4 sm:grid-cols-2">
       <Field data-invalid={errors.has("cns") || errors.has("identity")}>
@@ -44,7 +48,9 @@ export function ApacFormPatientStep({
         <Input
           id="paciente-cns"
           inputMode="numeric"
-          placeholder="000000000000000"
+          placeholder={ghost.cns ?? "000000000000000"}
+          className={ghostClass(ghost.cns)}
+          data-autofill-source="cns"
           maxLength={15}
           aria-invalid={errors.has("cns") || errors.has("identity")}
           value={values.cns}
@@ -60,7 +66,9 @@ export function ApacFormPatientStep({
         <Input
           id="paciente-cpf"
           inputMode="numeric"
-          placeholder="000.000.000-00"
+          placeholder={ghost.cpf ? formatCpf(ghost.cpf) : "000.000.000-00"}
+          className={ghostClass(ghost.cpf)}
+          data-autofill-source="cpf"
           maxLength={14}
           aria-invalid={errors.has("cpf") || errors.has("identity")}
           value={formatCpf(values.cpf)}
@@ -85,7 +93,8 @@ export function ApacFormPatientStep({
           id="paciente-nome"
           maxLength={MAX_NAME_LENGTH}
           autoComplete="name"
-          placeholder="Digite o nome do paciente"
+          placeholder={ghost.name ?? "Digite o nome do paciente"}
+          className={ghostClass(ghost.name)}
           aria-invalid={errors.has("name")}
           value={values.name}
           onChange={(event) => onChange({ name: event.target.value })}
@@ -96,7 +105,10 @@ export function ApacFormPatientStep({
         <FieldLabel htmlFor="paciente-nascimento">Data de nascimento</FieldLabel>
         <Input
           id="paciente-nascimento"
-          type="date"
+          // O campo de data não mostra placeholder: vira texto enquanto há sugestão.
+          type={ghost.birthDate ? "text" : "date"}
+          placeholder={ghost.birthDate ? formatIsoDate(ghost.birthDate) : undefined}
+          className={ghostClass(ghost.birthDate)}
           min={BIRTH_DATE_MIN}
           max={BIRTH_DATE_MAX}
           aria-invalid={errors.has("birthDate")}
@@ -106,7 +118,7 @@ export function ApacFormPatientStep({
         {errors.has("birthDate") ? <FieldDescription>Informe uma data entre 1900 e 2030.</FieldDescription> : null}
       </Field>
 
-      {values.otherMunicipality === null ? (
+      {values.otherMunicipality === null && ghostMunicipality === undefined ? (
         <Button
           type="button"
           variant="link"
@@ -120,12 +132,14 @@ export function ApacFormPatientStep({
           <FieldLabel htmlFor="paciente-municipio">Município do paciente</FieldLabel>
           <Input
             id="paciente-municipio"
-            autoFocus
+            // Só quando o usuário abre o campo: o preenchimento não pode roubar o foco do Tab.
+            autoFocus={values.otherMunicipality === ""}
             autoComplete="off"
             list="paciente-municipios"
             maxLength={MAX_NAME_LENGTH}
-            placeholder="Digite o nome do município"
-            value={values.otherMunicipality}
+            placeholder={ghostMunicipality ?? "Digite o nome do município"}
+            className={ghostClass(ghostMunicipality)}
+            value={values.otherMunicipality ?? ""}
             onChange={(event) => onChange({ otherMunicipality: event.target.value })}
           />
           <datalist id="paciente-municipios">

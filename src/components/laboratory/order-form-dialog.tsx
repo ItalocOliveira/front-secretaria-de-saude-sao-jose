@@ -8,7 +8,7 @@ import { LAB_LOCATION_LABEL, type LabLocation } from "@/lib/laboratory"
 import { formatCpf, isValidCpf, onlyDigits } from "@/lib/utils"
 import { formatPhone } from "@/lib/vaccination"
 import { useCreateLabOrder, useLabDoctors, useLabExams, useLabSlots } from "@/hooks/use-laboratory"
-import { usePatientAutofill } from "@/hooks/use-patient-autofill"
+import { ghostClass, usePatientAutofill } from "@/hooks/use-patient-autofill"
 import { PatientAutofillHint } from "@/components/patients/patient-autofill-hint"
 import { PatientConflictAction } from "@/components/patients/patient-record-dialog"
 import { SlotPicker } from "@/components/laboratory/slot-picker"
@@ -126,6 +126,8 @@ export function OrderFormDialog({
     onFill: ({ cpf, ...fields }) => patch({ ...fields, ...(cpf === undefined ? {} : { document: cpf }) }),
   })
 
+  const ghost = autofill.suggestion
+
   const close = () => {
     create.reset()
     setValues(EMPTY)
@@ -195,7 +197,9 @@ export function OrderFormDialog({
                 id="lab-documento"
                 inputMode="numeric"
                 autoComplete="off"
-                placeholder="000.000.000-00"
+                placeholder={ghost.cpf ? formatCpf(ghost.cpf) : "000.000.000-00"}
+                className={ghostClass(ghost.cpf)}
+                data-autofill-source="cpf"
                 maxLength={14}
                 aria-invalid={errors.document !== undefined}
                 value={formatCpf(values.document)}
@@ -212,7 +216,9 @@ export function OrderFormDialog({
                 id="lab-cns"
                 inputMode="numeric"
                 autoComplete="off"
-                placeholder="Somente números"
+                placeholder={ghost.cns ?? "Somente números"}
+                className={ghostClass(ghost.cns)}
+                data-autofill-source="cns"
                 maxLength={15}
                 aria-invalid={errors.cns !== undefined}
                 value={values.cns}
@@ -232,6 +238,8 @@ export function OrderFormDialog({
                   id="lab-nome"
                   maxLength={MAX_NAME_LENGTH}
                   autoComplete="off"
+                  placeholder={ghost.name}
+                  className={ghostClass(ghost.name)}
                   aria-invalid={errors.name !== undefined}
                   value={values.name}
                   onChange={(event) => patch({ name: event.target.value })}
@@ -246,7 +254,8 @@ export function OrderFormDialog({
                 id="lab-telefone"
                 type="tel"
                 inputMode="tel"
-                placeholder="(00) 00000-0000"
+                placeholder={ghost.phone ? formatPhone(ghost.phone) : "(00) 00000-0000"}
+                className={ghostClass(ghost.phone)}
                 maxLength={15}
                 value={formatPhone(values.phone)}
                 onChange={(event) => patch({ phone: onlyDigits(event.target.value, 11) })}
