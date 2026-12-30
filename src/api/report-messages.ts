@@ -5,7 +5,7 @@ import { isProntuarioSandbox, prontuarioSandboxCall } from "@/lib/prontuario-san
 
 /**
  * Esclarecimento do laudo (médico ↔ laboratório) — contrato em
- * `.docs/att-backend/2026-12-22-prontuario-esclarecimento-do-laudo.md`. Só `TESTER`: os dois lados respondem com o
+ * `.docs/att-backend/2026-12-22-prontuario-esclarecimento-do-laudo.md`. No modo de teste, os dois lados respondem com o
  * laboratório de teste (`sessionStorage`) e nada chega à API.
  */
 

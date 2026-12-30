@@ -1,6 +1,13 @@
 import type { ItemStatus, ItemType, MovementType } from "@/lib/itens"
-import { request } from "@/api/client"
+import { request, type RequestOptions } from "@/api/client"
 import { MAX_PAGE_SIZE, toListQuery, type ListParams, type Paginated } from "@/api/pagination"
+import { itensSandboxCall, itensSandboxStoreFile } from "@/lib/itens-sandbox"
+import { isTesterSandbox } from "@/lib/sandbox-store"
+
+/** No modo de teste nada chega à API. */
+function call<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  return isTesterSandbox() ? Promise.resolve(itensSandboxCall(path, options) as T) : request<T>(path, options)
+}
 
 export type ItemMovementDto = {
   id: string
@@ -104,7 +111,7 @@ export type CreateItemMovementPayload = {
 
 /** `GET /itens` paginado, mais recentes primeiro. */
 export function listItens(params: ListParams<ItemStatus>, signal?: AbortSignal) {
-  return request<Paginated<ItemDto>>(`/itens${toListQuery(params)}`, { signal })
+  return call<Paginated<ItemDto>>(`/itens${toListQuery(params)}`, { signal })
 }
 
 /** Só o que o inventário completo do relatório exibe — sem `movements`/`image_url`. */
@@ -154,16 +161,16 @@ export async function listAllItemMovements(signal?: AbortSignal): Promise<ItemMo
 }
 
 export function createItem(payload: CreateItemPayload) {
-  return request<CreateItemResult>("/itens", { method: "POST", body: payload })
+  return call<CreateItemResult>("/itens", { method: "POST", body: payload })
 }
 
 export function updateItem(id: string, payload: UpdateItemPayload) {
-  return request<ItemDto>(`/itens/${id}`, { method: "PATCH", body: payload })
+  return call<ItemDto>(`/itens/${id}`, { method: "PATCH", body: payload })
 }
 
 /** `404` se o `id` não existir (ou for de outro município). A imagem no bucket é apagada junto (idempotente). */
 export async function deleteItem(id: string): Promise<void> {
-  await request<undefined>(`/itens/${id}`, { method: "DELETE" })
+  await call<undefined>(`/itens/${id}`, { method: "DELETE" })
 }
 
 /**
@@ -173,6 +180,7 @@ export async function deleteItem(id: string): Promise<void> {
  * real do arquivo para o navegador exibir certo depois. Se a URL expirou (>15 min), volta 403.
  */
 export async function uploadItemImage(uploadUrl: string, file: File, signal?: AbortSignal) {
+  if (itensSandboxStoreFile(uploadUrl, file)) return
   let response: Response
   try {
     response = await fetch(uploadUrl, {
@@ -202,7 +210,7 @@ export async function uploadItemImage(uploadUrl: string, file: File, signal?: Ab
  * a foto de um item já cadastrado. Sem body.
  */
 export async function requestItemImageUploadUrl(id: string): Promise<string> {
-  const data = await request<{ uploadUrl: string }>(`/itens/${id}/image/upload-url`, { method: "POST" })
+  const data = await call<{ uploadUrl: string }>(`/itens/${id}/image/upload-url`, { method: "POST" })
   return data.uploadUrl
 }
 
@@ -212,7 +220,7 @@ export async function requestItemImageUploadUrl(id: string): Promise<string> {
  * `image_url` — a foto nova aparece quando a listagem é recarregada.
  */
 export function confirmItemImage(id: string) {
-  return request<ItemDto>(`/itens/${id}/image/confirm`, { method: "POST" })
+  return call<ItemDto>(`/itens/${id}/image/confirm`, { method: "POST" })
 }
 
 /**
@@ -233,7 +241,7 @@ export type MovementUploadReservation = { movementId: string; uploadUrl: string 
  * comunicado 2026-12-04-comprovante-movimentacao-opcional): reserva um `movementId` e a URL do `PUT` (15 min). Não grava nada.
  */
 export function requestMovementUploadUrl(id: string) {
-  return request<MovementUploadReservation>(`/itens/${id}/movements/upload-url`, { method: "POST" })
+  return call<MovementUploadReservation>(`/itens/${id}/movements/upload-url`, { method: "POST" })
 }
 
 export type CreateItemMovementResult = { item: ItemDto }
@@ -244,7 +252,7 @@ export type CreateItemMovementResult = { item: ItemDto }
  * apagou a imagem (peça URL nova); `400` "Estoque insuficiente" mantém a imagem e o `movementId`.
  */
 export function createItemMovement(id: string, payload: CreateItemMovementPayload) {
-  return request<CreateItemMovementResult>(`/itens/${id}/movements`, { method: "POST", body: payload })
+  return call<CreateItemMovementResult>(`/itens/${id}/movements`, { method: "POST", body: payload })
 }
 
 /**
@@ -254,7 +262,7 @@ export function createItemMovement(id: string, payload: CreateItemMovementPayloa
  */
 export async function attachMovementImage(itemId: string, movementId: string, file: File) {
   const base = `/itens/${itemId}/movements/${movementId}/image`
-  const { uploadUrl } = await request<{ uploadUrl: string }>(`${base}/upload-url`, { method: "POST" })
+  const { uploadUrl } = await call<{ uploadUrl: string }>(`${base}/upload-url`, { method: "POST" })
   await uploadItemImage(uploadUrl, file)
-  return request<CreateItemMovementResult>(`${base}/confirm`, { method: "POST" })
+  return call<CreateItemMovementResult>(`${base}/confirm`, { method: "POST" })
 }

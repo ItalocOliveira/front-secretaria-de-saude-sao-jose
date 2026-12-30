@@ -2,17 +2,21 @@ import type { ApacStatus } from "@/lib/apac"
 import type { ItemType } from "@/lib/itens"
 import type { ReviewListItem } from "@/api/prontuario"
 import { request } from "@/api/client"
-import { isLaboratorySandbox, sandboxLabLowStock, sandboxLabReportAlerts } from "@/lib/laboratory-sandbox"
-import { isProntuarioSandbox, sandboxApacReviewNotifications } from "@/lib/prontuario-sandbox"
+import { sandboxSupport } from "@/lib/admin-sandbox"
+import { sandboxUrgentApacs } from "@/lib/apac-sandbox"
+import { sandboxLowStock } from "@/lib/itens-sandbox"
+import { sandboxLabLowStock, sandboxLabReportAlerts } from "@/lib/laboratory-sandbox"
+import { sandboxApacReviewNotifications } from "@/lib/prontuario-sandbox"
+import { isTesterSandbox } from "@/lib/sandbox-store"
 import { sandboxReturnsToContact } from "@/lib/returns-sandbox"
-import { sandboxVaccinationNotifications, isVaccinationSandbox } from "@/lib/vaccination-sandbox"
+import { sandboxVaccinationNotifications } from "@/lib/vaccination-sandbox"
 
 /**
  * Contrato de `GET /notifications` — `.docs/att-backend/2026-11-12-notificacoes-e-estoque-minimo.md`.
  *
  * Os alertas são calculados na hora pela API: não existe "marcar como lida", o alerta some
  * sozinho quando o problema é resolvido (estoque reposto, APAC aprovada/negada/cancelada…).
- * `RECEPCIONISTA` recebe `403` — use `canSeeNotifications` antes de chamar.
+ * Cargo sem acesso recebe `403` — use `canSeeNotifications` antes de chamar.
  */
 
 /** Item com `amount < min_amount`. */
@@ -157,13 +161,13 @@ export type ReturnToContactDto = {
 }
 
 export type NotificationsDto = {
-  /** Só `TESTER`; os outros recebem `null`. `items`: até 10, período sugerido mais antigo primeiro. */
+  /** Recepção; os outros recebem `null`. `items`: até 10, período sugerido mais antigo primeiro. */
   returnsToContact?: { count: number; items: ReturnToContactDto[] } | null
-  /** Lado do médico: designadas a mim e não respondidas. Só `TESTER`; os outros recebem `null`. */
+  /** Lado do médico: designadas a mim e não respondidas; os outros recebem `null`. */
   apacReviewsToAnswer?: ApacReviewAlertDto | null
-  /** Lado da Regulação: respostas reenviadas e não conferidas. Só `TESTER`; os outros recebem `null`. */
+  /** Lado da Regulação: respostas reenviadas e não conferidas; os outros recebem `null`. */
   apacReviewsToCheck?: ApacReviewAlertDto | null
-  /** Só `TESTER`; os outros cargos recebem `null` (e `undefined` numa API anterior). */
+  /** `LABORATORY_ALERT_ROLES`; os outros cargos recebem `null` (e `undefined` numa API anterior). */
   labLowStock?: LabLowStockDto | null
   /** Quem envia laudo. `undefined` numa API anterior. */
   labReportsRejected?: LabReportGroup
@@ -183,34 +187,36 @@ export type NotificationsDto = {
 
 /** Sem body e sem query string. */
 export async function getNotifications(signal?: AbortSignal): Promise<NotificationsDto> {
-  // Modo de teste (`VACCINATION_SANDBOX_ROLES`, hoje vazia): o sino da vacinação sai dos dados locais.
-  // Nem chama a API: ela não conhece o que ele fez aqui.
-  if (isVaccinationSandbox()) {
+  // O `TESTER` não chama a API: o sino (e o dashboard) saem dos dados de teste de cada módulo.
+  if (isTesterSandbox()) {
+    const lowStock = sandboxLowStock()
+    const urgentApacs = sandboxUrgentApacs()
     const vaccination = sandboxVaccinationNotifications()
-    const total = vaccination.overdue.count + vaccination.today.count + vaccination.pendingConclusion.count
-    return { total, lowStock: null, urgentApacs: null, support: null, vaccination }
-  }
-
-  // O `TESTER` não chama a API: o sino dele (laboratório, pendências de APAC e retornos) sai dos dados de teste.
-  if (isLaboratorySandbox() || isProntuarioSandbox()) {
-    const labLowStock = isLaboratorySandbox() ? sandboxLabLowStock() : null
-    const reviews = isProntuarioSandbox() ? sandboxApacReviewNotifications() : null
-    const returnsToContact = isProntuarioSandbox() ? sandboxReturnsToContact() : null
-    const labReports = isLaboratorySandbox() ? sandboxLabReportAlerts() : null
-    const total =
-      (labReports?.labReportsRejected.count ?? 0) +
-      (labReports?.labReportsToReview.count ?? 0) +
-      (labLowStock?.count ?? 0) +
-      (reviews?.apacReviewsToAnswer.count ?? 0) +
-      (reviews?.apacReviewsToCheck.count ?? 0) +
-      (returnsToContact?.count ?? 0)
+    const labLowStock = sandboxLabLowStock()
+    const labReports = sandboxLabReportAlerts()
+    const reviews = sandboxApacReviewNotifications()
+    const returnsToContact = sandboxReturnsToContact()
+    const total = [
+      lowStock,
+      urgentApacs,
+      vaccination.overdue,
+      vaccination.today,
+      vaccination.pendingConclusion,
+      labLowStock,
+      labReports.labReportsRejected,
+      labReports.labReportsToReview,
+      reviews.apacReviewsToAnswer,
+      reviews.apacReviewsToCheck,
+      returnsToContact,
+    ].reduce((sum, group) => sum + group.count, 0)
     return {
       total,
-      lowStock: null,
-      urgentApacs: null,
-      support: null,
+      lowStock,
+      urgentApacs,
+      vaccination,
       labLowStock,
       returnsToContact,
+      support: sandboxSupport(),
       ...labReports,
       ...reviews,
     }

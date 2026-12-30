@@ -15,6 +15,7 @@ import { useDebouncedValue } from "@/hooks/use-debounced-value"
 import { useItens } from "@/hooks/use-itens"
 import { useSession } from "@/hooks/use-session"
 import { useApacsReport } from "@/hooks/use-reports"
+import { ProntuarioSandboxNotice } from "@/components/prontuario/sandbox-notice"
 import { BrandLoader } from "@/components/brand-loader"
 import { AppHeader } from "@/components/layout/app-header"
 import { ItemCreateDialog } from "@/components/itens/item-create-dialog"
@@ -84,6 +85,7 @@ export function ItensPage() {
           </div>
           <ItemCreateDialog />
         </div>
+        <ProntuarioSandboxNotice />
 
         {/* Primeira carga: marca ICOS no lugar do conteúdo (refetches seguem nos skeletons). */}
         {isPending && error === null ? (

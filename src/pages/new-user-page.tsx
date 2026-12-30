@@ -8,6 +8,7 @@ import { creatableRolesFor } from "@/lib/permissions"
 import { cn, formatCpf, onlyDigits } from "@/lib/utils"
 import { useCreateUser } from "@/hooks/use-users"
 import { useSession } from "@/hooks/use-session"
+import { ProntuarioSandboxNotice } from "@/components/prontuario/sandbox-notice"
 import { AppHeader } from "@/components/layout/app-header"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { Button } from "@/components/ui/button"
@@ -68,6 +69,7 @@ export function NewUserPage() {
           <h1 className="font-heading text-2xl font-semibold tracking-tight">Novo usuário</h1>
           <p className="text-sm text-muted-foreground">Cria uma conta via POST /users.</p>
         </div>
+        <ProntuarioSandboxNotice />
 
         <Card className="max-w-xl">
           {/* O `<form>` vira o container flex do Card para preservar o espaçamento entre header/content/footer. */}

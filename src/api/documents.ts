@@ -1,6 +1,13 @@
 import type { DocumentDestination, DocumentStatus, DocumentType } from "@/lib/document"
-import { request } from "@/api/client"
+import { request, type RequestOptions } from "@/api/client"
 import { mapPage, toListQuery, type ListParams, type Paginated } from "@/api/pagination"
+import { documentsSandboxCall, documentsSandboxStoreFile } from "@/lib/documents-sandbox"
+import { isTesterSandbox } from "@/lib/sandbox-store"
+
+/** No modo de teste nada chega à API. */
+function call<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  return isTesterSandbox() ? Promise.resolve(documentsSandboxCall(path, options) as T) : request<T>(path, options)
+}
 
 /**
  * Objeto devolvido por `GET /documents`, `POST /documents` e `PATCH /documents/:id`. Contrato do
@@ -112,7 +119,7 @@ export type DocumentListParams = ListParams<DocumentStatus> & {
 export async function listDocuments(params: DocumentListParams, signal?: AbortSignal) {
   const { type, destination, startDate, endDate, ...list } = params
   const query = toListQuery(list, { type, destination, startDate, endDate })
-  const page = await request<Paginated<DocumentDto>>(`/documents${query}`, { signal })
+  const page = await call<Paginated<DocumentDto>>(`/documents${query}`, { signal })
   return mapPage(page, toDocument)
 }
 
@@ -125,7 +132,7 @@ export type DocumentsSummary = { total: number; requested: number; attended: num
  */
 export async function getDocumentsSummary(signal?: AbortSignal): Promise<DocumentsSummary> {
   const count = (status?: DocumentStatus) =>
-    request<Paginated<DocumentDto>>(`/documents${toListQuery({ page: 1, pageSize: 1, status })}`, { signal }).then(
+    call<Paginated<DocumentDto>>(`/documents${toListQuery({ page: 1, pageSize: 1, status })}`, { signal }).then(
       (page) => page.pagination.total
     )
   const [total, requested, attended] = await Promise.all([count(), count("SOLICITADO"), count("ATENDIDO")])
@@ -133,7 +140,7 @@ export async function getDocumentsSummary(signal?: AbortSignal): Promise<Documen
 }
 
 export async function createDocument(payload: CreateDocumentPayload): Promise<CreateDocumentResult> {
-  const data = await request<{ document: DocumentDto; uploadUrl: string }>("/documents", {
+  const data = await call<{ document: DocumentDto; uploadUrl: string }>("/documents", {
     method: "POST",
     body: payload,
   })
@@ -154,7 +161,7 @@ export type UpdateDocumentPayload = {
 }
 
 export async function updateDocument(id: string, payload: UpdateDocumentPayload): Promise<Document> {
-  const data = await request<DocumentDto>(`/documents/${id}`, { method: "PATCH", body: payload })
+  const data = await call<DocumentDto>(`/documents/${id}`, { method: "PATCH", body: payload })
   return toDocument(data)
 }
 
@@ -165,7 +172,7 @@ export async function updateDocument(id: string, payload: UpdateDocumentPayload)
  * responderia `400`).
  */
 export async function deleteDocument(id: string): Promise<void> {
-  await request<undefined>(`/documents/${id}`, { method: "DELETE" })
+  await call<undefined>(`/documents/${id}`, { method: "DELETE" })
 }
 
 /**
@@ -175,6 +182,7 @@ export async function deleteDocument(id: string): Promise<void> {
  * e `uploadItemImage`. Se a URL expirou (>15 min), o `PUT` volta 403.
  */
 export async function uploadDocumentPdf(uploadUrl: string, file: File, signal?: AbortSignal) {
+  if (documentsSandboxStoreFile(uploadUrl, file)) return
   let response: Response
   try {
     response = await fetch(uploadUrl, { method: "PUT", body: file, signal })

@@ -1,7 +1,7 @@
 import type { ReactNode } from "react"
 
 import type { InventoryItem } from "@/api/itens"
-import type { ApacsReport, ReportInventory } from "@/api/reports"
+import type { ApacsReport, ReportInventory, ReportLabInventory } from "@/api/reports"
 import { useCatalogLabels } from "@/hooks/use-catalog"
 import { useTenantName } from "@/hooks/use-tenant"
 import { TenantLogo } from "@/components/tenant-logo"
@@ -79,6 +79,59 @@ function Kpi({ label, value, hint }: { label: string; value: number; hint: React
       <div className="mt-0.5 text-[16pt] leading-tight font-semibold tabular-nums">{formatCount(value)}</div>
       <div className="mt-0.5 text-[7.5pt] text-muted-foreground">{hint}</div>
     </div>
+  )
+}
+
+function LabInventorySection({ number, inventory }: { number: number; inventory: ReportLabInventory }) {
+  const { stock, movementsInPeriod: movements } = inventory
+
+  return (
+    <Section
+      number={number}
+      title="Almoxarifado do laboratório"
+      note="Estoque: situação atual · movimentações: período"
+    >
+      <Kpis>
+        <Kpi
+          label="Insumos cadastrados"
+          value={stock.totalItems}
+          hint={`${formatCount(stock.totalUnits)} utilizáveis`}
+        />
+        <Kpi label="Estoque baixo" value={stock.lowStockCount} hint={`${formatCount(stock.expiredUnits)} vencido(s)`} />
+        <Kpi
+          label="Entradas no período"
+          value={movements.entries.units}
+          hint={`unidades em ${plural(movements.entries.count, "movimentação", "movimentações")}`}
+        />
+        <Kpi
+          label="Saídas no período"
+          value={movements.outputs.units}
+          hint={`saldo ${formatDifference(movements.balance)}`}
+        />
+      </Kpis>
+
+      <PrintDistGroup
+        tables={[
+          {
+            title: "Saídas por destino",
+            description: "Unidades retiradas no período",
+            entries: toBreakdown(unitsOf(movements.outputsByDestination), destinationLabel),
+            unit: "Unid.",
+            emptyText: "Nenhuma saída no período.",
+          },
+          {
+            title: "Insumos mais retirados",
+            description: "Unidades retiradas no período",
+            entries: toBreakdown(
+              Object.fromEntries(movements.topOutputItems.map((item) => [`${item.name} (${item.unit})`, item.units])),
+              (key) => key
+            ),
+            unit: "Unid.",
+            emptyText: "Nenhuma saída no período.",
+          },
+        ]}
+      />
+    </Section>
   )
 }
 
@@ -264,7 +317,9 @@ export function ReportPrintDocument({
   )
   const activeBuckets = series.points.filter((point) => point.count > 0).length
   const isWeekly = series.interval === "week"
-  const sectionNumber = inventory ? 4 : 2
+  const { labInventory } = report
+  const labNumber = inventory ? 4 : 2
+  const sectionNumber = labInventory ? labNumber + 1 : labNumber
   const top = inventory?.movementsInPeriod.topOutputItems ?? []
 
   return (
@@ -361,6 +416,7 @@ export function ReportPrintDocument({
 
       {inventory ? <InventorySection inventory={inventory} /> : null}
       {inventory && inventoryItems ? <InventoryListSection items={inventoryItems} /> : null}
+      {labInventory ? <LabInventorySection number={labNumber} inventory={labInventory} /> : null}
 
       <Section number={sectionNumber} title="Gráficos">
         <div className="flex flex-col gap-4">

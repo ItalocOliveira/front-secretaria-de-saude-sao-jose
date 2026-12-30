@@ -8,6 +8,9 @@ import { ApiError, type RequestOptions } from "@/api/client"
 import type { ApacDto } from "@/api/apacs"
 import type { CatalogItemDto } from "@/api/catalog"
 import { APAC_ACS_LABEL, APAC_PROCEDURE_LABEL } from "@/lib/apac"
+import { ACTIVITY_ACTION } from "@/lib/activity"
+import { adminSandboxCall, logSandboxActivity } from "@/lib/admin-sandbox"
+import { sandboxReport } from "@/lib/report-sandbox"
 import { normalizeCode, sandboxCode } from "@/lib/code"
 import { onSandboxPatientChange, resolveSandboxPatient, updateSandboxPatient } from "@/lib/patient-sandbox"
 import { APAC_SANDBOX_ROLES } from "@/lib/permissions"
@@ -136,6 +139,27 @@ export function resetApacSandbox() {
 export const sandboxApacsOf = (patientId: string) =>
   structuredClone(load().apacs.filter((item) => item.patientId === patientId))
 
+/** `urgentApacs` do sino e do dashboard: urgentes ainda na fila, mais antigas primeiro. */
+export function sandboxUrgentApacs() {
+  const statuses: ApacDto["status"][] = ["PENDENTE", "INSERIDO", "EM_ANALISE"]
+  const urgent = load()
+    .apacs.filter((item) => item.priority === "URGENTE" && statuses.includes(item.status))
+    .sort((x, y) => x.createdAt.localeCompare(y.createdAt))
+  return {
+    count: urgent.length,
+    statuses,
+    items: urgent.slice(0, 10).map((item) => ({
+      id: item.id,
+      protocol_number: item.protocol,
+      protocol_code: item.protocol_code,
+      name: item.name,
+      procedure: item.procedure,
+      status: item.status,
+      created_at: item.createdAt,
+    })),
+  }
+}
+
 export const findSandboxApac = (id: string) =>
   load().apacs.find((item) => item.id === id) ?? fail(404, "APAC não encontrada.")
 
@@ -190,27 +214,6 @@ function list(store: Store, params: URLSearchParams) {
   }
 }
 
-/** Só o que a tela de APACs usa (`countByStatus`); o resto vai vazio. */
-function report(store: Store) {
-  const countByStatus: Record<string, number> = {}
-  for (const item of store.apacs) countByStatus[item.status] = (countByStatus[item.status] ?? 0) + 1
-  const period = { startDate: daysAgo(30), endDate: nowIso() }
-  return {
-    period,
-    totalCreatedINperiod: store.apacs.length,
-    comparisonWithPreviousPeriod: { previousPeriod: period, previousTotal: 0, difference: 0, percentChange: null },
-    countByStatusInPeriod: countByStatus,
-    countByStatus,
-    countByProcedureInPeriod: {},
-    countByPriorityInPeriod: {},
-    countByAcsInPeriod: {},
-    countByMunicipalityInPeriod: {},
-    pendingQueue: { statuses: [], total: 0, byPriority: {} },
-    createdOverTime: { interval: "day", timeZone: "America/Fortaleza", points: [] },
-    inventory: null,
-  }
-}
-
 const catalog = (labels: Record<string, string>): CatalogItemDto[] =>
   Object.entries(labels)
     .map(([code, name]) => ({ id: code, code, name, active: true, created_at: "", updated_at: "" }))
@@ -249,6 +252,7 @@ function create(store: Store, body: Body) {
     has_pdf: false,
   }
   store.apacs.push(apac)
+  logSandboxActivity(ACTIVITY_ACTION.APAC_CREATED, apac.id)
   return { apac, uploadUrl: `${UPLOAD_PREFIX}${apac.id}` }
 }
 
@@ -257,10 +261,11 @@ function route(store: Store, path: string, method: string, body: Body): unknown 
   const key = `${method} ${url.pathname}`
   if (key === "GET /apacs") return list(store, url.searchParams)
   if (key === "POST /apacs") return create(store, body)
-  if (key === "POST /reports/apacs") return report(store)
-  if (key === "GET /health-agents") return catalog(APAC_ACS_LABEL)
-  // Unidades ficaram fora do modo de teste: lista vazia esconde o campo.
-  if (key === "GET /health-units") return []
+  if (key === "POST /reports/apacs") return sandboxReport(structuredClone(store.apacs), body)
+  if (url.pathname.startsWith("/health-")) {
+    const inUse = (code: string) => store.apacs.some((item) => item.acs === code)
+    return adminSandboxCall(path, { method: method as RequestOptions["method"], body }, inUse)
+  }
   if (key === "GET /procedures") return catalog(APAC_PROCEDURE_LABEL)
 
   const found = /^\/apacs\/([^/]+)(?:\/pdf\/(upload-url|confirm|download-url))?$/.exec(url.pathname)
@@ -287,6 +292,7 @@ function route(store: Store, path: string, method: string, body: Body): unknown 
     return { downloadUrl: link }
   }
   if (method === "DELETE") {
+    logSandboxActivity(ACTIVITY_ACTION.APAC_DELETED, apac.id)
     store.apacs = store.apacs.filter((item) => item !== apac)
     return undefined
   }
@@ -299,6 +305,7 @@ function route(store: Store, path: string, method: string, body: Body): unknown 
     }
     if (body.note !== undefined) apac.note = text(body.note) || null
     apac.updatedAt = nowIso()
+    logSandboxActivity(ACTIVITY_ACTION.APAC_UPDATED, apac.id)
     return apac
   }
   return fail(404, "Rota não simulada no modo de teste.")

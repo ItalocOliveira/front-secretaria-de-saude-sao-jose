@@ -34,7 +34,7 @@ import {
   type LabSearchMode,
 } from "@/lib/laboratory"
 import { LABORATORY_BASE_PATH } from "@/lib/laboratory-sections"
-import { canUseReportMessages } from "@/lib/permissions"
+import { canCreateLabOrder, canUseReportMessages } from "@/lib/permissions"
 import { useSession } from "@/hooks/use-session"
 import { ReportQuestionsCard } from "@/components/laboratory/report-questions-card"
 import { cn } from "@/lib/utils"
@@ -101,6 +101,7 @@ export function OrdersTab({ view = "fichas" }: { view?: View }) {
   const navigate = useNavigate()
   const { config: canConfig, reports: canSeeReports } = useLabAccess()
   const { claims } = useSession()
+  const canCreate = claims !== null && canCreateLabOrder(claims.role)
   const showQuestions = reportsView && canSeeReports && claims !== null && canUseReportMessages(claims.role)
   const [filters, setFilters] = useState<Filters>(EMPTY_FILTERS)
   const location = useLocation()
@@ -185,10 +186,12 @@ export function OrdersTab({ view = "fichas" }: { view?: View }) {
               <CalendarDaysIcon data-icon="inline-start" />
               Agendamentos
             </Button>
-            <Button onClick={() => setCreating(true)}>
-              <PlusIcon data-icon="inline-start" />
-              Nova ficha
-            </Button>
+            {canCreate ? (
+              <Button onClick={() => setCreating(true)}>
+                <PlusIcon data-icon="inline-start" />
+                Nova ficha
+              </Button>
+            ) : null}
           </>
         )}
       </div>
@@ -359,10 +362,12 @@ export function OrdersTab({ view = "fichas" }: { view?: View }) {
                     ? "Nenhuma ficha corresponde aos filtros. Ajuste a busca ou limpe os filtros."
                     : reportsView
                       ? "As fichas cadastradas em Fichas aparecem aqui."
-                      : "Cadastre a primeira ficha para começar."}
+                      : canCreate
+                        ? "Cadastre a primeira ficha para começar."
+                        : "Ainda não há fichas cadastradas."}
                 </EmptyDescription>
               </EmptyHeader>
-              {dirty || reportsView ? null : (
+              {dirty || reportsView || !canCreate ? null : (
                 <EmptyContent>
                   <Button onClick={() => setCreating(true)}>
                     <PlusIcon data-icon="inline-start" />
@@ -495,7 +500,7 @@ export function OrdersTab({ view = "fichas" }: { view?: View }) {
           onOpenChange={(open) => (open ? null : setOpenId(null))}
         />
         <OrderEditDialog order={rows.find((row) => row.id === editingId) ?? null} onClose={() => setEditingId(null)} />
-        <OrderFormDialog open={creating} onOpenChange={setCreating} onSaved={(id) => setOpenId(id)} />
+        <OrderFormDialog open={creating} onOpenChange={setCreating} onSaved={({ id }) => setOpenId(id)} />
       </Card>
     </div>
   )

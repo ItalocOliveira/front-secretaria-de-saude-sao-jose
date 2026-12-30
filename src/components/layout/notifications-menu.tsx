@@ -87,7 +87,7 @@ function VaccinationDoseItem({
 /**
  * Sino do header (`GET /notifications`): itens com estoque abaixo do mínimo, APACs urgentes ainda
  * na fila, pendências de APAC, retornos a contatar e vacinas atrasadas/do dia/conclusões pendentes (cada grupo vem `null` para quem não o vê). Não há "marcar como lida" — o alerta some sozinho quando o problema é resolvido. Some
- * para quem não tem acesso à rota (`RECEPCIONISTA` recebe `403`).
+ * para quem não tem acesso à rota.
  */
 export function NotificationsMenu() {
   const navigate = useNavigate()

@@ -8,7 +8,7 @@ import { APAC_PRIORITY_LABEL, APAC_STATUS_BADGE, APAC_STATUS_LABEL } from "@/lib
 import { useCatalogLabels, useUnitLabel } from "@/hooks/use-catalog"
 import { useOpenApacPdf } from "@/hooks/use-apacs"
 import { useSession } from "@/hooks/use-session"
-import { canUseProntuario } from "@/lib/permissions"
+import { canReviewApacs } from "@/lib/permissions"
 import { ApacDoctorSection } from "@/components/prontuario/apac-doctor-section"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -63,7 +63,7 @@ export function ApacDetailsDialog({
   const { procedureLabel, acsLabel } = useCatalogLabels()
   const unitLabel = useUnitLabel()
   const { claims } = useSession()
-  const showDoctor = claims !== null && canUseProntuario(claims.role)
+  const showDoctor = claims !== null && canReviewApacs(claims.role)
 
   return (
     <Dialog open={apac !== null} onOpenChange={onOpenChange}>

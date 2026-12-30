@@ -4,6 +4,7 @@ import { HistoryIcon, RefreshCwIcon, XIcon } from "lucide-react"
 import type { ActivityLogUser } from "@/api/activity-logs"
 import { useActivityLogs } from "@/hooks/use-activity-logs"
 import type { ActivityArea } from "@/lib/activity"
+import { ProntuarioSandboxNotice } from "@/components/prontuario/sandbox-notice"
 import { ACTIVITY_ALL, ActivityActionSelect } from "@/components/audit/activity-action-select"
 import { ActivityAreaSelect } from "@/components/audit/activity-area-select"
 import { ActivityLogList } from "@/components/audit/activity-log-list"
@@ -69,6 +70,7 @@ export function AuditPage() {
             Quem fez o quê neste município, em todos os módulos ou em um de cada vez.
           </p>
         </div>
+        <ProntuarioSandboxNotice />
 
         <Card>
           <CardHeader>

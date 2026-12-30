@@ -1418,6 +1418,7 @@ function listReports(store: Store, body: Body) {
       released_at: report.releasedAt,
       released_name: report.releasedName,
       author_name: report.authorName ?? null,
+      author_avatar_url: report.authorName === TESTER_NAME ? sandboxOwnAvatarUrl() : LABORATORY_PORTRAIT,
       rejected_name: report.rejectedName ?? null,
       superseded_at: report.supersededAt,
       rejected_at: report.rejectedAt,
@@ -1566,6 +1567,45 @@ export function sandboxLabReportAlerts() {
           .map((report) => alert(order, report, report.examIds, report.confirmedAt ?? ""))
       )
     ),
+  }
+}
+
+/** `labInventory` do relatório: estoque atual e movimentações do período. */
+export function sandboxLabInventory(start: string, end: string) {
+  const store = load()
+  const day = today()
+  const units = (rows: { amount: number }[]) => rows.reduce((total, row) => total + row.amount, 0)
+  const totals = (rows: StoredMovement[]) => ({ count: rows.length, units: units(rows) })
+  const movements = store.movements.filter((entry) => entry.created_at >= start && entry.created_at <= end)
+  const entries = totals(movements.filter((entry) => entry.operation === "ENTRADA"))
+  const outputs = movements.filter((entry) => entry.operation === "SAIDA")
+  const destinations = [...new Set(outputs.map((entry) => entry.destination ?? "Não informado"))]
+  return {
+    stock: {
+      totalItems: store.stock.length,
+      totalUnits: units(store.lots.filter((lot) => lot.expiry >= day)),
+      expiredUnits: units(store.lots.filter((lot) => lot.expiry < day)),
+      lowStockCount: sandboxLabLowStock().count,
+    },
+    movementsInPeriod: {
+      entries,
+      outputs: totals(outputs),
+      balance: entries.units - units(outputs),
+      outputsByDestination: Object.fromEntries(
+        destinations.map((name) => [name, totals(outputs.filter((e) => (e.destination ?? "Não informado") === name))])
+      ),
+      topOutputItems: store.stock
+        .map((item) => ({
+          id: item.id,
+          name: item.name,
+          unit: item.unit,
+          amount: units(store.lots.filter((lot) => lot.item_id === item.id && lot.expiry >= day)),
+          units: units(outputs.filter((entry) => entry.item_id === item.id)),
+        }))
+        .filter((item) => item.units > 0)
+        .sort((a, b) => b.units - a.units)
+        .slice(0, 10),
+    },
   }
 }
 

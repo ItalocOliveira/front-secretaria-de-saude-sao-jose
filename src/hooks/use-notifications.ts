@@ -14,7 +14,7 @@ const POLL_INTERVAL_MS = 60_000
 
 /**
  * Alertas do sino. Repete a cada 60 s **só com a aba visível** (`refetchIntervalInBackground: false`)
- * e não chama a rota para quem receberia `403` (`RECEPCIONISTA`).
+ * e não chama a rota para quem receberia `403`.
  */
 export function useNotifications() {
   const { claims } = useSession()

@@ -1,6 +1,13 @@
 import type { UserRole } from "@/lib/apac"
-import { request } from "@/api/client"
+import { request, type RequestOptions } from "@/api/client"
 import { toListQuery, type ListParams, type Paginated } from "@/api/pagination"
+import { adminSandboxCall } from "@/lib/admin-sandbox"
+import { isTesterSandbox } from "@/lib/sandbox-store"
+
+/** No modo de teste nada chega à API. */
+function call<T>(path: string, options: RequestOptions = {}): Promise<T> {
+  return isTesterSandbox() ? Promise.resolve(adminSandboxCall(path, options) as T) : request<T>(path, options)
+}
 
 export type UserDto = {
   id: string
@@ -21,7 +28,7 @@ export type CreateUserPayload = {
 
 /** `GET /users` paginado, em ordem alfabética. `status` aqui filtra pelo cargo (`?status=RECEPCIONISTA`). */
 export function listUsers(params: ListParams<UserRole>, signal?: AbortSignal) {
-  return request<Paginated<UserDto>>(`/users${toListQuery(params)}`, { signal })
+  return call<Paginated<UserDto>>(`/users${toListQuery(params)}`, { signal })
 }
 
 /**
@@ -30,7 +37,7 @@ export function listUsers(params: ListParams<UserRole>, signal?: AbortSignal) {
  * `409` o município ficaria sem gestor. A sessão aberta do excluído continua válida até expirar.
  */
 export function deleteUser(id: string) {
-  return request<void>(`/users/${encodeURIComponent(id)}`, { method: "DELETE" })
+  return call<void>(`/users/${encodeURIComponent(id)}`, { method: "DELETE" })
 }
 
 /**
@@ -38,5 +45,5 @@ export function deleteUser(id: string) {
  * outros); CPF já cadastrado → `409`.
  */
 export function createUser(payload: CreateUserPayload) {
-  return request<UserDto>("/users", { method: "POST", body: payload })
+  return call<UserDto>("/users", { method: "POST", body: payload })
 }

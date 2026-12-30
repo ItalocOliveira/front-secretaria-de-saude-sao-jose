@@ -7,6 +7,7 @@ import { USER_ROLE_LABEL } from "@/lib/apac"
 import { canDeleteUser, USER_DELETE_ROLES } from "@/lib/permissions"
 import { useSession } from "@/hooks/use-session"
 import { useUsers } from "@/hooks/use-users"
+import { ProntuarioSandboxNotice } from "@/components/prontuario/sandbox-notice"
 import { UserDeleteAlert } from "@/components/users/user-delete-alert"
 import { Button } from "@/components/ui/button"
 import { BrandLoader } from "@/components/brand-loader"
@@ -59,6 +60,7 @@ export function UsersPage() {
             Novo usuário
           </Link>
         </div>
+        <ProntuarioSandboxNotice />
 
         <Card>
           <CardHeader>

@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils"
 import { useDebouncedValue } from "@/hooks/use-debounced-value"
 import { useDocuments, useDocumentsSummary } from "@/hooks/use-documents"
 import { useSession } from "@/hooks/use-session"
+import { ProntuarioSandboxNotice } from "@/components/prontuario/sandbox-notice"
 import { BrandLoader } from "@/components/brand-loader"
 import { AppHeader } from "@/components/layout/app-header"
 import { DocumentFormCard } from "@/components/documents/document-form-card"
@@ -64,6 +65,7 @@ export function DocumentsPage() {
               : "Cadastre um documento para gerar o protocolo e encaminhar a outro setor."}
           </p>
         </div>
+        <ProntuarioSandboxNotice />
 
         {/* Primeira carga: marca ICOS no lugar do conteúdo (refetches seguem nos skeletons). */}
         {canManage && isPending && error === null ? (

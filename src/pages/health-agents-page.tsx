@@ -3,6 +3,7 @@ import { ContactRoundIcon, PencilIcon, PlusIcon, Trash2Icon } from "lucide-react
 
 import type { HealthAgentDto } from "@/api/catalog"
 import { useHealthAgents, useUnitLabel } from "@/hooks/use-catalog"
+import { ProntuarioSandboxNotice } from "@/components/prontuario/sandbox-notice"
 import { BrandLoader } from "@/components/brand-loader"
 import { HealthAgentDeleteAlert } from "@/components/health-agents/health-agent-delete-alert"
 import { HealthAgentDialog } from "@/components/health-agents/health-agent-dialog"
@@ -38,6 +39,7 @@ export function HealthAgentsPage() {
             Novo ACS
           </Button>
         </div>
+        <ProntuarioSandboxNotice />
 
         <Card>
           <CardHeader>

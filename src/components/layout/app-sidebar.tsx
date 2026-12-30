@@ -26,6 +26,8 @@ import {
   ITEM_ROLES,
   LABORATORY_ROLES,
   PRONTUARIO_GUIDE_ROLES,
+  APAC_REVIEW_ROLES,
+  LABORATORY_ORDER_ONLY_ROLES,
   PRONTUARIO_ROLES,
   REPORT_ROLES,
   RETURN_RECEPTION_ROLES,
@@ -91,7 +93,7 @@ const NAV_ITEMS: NavItem[] = [
     // Sem a segunda página (cargo fora do prontuário), o item continua um link simples.
     children: [
       { title: "APACs", icon: ApacsIcon, url: "/apacs" },
-      { title: "Pendências", icon: PendenciasIcon, url: "/apacs/pendencias", roles: PRONTUARIO_ROLES },
+      { title: "Pendências", icon: PendenciasIcon, url: "/apacs/pendencias", roles: APAC_REVIEW_ROLES },
     ],
   },
   {
@@ -120,6 +122,8 @@ const NAV_ITEMS: NavItem[] = [
         : undefined,
     })),
   },
+  // Quem só pede exames (sem lista de fichas).
+  { title: "Pedir exames", icon: LaboratorioIcon, url: "/pedido-de-exames", roles: LABORATORY_ORDER_ONLY_ROLES },
   {
     title: "Prontuário",
     icon: FichasIcon,
