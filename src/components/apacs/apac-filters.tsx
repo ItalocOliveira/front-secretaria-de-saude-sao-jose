@@ -11,6 +11,7 @@ import {
 } from "@/lib/apac"
 import { ALL, EMPTY_FILTERS, isFiltersDirty, type ApacFiltersValue } from "@/lib/apac-filters"
 import { ApacProcedureFilter } from "@/components/apacs/apac-procedure-filter"
+import { ApacUnitFilter } from "@/components/apacs/apac-unit-filter"
 import { DateRangePicker } from "@/components/apacs/date-range-picker"
 import { Button } from "@/components/ui/button"
 import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from "@/components/ui/input-group"
@@ -104,6 +105,8 @@ export function ApacFilters({
       </Select>
 
       <ApacProcedureFilter value={value.procedure} onValueChange={(procedure) => patch({ procedure })} />
+
+      <ApacUnitFilter value={value.unit} onValueChange={(unit) => patch({ unit })} />
 
       <div className="w-full sm:w-56">
         <DateRangePicker value={value.period} onValueChange={(period) => patch({ period })} />

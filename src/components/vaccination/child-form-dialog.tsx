@@ -15,6 +15,8 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 import { Spinner } from "@/components/ui/spinner"
 import { Textarea } from "@/components/ui/textarea"
 import { toast } from "@/components/ui/toast"
+import { usePatientAutofill } from "@/hooks/use-patient-autofill"
+import { PatientAutofillHint } from "@/components/patients/patient-autofill-hint"
 
 type FormValues = {
   name: string
@@ -108,6 +110,14 @@ export function ChildFormDialog({
   const errors = submitted ? validate(current, editing) : {}
   const patch = (partial: Partial<FormValues>) => setValues({ ...current, ...partial })
 
+  const autofill = usePatientAutofill({
+    cpf: current.document.length === 11 ? current.document : "",
+    cns: current.document.length === 15 ? current.document : "",
+    current: { name: current.name, birthDate: current.birthDate },
+    onFill: (fields) => patch(fields),
+    enabled: open && !editing,
+  })
+
   const overAge = current.birthDate !== "" && completedMonths(current.birthDate) > MAX_CHILD_AGE_MONTHS
 
   const close = () => {
@@ -180,6 +190,29 @@ export function ChildFormDialog({
           ) : null}
 
           <FieldGroup className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <Field
+              className="sm:col-span-2"
+              data-invalid={errors.document !== undefined}
+              data-disabled={editing || undefined}
+            >
+              <FieldLabel htmlFor="crianca-documento">CPF ou CNS</FieldLabel>
+              <Input
+                id="crianca-documento"
+                inputMode="numeric"
+                placeholder="Somente números"
+                maxLength={15}
+                disabled={editing}
+                aria-invalid={errors.document !== undefined}
+                value={current.document}
+                onChange={(event) => patch({ document: onlyDigits(event.target.value, 15) })}
+              />
+              <FieldDescription className={errors.document === undefined ? undefined : "text-destructive"}>
+                {errors.document ??
+                  (editing ? "CPF e CNS não mudam depois do cadastro." : "Opcional. 11 dígitos (CPF) ou 15 (CNS).")}
+              </FieldDescription>
+            </Field>
+            {editing ? null : <PatientAutofillHint state={autofill} className="sm:col-span-2" />}
+
             <Field className="sm:col-span-2" data-invalid={errors.name !== undefined}>
               <FieldLabel htmlFor="crianca-nome">Nome completo da criança</FieldLabel>
               <Input
@@ -207,24 +240,6 @@ export function ChildFormDialog({
               {errors.birthDate === undefined ? null : (
                 <FieldDescription className="text-destructive">{errors.birthDate}</FieldDescription>
               )}
-            </Field>
-
-            <Field data-invalid={errors.document !== undefined} data-disabled={editing || undefined}>
-              <FieldLabel htmlFor="crianca-documento">CPF ou CNS</FieldLabel>
-              <Input
-                id="crianca-documento"
-                inputMode="numeric"
-                placeholder="Somente números"
-                maxLength={15}
-                disabled={editing}
-                aria-invalid={errors.document !== undefined}
-                value={current.document}
-                onChange={(event) => patch({ document: onlyDigits(event.target.value, 15) })}
-              />
-              <FieldDescription className={errors.document === undefined ? undefined : "text-destructive"}>
-                {errors.document ??
-                  (editing ? "CPF e CNS não mudam depois do cadastro." : "Opcional. 11 dígitos (CPF) ou 15 (CNS).")}
-              </FieldDescription>
             </Field>
 
             <Field className="sm:col-span-2" data-invalid={errors.guardianName !== undefined}>

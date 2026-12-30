@@ -245,6 +245,95 @@ export const getPatientRecord = (id: string, signal?: AbortSignal) =>
 export const getPatientTimeline = (id: string, params: TimelineParams, signal?: AbortSignal) =>
   call<Paginated<TimelineItem>>(`/prontuario/patients/${encodeURIComponent(id)}/timeline${query(params)}`, { signal })
 
+/**
+ * Prontuário completo para o PDF (comunicado `2026-12-30-prontuario-completo-para-pdf`). Só o que está fechado vem.
+ * **Cada chamada fica na auditoria** (`PRONTUARIO_EXPORTED`) e nada disto pode ser guardado: nem cache, nem storage.
+ */
+export type PatientFullRecord = {
+  generatedAt: string
+  /** Datas `null`: paciente sem nenhum registro. */
+  retention: { years: number; lastRecordAt: string | null; retainUntil: string | null }
+  patient: PatientSummary & { phone: string | null; municipality: string | null }
+  apacs: {
+    id: string
+    createdAt: string
+    code: string
+    procedure: string
+    status: string
+    priority: string
+    acs: string
+    unit: string | null
+    note: string | null
+    hasPdf: boolean
+    reviews: {
+      round: number
+      reason: string
+      status: string
+      requestedAt: string
+      requestedBy: string
+      request: string
+      respondedAt: string | null
+      respondedBy: string | null
+      response: string | null
+      closedAt: string | null
+      closedBy: string | null
+      attachments: { side: string; name: string; createdAt: string }[]
+    }[]
+  }[]
+  labOrders: {
+    id: string
+    createdAt: string
+    code: string
+    status: string
+    requester: string
+    location: string
+    scheduledFor: string | null
+    exams: string[]
+    reports: {
+      id: string
+      exams: string[]
+      version: number
+      releasedAt: string
+      releasedBy: string | null
+      superseded: boolean
+      notes: string | null
+      correctionReason: string | null
+      analyses: { author: string; concludedAt: string; evaluation: string | null }[]
+      messages: { side: "MEDICO" | "LABORATORIO"; author: string; createdAt: string; text: string }[]
+    }[]
+  }[]
+  evolutions: {
+    id: string
+    version: number
+    replacesId: string | null
+    superseded: boolean
+    author: string
+    occurredAt: string
+    concludedAt: string
+    reason: string | null
+    assessment: string | null
+    plan: string | null
+    cid: string | null
+    correctionReason: string | null
+  }[]
+  returns: {
+    id: string
+    createdAt: string
+    status: string
+    doctor: string
+    location: string
+    suggestedFrom: string
+    suggestedTo: string | null
+    scheduledAt: string | null
+    reason: string
+    notes: string | null
+    events: { action: string; author: string; createdAt: string; scheduledAt: string | null; note: string | null }[]
+  }[]
+}
+
+export const exportPatientRecord = (id: string) =>
+  call<PatientFullRecord>(`/prontuario/patients/${encodeURIComponent(id)}/record`)
+
 // ---------------------------------------------------------------------------
 // Pendências de APAC
 // ---------------------------------------------------------------------------

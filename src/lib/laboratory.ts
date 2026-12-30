@@ -11,7 +11,9 @@ export type LabOrderState = "ABERTO" | "CANCELADO" | "AUSENTE" | "REALIZADO"
 export type LabResult = "AGUARDANDO_RESULTADO" | "PARCIAL" | "COMPLETO"
 export type LabReview = "AGUARDANDO_REVISAO" | "SEM_LIBERACAO" | "LIBERACAO_PARCIAL" | "LIBERADO"
 /** Filtro de situação do laudo na busca (`review` do body de `POST /laboratory/search`). */
-export type LabReviewFilter = "missing" | "pending" | "released" | "corrected"
+export type LabReviewFilter = "missing" | "pending" | "released" | "corrected" | "rejected"
+/** Destino do sino em "Laudos": abre a ficha ou já filtra a lista. Vai no `state`, nunca na URL. */
+export type LaboratoryLocationState = { orderId?: string; filter?: LabReviewFilter }
 export type LabStatusAction = "CANCELADO" | "AUSENTE" | "REALIZADO" | "REABERTO"
 export type LabSearchMode = "all" | "agenda" | "waiting" | "results"
 export type LabStockOperation = "ENTRADA" | "SAIDA"
@@ -64,6 +66,7 @@ export const LAB_REVIEW_FILTER_LABEL: Record<LabReviewFilter, string> = {
   pending: "Aguardando revisão",
   released: "Com laudo liberado",
   corrected: "Retificados",
+  rejected: "Com laudo recusado",
 }
 
 export const LAB_REVIEW_FILTER_LIST = Object.keys(LAB_REVIEW_FILTER_LABEL) as LabReviewFilter[]

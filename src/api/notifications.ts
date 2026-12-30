@@ -2,7 +2,7 @@ import type { ApacStatus } from "@/lib/apac"
 import type { ItemType } from "@/lib/itens"
 import type { ReviewListItem } from "@/api/prontuario"
 import { request } from "@/api/client"
-import { isLaboratorySandbox, sandboxLabLowStock } from "@/lib/laboratory-sandbox"
+import { isLaboratorySandbox, sandboxLabLowStock, sandboxLabReportAlerts } from "@/lib/laboratory-sandbox"
 import { isProntuarioSandbox, sandboxApacReviewNotifications } from "@/lib/prontuario-sandbox"
 import { sandboxReturnsToContact } from "@/lib/returns-sandbox"
 import { sandboxVaccinationNotifications, isVaccinationSandbox } from "@/lib/vaccination-sandbox"
@@ -120,6 +120,23 @@ export type LabLowStockDto = {
 }
 
 /**
+ * Laudo recusado sem reenvio, ou enviado esperando conferência (comunicado 2026-12-29-laudos-recusados). `since`: data
+ * da recusa ou do envio. Nos recusados, `exams` traz só os que ainda faltam reenviar.
+ */
+export type LabReportAlert = {
+  report_id: string
+  order_id: string
+  order_number: number
+  order_code: string | null
+  patient_name: string
+  exams: string[]
+  since: string
+}
+
+/** `items`: até 10, os mais antigos primeiro. `null` para o cargo que não age sobre o grupo. */
+export type LabReportGroup = { count: number; items: LabReportAlert[] } | null
+
+/**
  * Pendências de APAC (comunicado 2026-12-24-notificacoes-pendencias-apac). `items`: até 10, sem o texto do pedido nem
  * da resposta; `id` é o do turno. `hasDraft` só vem no lado do médico.
  */
@@ -148,6 +165,10 @@ export type NotificationsDto = {
   apacReviewsToCheck?: ApacReviewAlertDto | null
   /** Só `TESTER`; os outros cargos recebem `null` (e `undefined` numa API anterior). */
   labLowStock?: LabLowStockDto | null
+  /** Quem envia laudo. `undefined` numa API anterior. */
+  labReportsRejected?: LabReportGroup
+  /** Quem libera laudo. `undefined` numa API anterior. */
+  labReportsToReview?: LabReportGroup
   /** Número do badge: soma só os grupos que o cargo enxerga — `support` não conta. */
   total: number
   /** `null` para `MEDICO`/`ENFERMEIRO`. `items`: até 10, os de menor quantidade primeiro. `count` é o total. */
@@ -175,12 +196,24 @@ export async function getNotifications(signal?: AbortSignal): Promise<Notificati
     const labLowStock = isLaboratorySandbox() ? sandboxLabLowStock() : null
     const reviews = isProntuarioSandbox() ? sandboxApacReviewNotifications() : null
     const returnsToContact = isProntuarioSandbox() ? sandboxReturnsToContact() : null
+    const labReports = isLaboratorySandbox() ? sandboxLabReportAlerts() : null
     const total =
+      (labReports?.labReportsRejected.count ?? 0) +
+      (labReports?.labReportsToReview.count ?? 0) +
       (labLowStock?.count ?? 0) +
       (reviews?.apacReviewsToAnswer.count ?? 0) +
       (reviews?.apacReviewsToCheck.count ?? 0) +
       (returnsToContact?.count ?? 0)
-    return { total, lowStock: null, urgentApacs: null, support: null, labLowStock, returnsToContact, ...reviews }
+    return {
+      total,
+      lowStock: null,
+      urgentApacs: null,
+      support: null,
+      labLowStock,
+      returnsToContact,
+      ...labReports,
+      ...reviews,
+    }
   }
 
   return request<NotificationsDto>("/notifications", { signal })

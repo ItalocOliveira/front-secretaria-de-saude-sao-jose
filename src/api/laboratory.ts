@@ -140,6 +140,9 @@ export type LabSearchItem = {
 
 export type LabReportItem = {
   id: string
+  /** Nome atual de quem enviou e de quem recusou (comunicado 2026-12-29-laudos-recusados); `null` se excluído. */
+  author_name?: string | null
+  rejected_name?: string | null
   exam_ids: string[]
   confirmed_at: string
   version: number

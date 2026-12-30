@@ -8,6 +8,8 @@ import {
   CalendarClockIcon,
   ClipboardCheckIcon,
   ClipboardPenIcon,
+  FileSearchIcon,
+  FileXIcon,
   PackageIcon,
   PhoneCallIcon,
   SignalHighIcon,
@@ -23,6 +25,7 @@ import type { LowStockItemDto, UrgentApacDto, VaccinationAlertDoseDto } from "@/
 import { APAC_STATUS_LABEL } from "@/lib/apac"
 import { useCatalogLabels } from "@/hooks/use-catalog"
 import type { ApacsLocationState } from "@/lib/apac-filters"
+import type { LaboratoryLocationState } from "@/lib/laboratory"
 import type { ItensLocationState } from "@/lib/itens"
 import { formatSchedule, type VaccinationLocationState } from "@/lib/vaccination"
 import { cn } from "@/lib/utils"
@@ -137,6 +140,10 @@ export function NotificationsMenu() {
     void navigate("/apacs/pendencias", { state })
   }
 
+  const openLabReports = (state: LaboratoryLocationState) => {
+    void navigate("/laboratorio/laudos", { state })
+  }
+
   const openReturns = (target?: ReturnsLocationState["target"]) => {
     // O contato é feito pela tela de retornos, na visão da recepção.
     const state: ReturnsLocationState = { view: "RECEPCAO", target }
@@ -209,6 +216,71 @@ export function NotificationsMenu() {
               onClick={() => navigate("/laboratorio/almoxarifado")}
             >
               Ver almoxarifado ({labLowStock.count} insumos)
+            </DropdownMenuItem>
+          ) : null}
+        </DropdownMenuGroup>
+      ),
+    })
+  }
+
+  const labReportGroups = [
+    {
+      key: "labReportsRejected",
+      title: "Laudos recusados",
+      alert: data?.labReportsRejected,
+      icon: FileXIcon,
+      iconClass: "text-destructive",
+      verb: "Recusado",
+      filter: "rejected",
+    },
+    {
+      key: "labReportsToReview",
+      title: "Laudos para conferir",
+      alert: data?.labReportsToReview,
+      icon: FileSearchIcon,
+      iconClass: "text-info",
+      verb: "Enviado",
+      filter: "pending",
+    },
+  ] as const
+
+  for (const group of labReportGroups) {
+    const alert = group.alert
+    if (!alert || alert.count === 0) continue
+    sections.push({
+      key: group.key,
+      node: (
+        <DropdownMenuGroup>
+          <DropdownMenuLabel>
+            {group.title} · {alert.count}
+          </DropdownMenuLabel>
+          {alert.items.map((report) => (
+            <DropdownMenuItem
+              key={report.report_id}
+              className="items-start"
+              onClick={() => openLabReports({ orderId: report.order_id })}
+            >
+              <group.icon className={cn("mt-0.5", group.iconClass)} />
+              <span className="flex min-w-0 flex-col">
+                <span className="truncate font-medium">
+                  <span className="text-muted-foreground tabular-nums">
+                    {codeOrNumber(report.order_code, report.order_number, "#")}
+                  </span>{" "}
+                  · {report.patient_name}
+                </span>
+                <span className="truncate text-xs text-muted-foreground">{report.exams.join(", ")}</span>
+                <span className="text-xs text-muted-foreground">
+                  {group.verb} {waitingFor(report.since)}
+                </span>
+              </span>
+            </DropdownMenuItem>
+          ))}
+          {alert.count > alert.items.length ? (
+            <DropdownMenuItem
+              className="justify-center text-muted-foreground"
+              onClick={() => openLabReports({ filter: group.filter })}
+            >
+              Ver todos ({alert.count} laudos)
             </DropdownMenuItem>
           ) : null}
         </DropdownMenuGroup>
